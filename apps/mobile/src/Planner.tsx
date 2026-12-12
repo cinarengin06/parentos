@@ -1,14 +1,15 @@
 import React,{useState,useEffect,useRef} from 'react';
-import {Text,TextInput,View,Pressable,StyleSheet,ActivityIndicator} from 'react-native';
-import {asISO,suggest,categories,type Draft} from '../../../packages/contracts/inbox';
+import {Text,TextInput,View,Pressable,StyleSheet,ActivityIndicator,AppState} from 'react-native';
+import {asISO,suggest,dailySummary,categories,type Draft} from '../../../packages/contracts/inbox';
 
+import {readNotice,NoticeError} from './readNotice';
 export type Entry={id:string;sanitized_text:string;due_date:string|null;category:string;status:string};
 export type Store={
   list:()=>Promise<Entry[]>;
   save:(items:{title:string;category:string;date:string|null}[])=>Promise<number>;
   change:(id:string,state:string)=>Promise<void>;
 };
-const example='18 Aralık 2026 tarihine kadar izin formunu imzalayın.\n19 Aralık 2026 için renkli karton getirin.\n21 Aralık 2026 müze gezisi.';
+const example='17 Aralık 2026 matematik yazılısı.\n18 Aralık 2026 tarihine kadar izin formunu imzalayın.\n19 Aralık 2026 için renkli karton getirin.\n21 Aralık 2026 müze gezisi.';
 function Button({text,tap,light=false,off=false}:{text:string;tap:()=>void;light?:boolean;off?:boolean}){
   return <Pressable accessibilityRole="button" disabled={off} onPress={tap} style={[s.button,light&&s.light,off&&{opacity:0.5}]}><Text style={{color:light?'#185348':'white',fontWeight:'700',fontSize:15}}>{text}</Text></Pressable>
 }
@@ -16,7 +17,23 @@ export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
   const [raw,write]=useState(''),[drafts,edit]=useState<Draft[]>([]),[rows,show]=useState<Entry[]>([]);
   const [mode,go]=useState<'home'|'new'|'review'>('home');
   const [busy,lock]=useState(false),[message,say]=useState(''),[done,filter]=useState(false);
+  const [examsOnly,selectExams]=useState(false);
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{
+    const interval=setInterval(()=>setNow(Date.now()),60000);
+    const listener=AppState.addEventListener('change',state=>{if(state==='active')setNow(Date.now())});
+    return ()=>{clearInterval(interval);listener.remove()};
+  },[]);
   const working=useRef(false);
+  async function importFile(){
+    if(working.current)return;
+    working.current=true;lock(true);say('');
+    try{
+      const text=await readNotice();
+      if(text){write(old=>old?old+'\n'+text:text);say('Metin okundu. Özellikle tarih ve sayıları kontrol et.')}
+    }catch(error){say(error instanceof NoticeError?error.message:'Dosya okunamadı. Metni yapıştırabilirsin.')}
+    finally{working.current=false;lock(false)}
+  }
   async function run(fn:()=>Promise<string>){
     if(working.current)return;
     working.current=true;lock(true);say('');
@@ -29,19 +46,26 @@ export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
   function reset(){write('');edit([]);go('home');say('')}
   function change(i:number,v:Partial<Draft>){edit(drafts.map((d,j)=>i===j?{...d,...v}:d))}
   const invalid=drafts.length===0||drafts.length>12||drafts.some(d=>!d.title.trim()||d.title.length>180||(!!d.warning&&!d.date.trim())||(d.date.trim()&&!asISO(d.date)));
-  const visible=rows.filter(r=>(r.status==='completed')===done).sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
-  const today=new Date(Date.now()+10800000).toISOString().slice(0,10);
+  const visible=rows.filter(r=>(!examsOnly||r.category==='Sınav')&&(r.status==='completed')===done).sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
+  const today=new Date(now+10800000).toISOString().slice(0,10);
+  const summary=dailySummary(rows,today);
   return <View style={s.space}>
     {demo&&<Text style={s.note}>DENEME  ·  Veriler yalnızca bu ekranda tutulur. Gerçek çocuk bilgisi kullanma.</Text>}
     {mode==='home'?<>
       <Text style={s.heading}>Aile planı</Text>
+      {!!rows.length&&<View style={s.card}>
+        <Text style={s.label}>Bugünün özeti · {today.split('-').reverse().join('.')}</Text>
+        <Text style={s.body}>Bugün {summary.today}  ·  Geciken {summary.overdue}  ·  Tarihsiz {summary.undated}</Text>
+        {!!summary.exams&&<Text style={s.note}>7 gün içinde {summary.exams} sınav · İlk sınav: {summary.nextExam}</Text>}
+        <Button light={!examsOnly} text={examsOnly?'Tüm kategorileri göster':'Yalnızca sınavlar'} tap={()=>selectExams(!examsOnly)}/>
+      </View>}
       <View style={s.hero}>
         <Text style={s.white}>Okuldan mesaj mı geldi?</Text>
         <Text style={s.sub}>Duyuruyu yapıştır, tarihleri kontrol et ve yapılacakları planına ekle.</Text>
         <Pressable accessibilityRole="button" disabled={busy} onPress={()=>{say('');go('new')}} style={[s.button,{backgroundColor:'#FCE0A9'}]}><Text style={s.label}>＋  Duyuru ekle</Text></Pressable>
       </View>
-      <View style={s.line}>{[false,true].map(v=><Button key={String(v)} text={(v?'Bitenler':'Bekleyenler')+'  '+rows.filter(r=>(r.status==='completed')===v).length} light={v!==done} tap={()=>filter(v)}/>)}</View>
-      {!busy&&!visible.length&&!message&&<Text style={s.body}>{done?'Henüz tamamlanmış iş yok.':'Henüz planına eklediğin bir iş yok.'}</Text>}
+      <View style={s.line}>{[false,true].map(v=><Button key={String(v)} text={(v?'Bitenler':'Bekleyenler')+'  '+rows.filter(r=>(!examsOnly||r.category==='Sınav')&&(r.status==='completed')===v).length} light={v!==done} tap={()=>filter(v)}/>)}</View>
+      {!busy&&!visible.length&&!message&&<Text style={s.body}>{examsOnly?'Bu listede sınav yok.':done?'Henüz tamamlanmış iş yok.':'Henüz planına eklediğin bir iş yok.'}</Text>}
       {visible.map(r=><View key={r.id} style={s.card}>
         <Text style={s.note}>{r.category}  ·  {r.due_date===today?'Bugün':r.due_date?r.due_date.split('-').reverse().join('.'):'Tarihsiz'}{!done&&r.due_date&&r.due_date<today?'  ·  Gecikti':''}</Text>
         <Text style={s.label}>{r.sanitized_text}</Text>
@@ -51,10 +75,12 @@ export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
     </>:mode==='new'?<>
       <Text style={s.heading}>Duyuru ekle</Text>
       <Text style={s.body}>Mesaj cihazında işlenir. Yalnızca onayladığın satırlar {demo?'deneme planına eklenir.':'ailenle paylaşılır.'}</Text>
-      <TextInput multiline accessibilityLabel="Okul duyurusu" placeholder="Mesajı buraya yapıştır…" style={[s.input,{minHeight:155,textAlignVertical:'top'}]} value={raw} onChangeText={write}/>
-      <Button light text="Örnek duyuruyu kullan" tap={()=>write(example)}/>
-      <Button text="Önerileri incele" off={!raw.trim()} tap={()=>{const a=suggest(raw);if(!a.length){say('Bir görev veya etkinlik yaz.');return}edit(a);say('');go('review')}}/>
-      <Button light text="Vazgeç" tap={reset}/>
+      <Button text="PDF veya görsel seç" off={busy} tap={importFile}/>
+      <Text style={s.note}>En fazla 6 sayfa, 10 MB · PDF, PNG, JPEG</Text>
+      <TextInput multiline editable={!busy} accessibilityLabel="Okul duyurusu" placeholder="WhatsApp mesajını veya okul duyurusunu yapıştır…" style={[s.input,{minHeight:155,textAlignVertical:'top'}]} value={raw} onChangeText={write}/>
+      <Button light off={busy} text="Örnek duyuruyu kullan" tap={()=>write(example)}/>
+      <Button text="Önerileri incele" off={busy||!raw.trim()} tap={()=>{const a=suggest(raw);if(a.length>12){say('12 satırdan fazla öneri var. Metni bölerek ekle.');return}if(!a.length){say('Bir görev veya etkinlik yaz.');return}edit(a);say('');go('review')}}/>
+      <Button light off={busy} text="Vazgeç" tap={reset}/>
     </>:<>
       <Text style={s.heading}>Planını kontrol et</Text>
       <Text style={s.body}>İsimleri ve özel bilgileri sil. Yılı belirsiz tarihleri elle ekle. Tarih boş kalırsa görev tarihsiz kaydedilir.</Text>
@@ -74,7 +100,7 @@ export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
       {invalid&&<Text style={s.note}>1–12 öneri seç. Her görev 1–180 karakter olmalı. Tarihleri kontrol et.</Text>}
       <Button text="Onayla ve plana ekle" off={busy||invalid} tap={()=>run(async()=>{
         const count=await store.save(drafts.map(d=>({title:d.title.trim(),date:asISO(d.date),category:d.category})));
-        reset();filter(false);return count?count+' yeni kayıt eklendi.':'Bu kayıtlar zaten planında.';
+        reset();filter(false);selectExams(false);return count?count+' yeni kayıt eklendi.':'Bu kayıtlar zaten planında.';
       })}/>
       <Button light text="Duyuruya dön" off={busy} tap={()=>go('new')}/>
     </>}

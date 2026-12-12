@@ -30,7 +30,10 @@ export function asISO(value:string){
 }
 export function suggest(raw:string):Draft[]{
   // Avoid treating an ordinal ("6. sınıf") as a sentence boundary.
-  return raw.replace(/https?:\/\/\S+|\S+@\S+|(?:\+?\d[ ()-]*){10,}/gi,'[gizlendi]')
+  // Strip mobile chat headers before looking for deadlines.
+  return raw.replace(/[\u200e\u200f]/g,'')
+    .replace(/^\s*\[?\d{1,2}[./-]\d{1,2}[./-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\]?\s*(?:-\s*)?[^:\n]{1,70}:\s*/gm,'')
+    .replace(/https?:\/\/\S+|\S+@\S+|(?:\+?\d[ ()-]*){10,}/gi,'[gizlendi]')
     .replace(/(\d)\.\s+(?=sınıf|Sınıf|ders|sayfa|dönem|kat|hafta|ünite|grup)/g,'$1· ')
     .split(/\n+|[!?;]+|\.\s+/)
     .map(x=>x.replace(/(\d)· /g,'$1. ').replace(/^[•*\s-]+/,'').trim())
@@ -47,4 +50,15 @@ export function suggest(raw:string):Draft[]{
       else if(!dates.length&&/pazartesi|salı|çarşamba|perşembe|cuma|pazar|\d{1,2}[./]\d{1,2}/.test(remaining)) warning='Tam tarih belirtilmemiş. Tarihi doğrula.';
       return {title:text,category:classify(text),date:warning?'':dates[0]||'',warning};
     });
+}
+
+export function dailySummary(rows:{status:string;due_date:string|null;category:string;sanitized_text:string}[],today:string){
+  const open=rows.filter(r=>r.status==='confirmed');
+  const nextWeek=new Date(Date.parse(today+'T00:00:00Z')+7*86400000).toISOString().slice(0,10);
+  const exams=open.filter(r=>r.category==='Sınav'&&r.due_date&&r.due_date>=today&&r.due_date<nextWeek)
+    .sort((a,b)=>a.due_date!.localeCompare(b.due_date!));
+  return {today:open.filter(r=>r.due_date===today).length,
+    overdue:open.filter(r=>r.due_date&&r.due_date<today).length,
+    undated:open.filter(r=>!r.due_date).length,
+    exams:exams.length,nextExam:exams[0]?.sanitized_text};
 }

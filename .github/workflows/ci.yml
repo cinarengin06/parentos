@@ -11,6 +11,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Check native notice reader registration
+        working-directory: apps/mobile
+        run: |
+          for target in apple android; do
+            ../../node_modules/.bin/expo-modules-autolinking resolve --platform "$target" --json > "$RUNNER_TEMP/modules-$target.json"
+            grep -q NoticeReaderModule "$RUNNER_TEMP/modules-$target.json"
+          done
       - name: Bundle both native platforms
         working-directory: apps/mobile
         run: npx expo export --platform ios --platform android --max-workers 2
