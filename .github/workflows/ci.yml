@@ -11,6 +11,9 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Bundle both native platforms
+        working-directory: apps/mobile
+        run: npx expo export --platform ios --platform android --max-workers 2
       - uses: supabase/setup-cli@v1
         with:
           version: latest
@@ -22,6 +25,3 @@ jobs:
           eval "$(supabase status -o env | grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=')"
           export ANON_KEY SERVICE_ROLE_KEY
           node apps/mobile/tests/onboarding.mjs
-      - name: Bundle both native platforms
-        working-directory: apps/mobile
-        run: npx expo export --platform all --max-workers 2

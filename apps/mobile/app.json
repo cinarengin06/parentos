@@ -1,1 +1,21 @@
-{"expo":{"name":"ParentOS","slug":"parentos","scheme":"parentos","plugins":["expo-router","expo-secure-store"],"ios":{"bundleIdentifier":"com.parentos.app"},"android":{"package":"com.parentos.app"}}}
+{
+  "expo": {
+    "name": "ParentOS",
+    "slug": "parentos",
+    "scheme": "parentos",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.parentos.app"
+    },
+    "android": {
+      "package": "com.parentos.app"
+    },
+    "platforms": [
+      "ios",
+      "android"
+    ]
+  }
+}
