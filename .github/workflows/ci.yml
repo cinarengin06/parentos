@@ -17,3 +17,11 @@ jobs:
       - run: supabase start
       - run: supabase db reset
       - run: supabase test db
+      - name: Verify OTP and profile on isolated Supabase
+        run: |
+          eval "$(supabase status -o env | grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=')"
+          export ANON_KEY SERVICE_ROLE_KEY
+          node apps/mobile/tests/onboarding.mjs
+      - name: Bundle both native platforms
+        working-directory: apps/mobile
+        run: npx expo export --platform all --max-workers 2

@@ -1,14 +1,141 @@
-import { useEffect, useState } from 'react';
-import { Button, Text, TextInput, View, ScrollView } from 'react-native';
-import type { Session } from '@supabase/supabase-js';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../src/supabase';
-type Family = {id:string;name:string};
-export default function Home(){
- const [session,setSession]=useState<Session|null>(null), [ready,setReady]=useState(false), [email,setEmail]=useState(''), [code,setCode]=useState(''), [sent,setSent]=useState(false), [error,setError]=useState(''), [busy,setBusy]=useState(false), [families,setFamilies]=useState<Family[]>([]), [loaded,setLoaded]=useState(false), [name,setName]=useState(''), [child,setChild]=useState(''), [grade,setGrade]=useState('6');
- useEffect(()=>{let active=true; const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>{if(active){setSession(s);setReady(true);}}); return()=>{active=false;subscription.unsubscribe();};},[]);
- const uid=session?.user.id;
- useEffect(()=>{let active=true;setFamilies([]);setLoaded(false);if(uid) void supabase.from('families').select('id,name').then(({data,error})=>{if(active){if(error)setError(error.message);else{setFamilies(data??[]);setLoaded(true);}}});return()=>{active=false;};},[uid]);
- async function run(fn:()=>Promise<void>){if(busy)return;setBusy(true);setError('');try{await fn();}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}
- const field=(value:string,onChangeText:(s:string)=>void,placeholder:string)=><TextInput style={{borderWidth:1,borderColor:'#aaa',padding:12,borderRadius:8}} autoCapitalize="none" value={value} onChangeText={onChangeText} placeholder={placeholder}/>;
- return <ScrollView contentContainerStyle={{padding:24,gap:16}}><Text style={{fontSize:28,fontWeight:'bold'}}>ParentOS</Text>{!ready?<Text>Yükleniyor…</Text>:!session?<>{field(email,setEmail,'E-posta')}<Button disabled={busy} title="Kod gönder" onPress={()=>void run(async()=>{const {error}=await supabase.auth.signInWithOtp({email:email.trim()});if(error)throw error;setSent(true);})}/>{sent&&<>{field(code,setCode,'Doğrulama kodu')}<Button disabled={busy} title="Giriş yap" onPress={()=>void run(async()=>{const {error}=await supabase.auth.verifyOtp({email:email.trim(),token:code.trim(),type:'email'});if(error)throw error;setCode('');setSent(false);})}/></>}</>:<>{!loaded?<Text>Aile bilgileri yükleniyor…</Text>:families.length===0?<>{field(name,setName,'Aile adı')}{field(child,setChild,'Çocuk takma adı')}{field(grade,setGrade,'Sınıf (1–8)')}<Button disabled={busy} title="Aile oluştur" onPress={()=>void run(async()=>{const {error}=await supabase.rpc('create_family_with_child',{p_name:name.trim(),p_child:child.trim(),p_grade:Number(grade)});if(error)throw error;const result=await supabase.from('families').select('id,name');if(result.error)throw result.error;setFamilies(result.data??[]);setChild('');setName('');})}/></>:<>{families.map(f=><Text key={f.id}>{f.name}</Text>)}<Text>Smart Inbox ve Planner — Sprint 1</Text></>}<Button disabled={busy} title="Çıkış yap" onPress={()=>void run(async()=>{const {error}=await supabase.auth.signOut();if(error)throw error;setFamilies([]);setLoaded(false);})}/></>}{!!error&&<Text accessibilityRole="alert">{error}</Text>}</ScrollView>;
+import { familyInput, validEmail, validToken } from '../../../packages/contracts/onboarding';
+
+type Family = {id:string; name:string; children:{id:string; display_name:string; grade_level:number}[]};
+function Action({label,onPress,disabled,quiet=false}:{label:string;onPress:()=>void;disabled?:boolean;quiet?:boolean}) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
+    style={({pressed})=>[s.button,quiet&&s.quiet,(pressed||disabled)&&s.dim]}>
+    <Text style={[s.cta,quiet&&s.link]}>{label}</Text>
+  </Pressable>;
 }
+function useRequest(){
+  const lock=useRef(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  async function run(task:()=>Promise<void>,message:string){
+    if(lock.current)return;
+    lock.current=true;setBusy(true);setError('');
+    try{await task()}catch{setError(message)}
+    finally{lock.current=false;setBusy(false)}
+  }
+  return {busy,run,setError,feedback:<>{busy&&<ActivityIndicator color="#186553"/>}
+    {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}</>};
+}
+function Login(){
+  const [email,setEmail]=useState(''),[code,setCode]=useState(''),[sent,setSent]=useState('');
+  const [seconds,tick]=useState(0);
+  const {busy,run,setError,feedback}=useRequest();
+  useEffect(()=>{
+    if(!seconds)return;
+    const timer=setTimeout(()=>tick(seconds-1),1000);
+    return ()=>clearTimeout(timer);
+  },[seconds]);
+  const send=()=>run(async()=>{
+    const address=email.trim();
+    const {error}=await supabase.auth.signInWithOtp({email:address});
+    if(error)throw error;
+    setSent(address);setCode('');tick(60);
+  },'Kod gönderilemedi. Adresi ve bağlantını kontrol edip biraz sonra tekrar dene.');
+  const verify=()=>run(async()=>{
+    const {error,data}=await supabase.auth.verifyOtp({email:sent,token:code,type:'email'});
+    if(error||!data.session)throw error;
+  },'Kod doğrulanamadı. Bağlantını kontrol et ve en son gelen kodu kullan.');
+  return <>
+    <Text style={s.title}>{sent?'E-postanı kontrol et':'ParentOS’a hoş geldin'}</Text>
+    <Text style={s.body}>{sent?sent+' adresine gönderilen tek kullanımlık kodu gir.':'Ailene özel alanı açmak için e-posta adresini doğrula.'}</Text>
+    {sent?<><Text style={s.label}>Doğrulama kodu</Text>
+      <TextInput accessibilityLabel="Doğrulama kodu" autoComplete="one-time-code" keyboardType="number-pad" editable={!busy}
+        style={s.input} maxLength={10} value={code} onChangeText={v=>setCode(v.replace(/\D/g,''))}/>
+      {feedback}
+      <Action label="Giriş yap" disabled={busy||!validToken(code)} onPress={verify}/>
+      <Action quiet label={seconds?'Yeni kod için '+seconds+' sn bekle':'Tekrar kod gönder'} disabled={busy||seconds>0} onPress={send}/>
+      <Action quiet label="E-postayı değiştir" disabled={busy} onPress={()=>{setSent('');setCode('');setError('')}}/>
+    </>:<><Text style={s.label}>E-posta adresin</Text>
+      <TextInput accessibilityLabel="E-posta adresin" autoComplete="email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
+        placeholder="veli@ornek.com" placeholderTextColor="#738481" style={s.input} editable={!busy} value={email} onChangeText={setEmail}/>
+      {feedback}<Action label="Kod gönder" onPress={send} disabled={busy||!validEmail(email)}/>
+    </>}
+  </>;
+}
+function Household(){
+  const [families,setFamilies]=useState<Family[]|null>(null);
+  const [attempt,retry]=useState(0),[failed,setFailed]=useState(false);
+  const [name,setName]=useState('Ailem'),[child,setChild]=useState(''),[grade,setGrade]=useState(0);
+  const {busy,run,feedback}=useRequest();
+  const input=familyInput(name,child,grade);
+  function reload(){setFailed(false);setFamilies(null);retry(n=>n+1)}
+  useEffect(()=>{
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),15000);
+    let live=true;
+    void supabase.from('families').select('id,name,children(id,display_name,grade_level)')
+      .abortSignal(controller.signal).then(({data,error})=>{
+        clearTimeout(timeout);
+        if(!live)return;
+        if(error||!data)setFailed(true);else setFamilies(data);
+      });
+    return ()=>{live=false;clearTimeout(timeout);controller.abort()};
+  },[attempt]);
+  const create=()=>run(async()=>{
+    if(!input)return;
+    const {error}=await supabase.rpc('create_family_with_child',input);
+    if(error&&!error.message.includes('ALREADY_MEMBER'))throw error;
+    setChild('');setGrade(0);reload();
+  },'Profil kaydedilemedi. Bağlantını kontrol edip tekrar dene.');
+  return <>
+    {failed?<><Text style={s.body}>Aile bilgilerine ulaşamadık.</Text><Action label="Tekrar dene" onPress={reload}/></>
+    :!families?<ActivityIndicator accessibilityLabel="Profil yükleniyor"/>
+    :families.length?families.map(f=><View key={f.id} style={s.group}>
+      <Text style={s.title}>{f.name}</Text>
+      <Text style={s.body}>Çocuk profilleri</Text>
+      {f.children.map(c=><View key={c.id} style={s.card}><Text style={s.person}>{c.display_name}</Text>
+        <Text style={s.body}>{c.grade_level}. sınıf</Text></View>)}
+      {!f.children.length&&<Text>Henüz çocuk profili yok.</Text>}
+    </View>):<>
+      <Text style={s.title}>Aileni tanıyalım</Text>
+      <Text style={s.body}>Çocuğun için bir takma ad yeterli. Soyadı ve okul bilgisi gerekmez.</Text>
+      <Text style={s.label}>Aile adı</Text>
+      <TextInput accessibilityLabel="Aile adı" value={name} maxLength={100} editable={!busy} onChangeText={setName} style={s.input}/>
+      <Text style={s.label}>Çocuğun takma adı</Text>
+      <TextInput accessibilityLabel="Çocuğun takma adı" value={child} maxLength={80} editable={!busy} onChangeText={setChild} style={s.input}/>
+      <Text style={s.label}>Kaçıncı sınıfta?</Text>
+      {[1,5].map(start=><View style={s.row} key={start}>{[0,1,2,3].map(i=>{
+        const n=start+i;
+        return <Pressable key={n} accessibilityRole="button" accessibilityLabel={n+'. sınıf'} accessibilityState={{selected:n===grade}}
+          disabled={busy} onPress={()=>setGrade(n)} style={[s.choice,n===grade&&s.selected]}>
+          <Text style={n===grade?s.cta:s.label}>{n}</Text></Pressable>;
+      })}</View>)}
+      <Action label="Profili oluştur" disabled={!input||busy} onPress={create}/>
+    </>}
+    {feedback}
+    <Action quiet label="Çıkış yap" disabled={busy} onPress={()=>run(async()=>{
+      const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;
+    },'Çıkış yapılamadı. Lütfen tekrar dene.')}/>
+  </>;
+}
+export default function Home(){
+  const [uid,setUid]=useState<string|null>();
+  useEffect(()=>{
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_,session)=>setUid(session?.user.id??null));
+    return ()=>subscription.unsubscribe();
+  },[]);
+  return <SafeAreaView style={s.page}><KeyboardAvoidingView style={s.page} behavior={Platform.OS==='ios'?'padding':undefined}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+      <Text style={s.brand}>Parent<Text style={s.accent}>OS</Text></Text>
+      {uid===undefined?<ActivityIndicator/>:uid?<Household key={uid}/>:<Login/>}
+    </ScrollView></KeyboardAvoidingView></SafeAreaView>;
+}
+const s=StyleSheet.create({
+  page:{flex:1,backgroundColor:'#F7F8F2'},content:{padding:24,gap:14,width:'100%',maxWidth:520,alignSelf:'center'},
+  brand:{fontWeight:'800',fontSize:23,color:'#193C38',marginBottom:24},accent:{color:'#AD532C'},
+  title:{fontSize:32,fontWeight:'700',letterSpacing:-1,color:'#163B35'},body:{fontSize:17,lineHeight:25,color:'#526763'},
+  label:{fontSize:16,fontWeight:'600',color:'#163B35'},input:{backgroundColor:'white',borderWidth:1,borderColor:'#AAC0B9',color:'#163B35',borderRadius:14,padding:16,fontSize:18},
+  button:{backgroundColor:'#196856',padding:16,borderRadius:16,alignItems:'center'},quiet:{backgroundColor:'transparent'},
+  cta:{color:'white',fontWeight:'700',fontSize:17},link:{color:'#196856'},dim:{opacity:0.55},
+  row:{flexDirection:'row',gap:10},choice:{flex:1,minHeight:48,alignItems:'center',justifyContent:'center',borderRadius:14,backgroundColor:'#DFEBE5'},
+  selected:{backgroundColor:'#196856'},group:{gap:14},card:{padding:22,borderRadius:22,gap:6,backgroundColor:'#DEF0E5'},
+  person:{fontSize:23,fontWeight:'700',color:'#163B35'},error:{color:'#A62B28',fontSize:16}
+});
