@@ -12,3 +12,9 @@ are sent. Test with synthetic profiles only. Verify invalid codes, retry after
 a network failure, duplicate submission, sign-out and account switching.
 CI generates a local test code and verifies the API flow. Real mail delivery,
 keyboard layout and persistence after reopening require a device test.
+
+## Hosted email decision
+The hosted default template sends a link. Use PKCE with the exact redirect
+`parentos://auth/confirm` in installed native builds, opened on the requesting
+device. Expo Go cannot own this scheme. Numeric verification remains an option
+for templates containing a token. Do not log callback parameters.

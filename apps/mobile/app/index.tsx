@@ -35,28 +35,28 @@ function Login(){
   },[seconds]);
   const send=()=>run(async()=>{
     const address=email.trim();
-    const {error}=await supabase.auth.signInWithOtp({email:address});
+    const {error}=await supabase.auth.signInWithOtp({email:address,options:{emailRedirectTo:'parentos://auth/confirm'}});
     if(error)throw error;
     setSent(address);setCode('');tick(60);
-  },'Kod gönderilemedi. Adresi ve bağlantını kontrol edip biraz sonra tekrar dene.');
+  },'E-posta gönderilemedi. Adresi ve bağlantını kontrol edip biraz sonra tekrar dene.');
   const verify=()=>run(async()=>{
     const {error,data}=await supabase.auth.verifyOtp({email:sent,token:code,type:'email'});
     if(error||!data.session)throw error;
   },'Kod doğrulanamadı. Bağlantını kontrol et ve en son gelen kodu kullan.');
   return <>
     <Text style={s.title}>{sent?'E-postanı kontrol et':'ParentOS’a hoş geldin'}</Text>
-    <Text style={s.body}>{sent?sent+' adresine gönderilen tek kullanımlık kodu gir.':'Ailene özel alanı açmak için e-posta adresini doğrula.'}</Text>
+    <Text style={s.body}>{sent?sent+' adresine gelen bağlantıyı bu telefonda aç. E-postada kod varsa aşağıya girebilirsin.':'Ailene özel alanı açmak için e-posta adresini doğrula.'}</Text>
     {sent?<><Text style={s.label}>Doğrulama kodu</Text>
       <TextInput accessibilityLabel="Doğrulama kodu" autoComplete="one-time-code" keyboardType="number-pad" editable={!busy}
         style={s.input} maxLength={10} value={code} onChangeText={v=>setCode(v.replace(/\D/g,''))}/>
       {feedback}
-      <Action label="Giriş yap" disabled={busy||!validToken(code)} onPress={verify}/>
-      <Action quiet label={seconds?'Yeni kod için '+seconds+' sn bekle':'Tekrar kod gönder'} disabled={busy||seconds>0} onPress={send}/>
+      <Action label="Kodla giriş yap" disabled={busy||!validToken(code)} onPress={verify}/>
+      <Action quiet label={seconds?'Yeniden göndermek için '+seconds+' sn bekle':'Tekrar gönder'} disabled={busy||seconds>0} onPress={send}/>
       <Action quiet label="E-postayı değiştir" disabled={busy} onPress={()=>{setSent('');setCode('');setError('')}}/>
     </>:<><Text style={s.label}>E-posta adresin</Text>
       <TextInput accessibilityLabel="E-posta adresin" autoComplete="email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
         placeholder="veli@ornek.com" placeholderTextColor="#738481" style={s.input} editable={!busy} value={email} onChangeText={setEmail}/>
-      {feedback}<Action label="Kod gönder" onPress={send} disabled={busy||!validEmail(email)}/>
+      {feedback}<Action label="Giriş e-postası gönder" onPress={send} disabled={busy||!validEmail(email)}/>
     </>}
   </>;
 }
