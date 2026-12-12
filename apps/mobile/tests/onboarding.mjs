@@ -21,6 +21,16 @@ assert.equal(rows[0].id,id);
 assert.equal(rows[0].children.length,1);
 assert.equal(rows[0].children[0].display_name,'Alias');
 assert.equal(rows[0].children[0].grade_level,4);
+const plan={p_family:id,p_items:[{title:'Karton',category:'Malzeme',date:'2027-01-10'}]};
+assert.equal(unwrap(await client.rpc('save_plan',plan)),1);
+assert.equal(unwrap(await client.rpc('save_plan',plan)),0);
+const task=unwrap(await client.from('inbox_items').select('id,status').single());
+assert.equal(task.status,'confirmed');
+for(const state of ['completed','confirmed']){
+ unwrap(await client.rpc('set_plan_state',{p_item:task.id,p_state:state}));
+ assert.equal(unwrap(await client.from('inbox_items').select('status').single()).status,state);
+}
+assert.ok((await client.rpc('save_plan',{...plan,p_family:randomUUID()})).error);
 unwrap(await client.auth.signOut({scope:'local'}));
 assert.equal(unwrap(await client.auth.getSession()).session,null);
 assert.ok((await client.from('children').select('id')).error);

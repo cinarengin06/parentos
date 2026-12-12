@@ -1,3 +1,5 @@
+import {Planner,demoStore} from '../src/Planner';
+import {FamilyPlanner} from '../src/FamilyPlanner';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,6 +27,8 @@ function useRequest(){
     {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}</>};
 }
 function Login(){
+  const [demo,setDemo]=useState(false);
+  const [store]=useState(demoStore);
   const [email,setEmail]=useState(''),[code,setCode]=useState(''),[sent,setSent]=useState('');
   const [seconds,tick]=useState(0);
   const {busy,run,setError,feedback}=useRequest();
@@ -43,6 +47,7 @@ function Login(){
     const {error,data}=await supabase.auth.verifyOtp({email:sent,token:code,type:'email'});
     if(error||!data.session)throw error;
   },'Kod doğrulanamadı. Bağlantını kontrol et ve en son gelen kodu kullan.');
+  if(demo)return <><Planner demo store={store}/><Action quiet label="Girişe dön" onPress={()=>setDemo(false)}/></>;
   return <>
     <Text style={s.title}>{sent?'E-postanı kontrol et':'ParentOS’a hoş geldin'}</Text>
     <Text style={s.body}>{sent?sent+' adresine gelen bağlantıyı bu telefonda aç. E-postada kod varsa aşağıya girebilirsin.':'Ailene özel alanı açmak için e-posta adresini doğrula.'}</Text>
@@ -58,6 +63,7 @@ function Login(){
         placeholder="veli@ornek.com" placeholderTextColor="#738481" style={s.input} editable={!busy} value={email} onChangeText={setEmail}/>
       {feedback}<Action label="Giriş e-postası gönder" onPress={send} disabled={busy||!validEmail(email)}/>
     </>}
+    {!sent&&<Action quiet disabled={busy} label="Hesapsız dene" onPress={()=>setDemo(true)}/>}
   </>;
 }
 function Household(){
@@ -89,7 +95,7 @@ function Household(){
     {failed?<><Text style={s.body}>Aile bilgilerine ulaşamadık.</Text><Action label="Tekrar dene" onPress={reload}/></>
     :!families?<ActivityIndicator accessibilityLabel="Profil yükleniyor"/>
     :families.length?families.map(f=><View key={f.id} style={s.group}>
-      <Text style={s.title}>{f.name}</Text>
+      <Text style={s.label}>{f.name}</Text><FamilyPlanner family={f.id}/>
       <Text style={s.body}>Çocuk profilleri</Text>
       {f.children.map(c=><View key={c.id} style={s.card}><Text style={s.person}>{c.display_name}</Text>
         <Text style={s.body}>{c.grade_level}. sınıf</Text></View>)}
