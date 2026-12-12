@@ -21,6 +21,25 @@ assert.equal(rows[0].id,id);
 assert.equal(rows[0].children.length,1);
 assert.equal(rows[0].children[0].display_name,'Alias');
 assert.equal(rows[0].children[0].grade_level,4);
+const observation={p_family:id,p_child:rows[0].children[0].id,p_domain:'social',p_day:'2025-01-01',p_note:'Shared a toy'};
+const record=patch=>client.rpc('record_observation',{...observation,...patch});
+assert.equal(unwrap(await record({})),true);
+assert.equal(unwrap(await record({p_note:' Shared   a toy '})),false);
+for(const invalid of [{p_note:' '},{p_note:'a'.repeat(281)},{p_day:'2099-01-01'},{p_domain:'score'},{p_child:randomUUID()}]){
+ assert.ok((await record(invalid)).error);
+}
+const entry=unwrap(await client.from('child_observations').select('id,author_id').single());
+assert.equal(entry.author_id,user.id);
+const other=createClient(url,process.env.ANON_KEY,options);
+const otherEmail=randomUUID()+'@example.com';
+const second=unwrap(await admin.auth.admin.generateLink({type:'magiclink',email:otherEmail}));
+unwrap(await other.auth.verifyOtp({email:otherEmail,type:'email',token:second.properties.email_otp}));
+assert.ok((await other.rpc('record_observation',observation)).error);
+unwrap(await admin.from('family_members').insert({family_id:id,user_id:second.user.id,role:'parent'}));
+assert.deepEqual(unwrap(await other.from('child_observations').select('id')),[]);
+assert.equal(unwrap(await other.rpc('remove_observation',{p_id:entry.id})),false);
+assert.equal(unwrap(await client.rpc('remove_observation',{p_id:entry.id})),true);
+assert.deepEqual(unwrap(await client.from('child_observations').select('id')),[]);
 const plan={p_family:id,p_items:[{title:'Fen yazılısı',category:'Sınav',date:'2027-01-10'}]};
 assert.equal(unwrap(await client.rpc('save_plan',plan)),1);
 assert.equal(unwrap(await client.rpc('save_plan',plan)),0);
