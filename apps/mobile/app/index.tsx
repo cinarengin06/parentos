@@ -1,3 +1,4 @@
+import {clearReminders} from '../src/reminders';
 import {Planner,demoStore} from '../src/Planner';
 import {FamilyPlanner} from '../src/FamilyPlanner';
 import { useEffect, useRef, useState } from 'react';
@@ -118,6 +119,7 @@ function Household(){
     </>}
     {feedback}
     <Action quiet label="Çıkış yap" disabled={busy} onPress={()=>run(async()=>{
+      await clearReminders().catch(()=>undefined);
       const {error}=await supabase.auth.signOut({scope:'local'});if(error)throw error;
     },'Çıkış yapılamadı. Lütfen tekrar dene.')}/>
   </>;
