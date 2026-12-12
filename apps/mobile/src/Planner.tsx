@@ -1,4 +1,4 @@
-import {dayLabel,offset,preparation,reminderAt} from '../../../packages/contracts/calendar';
+import {dayLabel,offset,preparation,reminderAt,studyWeek,inWindow,groupName,type WindowName} from '../../../packages/contracts/calendar';
 import {MonthView} from './MonthView';
 import {cancelReminder,scheduleReminder,scheduled} from './reminders';
 import React,{useState,useEffect,useRef} from 'react';
@@ -27,6 +27,10 @@ export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
     const listener=AppState.addEventListener('change',state=>{if(state==='active')setNow(Date.now())});
     return ()=>{clearInterval(interval);listener.remove()};
   },[]);
+  const [view,setView]=useState<WindowName>('Bugün');
+  function navigate(next:WindowName){
+    setView(next);selectDay('');filter(false);selectExams(false);say('');
+  }
   const [picked,selectDay]=useState('');
   const [preparing,setPreparing]=useState(false);
   const [alarms,setAlarms]=useState<string[]>([]);
@@ -62,7 +66,13 @@ export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
   const invalid=drafts.length===0||drafts.length>12||drafts.some(d=>!d.title.trim()||d.title.length>180||(!!d.warning&&!d.date.trim())||(d.date.trim()&&!asISO(d.date)));
   const filtered=rows.filter(r=>(!examsOnly||r.category==='Sınav')&&(r.status==='completed')===done).sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
   const today=new Date(now+10800000).toISOString().slice(0,10);
-  const visible=filtered.filter(r=>!picked||r.due_date===picked);
+  const scope=(r:Entry)=>inWindow(r.due_date,today,view,picked);
+  const visible=filtered.filter(scope);
+  const week=studyWeek(rows,today);
+  function proposeWeek(){
+    edit(week.items.map(d=>({...d,date:dayLabel(d.date)})));
+    setPreparing(true);say('');go('review');
+  }
   async function toggleReminder(id:string,time:number){
     if(working.current)return;
     working.current=true;lock(true);
@@ -79,26 +89,38 @@ export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
   return <View style={s.space}>
     {demo&&<Text style={s.note}>DENEME  ·  Örnek veriler · Bildirim gönderilmez. Gerçek çocuk bilgisi kullanma.</Text>}
     {mode==='home'?<>
-      <Text style={s.heading}>Aile planı</Text>
-      <MonthView rows={filtered} today={today} picked={picked} select={selectDay}/>
-      {!!rows.length&&<View style={s.card}>
-        <Text style={s.label}>Bugünün özeti · {today.split('-').reverse().join('.')}</Text>
-        <Text style={s.body}>Bugün {summary.today}  ·  Geciken {summary.overdue}  ·  Tarihsiz {summary.undated}</Text>
-        {!!summary.exams&&<Text style={s.note}>7 gün içinde {summary.exams} sınav · İlk sınav: {summary.nextExam}</Text>}
-        <Button light={!examsOnly} text={examsOnly?'Tüm kategorileri göster':'Yalnızca sınavlar'} tap={()=>selectExams(!examsOnly)}/>
-      </View>}
-      <View style={s.hero}>
-        <Text style={s.white}>Okuldan mesaj mı geldi?</Text>
-        <Text style={s.sub}>Duyuruyu yapıştır, tarihleri kontrol et ve yapılacakları planına ekle.</Text>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={()=>{say('');go('new')}} style={[s.button,{backgroundColor:'#FCE0A9'}]}><Text style={s.label}>＋  Duyuru ekle</Text></Pressable>
+      <View style={s.top}>
+        <Text style={s.heading}>Aile planı</Text>
+        <Button text="＋ Duyuru" off={busy} tap={()=>{say('');go('new')}}/>
       </View>
-      <View style={s.line}>{[false,true].map(v=><Button key={String(v)} text={(v?'Bitenler':'Bekleyenler')+'  '+rows.filter(r=>(!picked||r.due_date===picked)&&(!examsOnly||r.category==='Sınav')&&(r.status==='completed')===v).length} light={v!==done} tap={()=>filter(v)}/>)}</View>
+      <View style={s.tabs}>{(['Bugün','7 gün','Takvim'] as const).map(key=>
+        <Pressable key={key} accessibilityRole="tab" accessibilityState={{selected:view===key}} style={[s.tab,view===key&&s.selected]} onPress={()=>navigate(key)}>
+          <Text style={[s.tabText,view===key&&{color:'white'}]}>{key}</Text>
+        </Pressable>)}</View>
+      {view==='Takvim'?<MonthView rows={filtered} today={today} picked={picked} select={selectDay}/>:<View style={s.hero}>
+        <Text style={s.caption}>{view==='Bugün'?dayLabel(today):dayLabel(today)+' – '+dayLabel(offset(today,6))}</Text>
+        <Text style={s.white}>{view==='Bugün'?(summary.today?'Bugün '+summary.today+' iş var':'Bugün için bekleyen iş yok'):(summary.exams?'Önümüzdeki 7 günde '+summary.exams+' sınav':'7 günlük aile planı')}</Text>
+        {view==='Bugün'&&summary.overdue>0&&<Text style={s.sub}>{summary.overdue} işin tarihi geçmiş.</Text>}
+        {!!summary.nextExam&&<Text style={s.sub}>En yakın sınav · {summary.nextExam}</Text>}
+        {week.items.length>0&&<Pressable accessibilityRole="button" disabled={busy} onPress={proposeWeek} style={[s.button,{backgroundColor:'#FCE0A9'}]}>
+          <Text style={s.label}>Haftalık çalışma planı öner</Text>
+        </Pressable>}
+        {week.examCount>0&&!week.items.length&&<Text style={s.sub}>Yaklaşan sınavların hazırlıkları plana eklendi.</Text>}
+      </View>}
+      {view!=='Bugün'&&<Button light={!examsOnly} text={examsOnly?'Tüm kategorileri göster':'Yalnızca sınavlar'} tap={()=>selectExams(!examsOnly)}/>}
+      {view==='Bugün'&&summary.undated>0&&<Button light text={summary.undated+' tarihsiz iş · Tüm planı aç'} tap={()=>navigate('Takvim')}/>}
+      {!!message&&<Text accessibilityRole="alert" style={s.note}>{message}</Text>}
+      <View style={s.line}>{[false,true].map(v=><Button key={String(v)} text={(v?'Bitenler':'Bekleyenler')+'  '+rows.filter(r=>scope(r)&&(!examsOnly||r.category==='Sınav')&&(r.status==='completed')===v).length} light={v!==done} tap={()=>filter(v)}/>)}</View>
       {!!picked&&<Text style={s.label}>{dayLabel(picked)}</Text>}
-      {!busy&&!visible.length&&!message&&<Text style={s.body}>{picked?'Seçili günde bu filtreye uygun kayıt yok.':examsOnly?'Bu listede sınav yok.':done?'Henüz tamamlanmış iş yok.':'Henüz planına eklediğin bir iş yok.'}</Text>}
-      {visible.map(r=>{
+      {!busy&&!visible.length&&!message&&<Text style={s.body}>{picked?'Seçili günde bu filtreye uygun kayıt yok.':examsOnly?'Bu listede sınav yok.':done?'Henüz tamamlanmış iş yok.':view==='Takvim'?'Henüz planına eklediğin bir iş yok.':'Bu aralıkta bekleyen bir iş yok.'}</Text>}
+      {visible.map((r,index)=>{
         const time=r.due_date?reminderAt(r.due_date,now):undefined;
         const alarm=time?new Date(time+10800000).toISOString():'';
-        return <View key={r.id} style={s.card}>
+        const group=groupName(r.due_date,today);
+        const first=index===0||groupName(visible[index-1].due_date,today)!==group;
+        return <View key={r.id} style={{gap:8}}>
+        {view!=='Takvim'&&first&&<Text style={s.section}>{done&&group==='Gecikenler'?'Önceki günler':group}</Text>}
+        <View style={s.card}>
         <Text style={s.note}>{r.category}  ·  {r.due_date===today?'Bugün':r.due_date?r.due_date.split('-').reverse().join('.'):'Tarihsiz'}{!done&&r.due_date&&r.due_date<today?'  ·  Gecikti':''}</Text>
         <Text style={s.label}>{r.sanitized_text}</Text>
         {!done&&r.category==='Sınav'&&r.due_date&&r.due_date>today&&<Button text="Çalışma planı öner" off={busy} tap={()=>{
@@ -110,7 +132,7 @@ export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
           {alarms.includes(r.id)&&<Text style={s.note}>{demo?'Önizleme · Bildirim gönderilmez':'Planlandı'} · {dayLabel(alarm.slice(0,10))} {alarm.slice(11,16)}</Text>}
         </>}
         <View style={s.line}><Button text={done?'Geri al':'Tamamla'} off={busy} tap={()=>run(async()=>{await store.change(r.id,done?'confirmed':'completed');return done?'Bekleyenlere taşındı.':'Tamamlandı.'})}/></View>
-      </View>})}
+      </View></View>})}
       <Button light text="Planı yenile"  off={busy} tap={refresh}/>
     </>:mode==='new'?<>
       <Text style={s.heading}>Duyuru ekle</Text>
@@ -123,33 +145,36 @@ export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
       <Button light off={busy} text="Vazgeç" tap={reset}/>
     </>:<>
       <Text style={s.heading}>{preparing?'Sınava hazırlık':'Planını kontrol et'}</Text>
-      <Text style={s.body}>İsimleri ve özel bilgileri sil. Yılı belirsiz tarihleri elle ekle. Tarih boş kalırsa görev tarihsiz kaydedilir.</Text>
+      <Text style={s.body}>{preparing?'Önerileri incele. Tarihleri değiştirebilir veya istemediğin adımları çıkarabilirsin.':'İsimleri ve özel bilgileri sil. Yılı belirsiz tarihleri kontrol et.'}</Text>
+      {preparing&&week.deferred>0&&<Text style={s.note}>Tek seferde 12 görev eklenebilir. Kalan sınavlar için kaydettikten sonra tekrar plan iste.</Text>}
       {drafts.map((d,i)=><View key={i} style={s.card}>
         <Text style={s.note}>ÖNERİ {i+1}  ·  {d.title.length}/180</Text>
         <TextInput multiline editable={!busy} accessibilityLabel={'Görev '+(i+1)} value={d.title} onChangeText={title=>change(i,{title})} style={s.input}/>
-        <View style={s.line}>{categories.map(c=><Button key={c} light={d.category!==c} text={c} off={busy} tap={()=>change(i,{category:c})}/>)}</View>
+        {!preparing&&<View style={s.line}>{categories.map(c=><Button key={c} light={d.category!==c} text={c} off={busy} tap={()=>change(i,{category:c})}/>)}</View>}
         {!!d.warning&&!d.date.trim()&&<>
           <Text style={s.note}>{d.warning}</Text>
           <Button light text="Tarihsiz bırak" off={busy} tap={()=>change(i,{warning:''})}/>
         </>}
         <TextInput editable={!busy} accessibilityLabel={'Tarih '+(i+1)} value={d.date} placeholder="GG.AA.YYYY" style={s.input} onChangeText={date=>change(i,{date})}/>
         {!!d.date.trim()&&!asISO(d.date)&&<Text style={s.note}>Tarihi gün.ay.yıl biçiminde kontrol et.</Text>}
-        <Button light text="İkinci bir görev oluştur" off={busy||drafts.length>=12} tap={()=>edit([...drafts.slice(0,i+1),{...d,date:''},...drafts.slice(i+1)])}/>
+        {!preparing&&<Button light text="İkinci bir görev oluştur" off={busy||drafts.length>=12} tap={()=>edit([...drafts.slice(0,i+1),{...d,date:''},...drafts.slice(i+1)])}/>}
         <Button light text="Öneriyi çıkar"  off={busy} tap={()=>edit(drafts.filter((_,j)=>j!==i))}/>
       </View>)}
       {invalid&&<Text style={s.note}>1–12 öneri seç. Her görev 1–180 karakter olmalı. Tarihleri kontrol et.</Text>}
       <Button text="Onayla ve plana ekle" off={busy||invalid} tap={()=>run(async()=>{
         const count=await store.save(drafts.map(d=>({title:d.title.trim(),date:asISO(d.date),category:d.category})));
-        reset();selectDay('');filter(false);selectExams(false);return count?count+' yeni kayıt eklendi.':'Bu kayıtlar zaten planında.';
+        reset();navigate('Takvim');return count?count+' yeni kayıt eklendi.':'Bu kayıtlar zaten planında.';
       })}/>
       <Button light text={preparing?'Vazgeç':'Duyuruya dön'} off={busy} tap={()=>preparing?reset():go('new')}/>
     </>}
-    {busy&&<ActivityIndicator/>}{!!message&&<Text accessibilityRole="alert" style={s.note}>{message}</Text>}
+    {busy&&<ActivityIndicator/>}{mode!=='home'&&!!message&&<Text accessibilityRole="alert" style={s.note}>{message}</Text>}
   </View>
 }
 export function demoStore():Store{
  const today=new Date(Date.now()+10800000).toISOString().slice(0,10);
  let rows:Entry[]=[{id:'sample-exam',category:'Sınav',sanitized_text:'Matematik yazılısı',due_date:offset(today,4),status:'confirmed'},
+ {id:'sample-fen',category:'Sınav',sanitized_text:'Fen bilimleri sınavı',due_date:offset(today,6),status:'confirmed'},
+ {id:'sample-permission',category:'İzin',sanitized_text:'Müze gezisi için izin formunu imzala',due_date:offset(today,1),status:'confirmed'},
  {id:'sample-kit',category:'Malzeme',sanitized_text:'Resim dersi için boya kalemleri',due_date:today,status:'confirmed'}];
  return {list:async()=>[...rows],save:async items=>{
    const before=rows.length;
@@ -159,6 +184,11 @@ export function demoStore():Store{
  },change:async(id,status)=>{rows=rows.map(r=>r.id===id?{...r,status}:r)}}
 }
 const s=StyleSheet.create({
+ top:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:8},
+ tabs:{flexDirection:'row',padding:4,borderRadius:16,backgroundColor:'#E4EDE5'},
+ tab:{flex:1,minHeight:44,borderRadius:13,alignItems:'center',justifyContent:'center'},selected:{backgroundColor:'#196856'},
+ tabText:{color:'#295B4F',fontSize:15,fontWeight:'700'},caption:{color:'#FFE0AE',fontWeight:'600',fontSize:14},
+ section:{fontSize:18,fontWeight:'700',color:'#1C4B41',paddingTop:4},
  space:{gap:15},line:{flexDirection:'row',flexWrap:'wrap',gap:7},heading:{fontWeight:'800',color:'#173E38',fontSize:30,letterSpacing:-1},
  hero:{padding:21,gap:15,borderRadius:24,backgroundColor:'#154D46'},white:{fontSize:21,fontWeight:'700',color:'#fff'},sub:{color:'#DCF1E9',fontSize:16,lineHeight:23},
  card:{backgroundColor:'#fff',borderRadius:20,padding:16,gap:12,borderWidth:1,borderColor:'#DEE7DC'},label:{color:'#163B35',fontWeight:'700',fontSize:17,lineHeight:24},

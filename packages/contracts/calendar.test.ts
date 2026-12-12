@@ -17,3 +17,38 @@ test('Istanbul reminders never schedule in the past',()=>{
  assert.equal(reminderAt(date,Date.parse('2026-12-31T17:00Z')),Date.parse('2027-01-01T05:00Z'));
  assert.equal(reminderAt(date,Date.parse('2027-01-01T05:00Z')),undefined);
 });
+import {inWindow,studyWeek,groupName} from './calendar.ts';
+const today='2026-12-30';
+const task=(n:number,category='Sınav',title='Fen')=>({category,status:'confirmed',due_date:offset(today,n),sanitized_text:title});
+test('today highlights backlog and tomorrow, week excludes past and undated',()=>{
+ assert.ok(inWindow('2026-12-29',today,'Bugün',''));
+ assert.equal(groupName('2026-12-31',today),'Yarına hazırlık');
+ assert.ok(!inWindow('2027-01-01',today,'Bugün',''));
+ assert.ok(inWindow('2027-01-05',today,'7 gün',''));
+ assert.ok(!inWindow('2027-01-06',today,'7 gün',''));
+ assert.ok(!inWindow(null,today,'7 gün',''));
+ assert.ok(inWindow(null,today,'Takvim',''));
+});
+test('prefers lighter days, excludes completed exams, keeps deadlines unchanged',()=>{
+ const rows=[task(5),task(4,'Ödev'),{...task(4),status:'completed'},task(8)];
+ const copy=JSON.stringify(rows);
+ const plan=studyWeek(rows,today);
+ assert.equal(plan.examCount,1);
+ assert.deepEqual(plan.items.map(i=>i.date),[1,2,3].map(n=>offset(today,n)));
+ assert.equal(JSON.stringify(rows),copy);
+ const saved=plan.items.map(i=>({...task(0,'Ödev',i.title),due_date:i.date}));
+ assert.equal(studyWeek([...rows,...saved],today).items.length,0);
+});
+test('two simultaneous exams share available days without stacking where possible',()=>{
+ const plan=studyWeek([task(6),task(6,'Sınav','Türkçe')],today);
+ assert.equal(new Set(plan.items.map(i=>i.date)).size,6);
+ assert.equal(studyWeek([task(1)],today).items.length,1);
+ assert.equal(studyWeek([task(0)],today).items.length,0);
+ const busy=studyWeek(Array.from({length:5},(_,i)=>task(5,'Sınav','Ders '+i)),today);
+ assert.equal(busy.deferred,1);
+ assert.equal(busy.items.length,12);
+});
+test('same subject with two deadlines has distinct study steps',()=>{
+ const plan=studyWeek([task(4),task(6)],today);
+ assert.equal(new Set(plan.items.map(row=>row.title)).size,6);
+});
