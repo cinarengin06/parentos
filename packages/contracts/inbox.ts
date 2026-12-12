@@ -1,6 +1,6 @@
 const months='ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık'.split(' ');
 export const categories=['Ödev','Etkinlik','Malzeme','İzin','Ödeme','Diğer'];
-export type Draft={title:string;date:string;category:string};
+export type Draft={title:string;date:string;category:string;warning?:string};
 const samples=[
   'ödev çalışma sayfa kitap çöz test alıştırma proje okuyunuz okuma tamamla',
   'gezi toplantı tören gösteri seminer etkinlik sınav piknik müze yarışma',
@@ -26,12 +26,22 @@ export function asISO(value:string){
   return date.getUTCMonth()===m-1&&date.getUTCFullYear()===y&&date.getUTCDate()===d?date.toISOString().slice(0,10):null;
 }
 export function suggest(raw:string):Draft[]{
-  return raw.split(/\n+|[!?;]+|\.\s+(?!\d)/).map(x=>x.replace(/^[•*\s-]+/,'').trim())
-    .filter(x=>x&&!/^(sayın velilerimiz|iyi günler|teşekkürler|merhaba)[,. ]*$/i.test(x))
+  // Avoid treating an ordinal ("6. sınıf") as a sentence boundary.
+  return raw.replace(/https?:\/\/\S+|\S+@\S+|(?:\+?\d[ ()-]*){10,}/gi,'[gizlendi]')
+    .replace(/(\d)\.\s+(?=sınıf|Sınıf|ders|sayfa|dönem|kat|hafta|ünite|grup)/g,'$1· ')
+    .split(/\n+|[!?;]+|\.\s+/)
+    .map(x=>x.replace(/(\d)· /g,'$1. ').replace(/^[•*\s-]+/,'').trim())
+    .filter(x=>x&&!/^(sayın velilerimiz|iyi günler|teşekkürler|merhaba)[,. ]*$/.test(lower(x)))
     .map(text=>{
-      const matches=[...lower(text).matchAll(/\b(\d{1,2})(?:[./-](\d{1,2})[./-]|\s+(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\s+)(20\d\d)\b/g)];
+      const normalized=lower(text);
+      const matches=[...normalized.matchAll(/\b(\d{1,2})(?:[./-](\d{1,2})[./-]|\s+(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\s+)(20\d\d)\b/g)];
       const dates=matches.map(([,d,m,month,y])=>[d,m||String(months.indexOf(month)+1),y].join('.'));
-      const title=text.replace(/https?:\/\/\S+|\S+@\S+|(?:\+?\d[ ()-]*){10,}/gi,'[gizlendi]');
-      return {title,category:classify(text),date:dates.length===1&&asISO(dates[0])?dates[0]:''};
+      const remaining=matches.reduce((v,m)=>v.replace(m[0],''),normalized);
+      let warning='';
+      if(dates.length>1||/\d{1,2}\s*[-–]\s*\d{1,2}\s+[a-zçğıöşü]+/.test(normalized)) warning='Birden fazla tarih var. Bu iş için geçerli tarihi seç.';
+      else if(/yarın|bugün|haftaya|gelecek hafta|önümüzdeki|\d{1,2}\s+(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)/.test(remaining)) warning='Tarih mesajın gönderildiği güne veya yıla bağlı. Tarihi doğrula.';
+      else if(dates.length&&!asISO(dates[0])) warning='Mesajdaki tarih geçersiz. Doğru tarihi gir.';
+      else if(!dates.length&&/pazartesi|salı|çarşamba|perşembe|cuma|pazar|\d{1,2}[./]\d{1,2}/.test(remaining)) warning='Tam tarih belirtilmemiş. Tarihi doğrula.';
+      return {title:text,category:classify(text),date:warning?'':dates[0]||'',warning};
     });
 }

@@ -28,7 +28,7 @@ export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
   useEffect(()=>{void refresh()},[store]);
   function reset(){write('');edit([]);go('home');say('')}
   function change(i:number,v:Partial<Draft>){edit(drafts.map((d,j)=>i===j?{...d,...v}:d))}
-  const invalid=drafts.length===0||drafts.length>12||drafts.some(d=>!d.title.trim()||d.title.length>180||(d.date.trim()&&!asISO(d.date)));
+  const invalid=drafts.length===0||drafts.length>12||drafts.some(d=>!d.title.trim()||d.title.length>180||(!!d.warning&&!d.date.trim())||(d.date.trim()&&!asISO(d.date)));
   const visible=rows.filter(r=>(r.status==='completed')===done).sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
   const today=new Date(Date.now()+10800000).toISOString().slice(0,10);
   return <View style={s.space}>
@@ -62,9 +62,14 @@ export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
         <Text style={s.note}>ÖNERİ {i+1}  ·  {d.title.length}/180</Text>
         <TextInput multiline editable={!busy} accessibilityLabel={'Görev '+(i+1)} value={d.title} onChangeText={title=>change(i,{title})} style={s.input}/>
         <View style={s.line}>{categories.map(c=><Button key={c} light={d.category!==c} text={c} off={busy} tap={()=>change(i,{category:c})}/>)}</View>
+        {!!d.warning&&!d.date.trim()&&<>
+          <Text style={s.note}>{d.warning}</Text>
+          <Button light text="Tarihsiz bırak" off={busy} tap={()=>change(i,{warning:''})}/>
+        </>}
         <TextInput editable={!busy} accessibilityLabel={'Tarih '+(i+1)} value={d.date} placeholder="GG.AA.YYYY" style={s.input} onChangeText={date=>change(i,{date})}/>
         {!!d.date.trim()&&!asISO(d.date)&&<Text style={s.note}>Tarihi gün.ay.yıl biçiminde kontrol et.</Text>}
-        <Button light text="Öneriyi çıkar" off={busy} tap={()=>edit(drafts.filter((_,j)=>j!==i))}/>
+        <Button light text="İkinci bir görev oluştur" off={busy||drafts.length>=12} tap={()=>edit([...drafts.slice(0,i+1),{...d,date:''},...drafts.slice(i+1)])}/>
+        <Button light text="Öneriyi çıkar"  off={busy} tap={()=>edit(drafts.filter((_,j)=>j!==i))}/>
       </View>)}
       {invalid&&<Text style={s.note}>1–12 öneri seç. Her görev 1–180 karakter olmalı. Tarihleri kontrol et.</Text>}
       <Button text="Onayla ve plana ekle" off={busy||invalid} tap={()=>run(async()=>{
