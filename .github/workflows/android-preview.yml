@@ -1,0 +1,50 @@
+name: Android preview
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - name: Generate native project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Assemble test-signed release
+        working-directory: apps/mobile/android
+        env:
+          NODE_ENV: production
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test -n "$EXPO_PUBLIC_SUPABASE_URL" && test -n "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" || exit 1
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=2 --no-daemon
+      - name: Verify and encrypt
+        env:
+          PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
+        run: |
+          test -n "$PREVIEW_PASSWORD"
+          apk=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          buildtools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$buildtools/apksigner" verify "$apk"
+          "$buildtools/aapt" dump badging "$apk" | grep -E "^package:|^native-code:"
+          sha256sum "$apk"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 -pass env:PREVIEW_PASSWORD -in "$apk" -out ParentOS.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-preview
+          path: ParentOS.enc
+          retention-days: 1
