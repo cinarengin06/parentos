@@ -1,0 +1,37 @@
+create schema if not exists private;
+create table public.profiles(user_id uuid primary key references auth.users(id) on delete cascade, display_name text, locale text not null default 'tr');
+create table public.families(id uuid primary key default gen_random_uuid(), name text not null check(length(trim(name)) between 1 and 100), timezone text not null default 'Europe/Istanbul', created_by uuid references auth.users(id) on delete set null, created_at timestamptz not null default now());
+create table public.family_members(family_id uuid references public.families on delete cascade, user_id uuid references auth.users on delete cascade, role text not null check(role in ('owner','parent')), status text not null default 'active' check(status in ('active','revoked')), primary key(family_id,user_id));
+create table public.children(id uuid primary key default gen_random_uuid(), family_id uuid not null references public.families on delete cascade, display_name text not null check(length(trim(display_name)) between 1 and 80), grade_level smallint not null check(grade_level between 1 and 8), unique(family_id,id));
+create table public.inbox_items(id uuid primary key default gen_random_uuid(), family_id uuid not null references public.families on delete cascade, created_by uuid references auth.users on delete set null, source_type text not null check(source_type in ('text','image','pdf','share')), sanitized_text text not null, status text not null default 'received' check(status in ('received','queued','processing','needs_review','confirmed','completed','dismissed','failed')), idempotency_key uuid not null, created_at timestamptz not null default now(), unique(family_id,id), unique(family_id,idempotency_key));
+create index on public.family_members(user_id,family_id) where status='active';
+create index on public.inbox_items(family_id,created_at desc);
+create or replace function private.is_family_member(p_family uuid) returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.family_members where family_id=p_family and user_id=(select auth.uid()) and status='active'); $$;
+revoke all on function private.is_family_member(uuid) from public;
+grant usage on schema private to authenticated;
+grant execute on function private.is_family_member(uuid) to authenticated;
+alter table public.profiles enable row level security; revoke all on public.profiles from anon, authenticated; grant select on public.profiles to authenticated;
+alter table public.families enable row level security; revoke all on public.families from anon, authenticated; grant select on public.families to authenticated;
+alter table public.family_members enable row level security; revoke all on public.family_members from anon, authenticated; grant select on public.family_members to authenticated;
+alter table public.children enable row level security; revoke all on public.children from anon, authenticated; grant select on public.children to authenticated;
+alter table public.inbox_items enable row level security; revoke all on public.inbox_items from anon, authenticated; grant select on public.inbox_items to authenticated;
+create policy own_profile on public.profiles for select to authenticated using(user_id=(select auth.uid()));
+create policy family_read on public.families for select to authenticated using(private.is_family_member(id));
+create policy member_read on public.family_members for select to authenticated using(private.is_family_member(family_id));
+create policy child_read on public.children for select to authenticated using(private.is_family_member(family_id));
+create policy inbox_read on public.inbox_items for select to authenticated using(private.is_family_member(family_id));
+create function public.create_family_with_child(p_name text,p_child text,p_grade integer) returns uuid language plpgsql security definer set search_path='' as $$
+declare v_user uuid := auth.uid(); v_family uuid;
+begin
+ if v_user is null then raise exception 'UNAUTHENTICATED' using errcode='42501'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_user::text,0));
+ if exists(select 1 from public.family_members where user_id=v_user and status='active') then raise exception 'ALREADY_MEMBER'; end if;
+ if p_name is null or p_child is null or p_grade is null or length(trim(p_name)) not between 1 and 100 or length(trim(p_child)) not between 1 and 80 or p_grade not between 1 and 8 then raise exception 'VALIDATION_ERROR' using errcode='22023'; end if;
+ insert into public.profiles(user_id) values(v_user) on conflict do nothing;
+ insert into public.families(name,created_by) values(trim(p_name),v_user) returning id into v_family;
+ insert into public.family_members values(v_family,v_user,'owner','active');
+ insert into public.children(family_id,display_name,grade_level) values(v_family,trim(p_child),p_grade);
+ return v_family;
+end; $$;
+revoke all on function public.create_family_with_child(text,text,integer) from public,anon;
+grant execute on function public.create_family_with_child(text,text,integer) to authenticated;

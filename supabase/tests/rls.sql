@@ -1,0 +1,13 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(4);
+insert into auth.users(id,email) values ('00000000-0000-0000-0000-000000000001','a@example.test'),('00000000-0000-0000-0000-000000000002','b@example.test');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+select lives_ok($$select public.create_family_with_child('A','Child A',6)$$,'owner creates family');
+select is((select count(*) from public.children),1::bigint,'owner sees child');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+select is((select count(*) from public.children),0::bigint,'other family cannot see child');
+select throws_ok($$insert into public.families(name) values('unauthorized')$$,'42501',null,'direct writes denied');
+select * from finish();
+rollback;

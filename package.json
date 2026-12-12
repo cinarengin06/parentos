@@ -1,0 +1,1 @@
+{"name":"parentos","private":true,"workspaces":["apps/mobile","packages/contracts"],"scripts":{"typecheck":"npm run typecheck -w @parentos/mobile","test":"node --experimental-strip-types --test packages/contracts/*.test.ts"}}
