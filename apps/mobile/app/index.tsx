@@ -96,11 +96,7 @@ function Household(){
     {failed?<><Text style={s.body}>Aile bilgilerine ulaşamadık.</Text><Action label="Tekrar dene" onPress={reload}/></>
     :!families?<ActivityIndicator accessibilityLabel="Profil yükleniyor"/>
     :families.length?families.map(f=><View key={f.id} style={s.group}>
-      <Text style={s.label}>{f.name}</Text><FamilyPlanner family={f.id}/>
-      <Text style={s.body}>Çocuk profilleri</Text>
-      {f.children.map(c=><View key={c.id} style={s.card}><Text style={s.person}>{c.display_name}</Text>
-        <Text style={s.body}>{c.grade_level}. sınıf</Text></View>)}
-      {!f.children.length&&<Text>Henüz çocuk profili yok.</Text>}
+      <Text style={s.label}>{f.name}</Text><FamilyPlanner family={f.id} profiles={f.children}/>
     </View>):<>
       <Text style={s.title}>Aileni tanıyalım</Text>
       <Text style={s.body}>Çocuğun için bir takma ad yeterli. Soyadı ve okul bilgisi gerekmez.</Text>

@@ -1,3 +1,4 @@
+import {Growth,sampleJournal,type Journal} from './Growth';
 import {dayLabel,offset,preparation,reminderAt,studyWeek,inWindow,groupName,type WindowName} from '../../../packages/contracts/calendar';
 import {MonthView} from './MonthView';
 import {cancelReminder,scheduleReminder,scheduled} from './reminders';
@@ -16,7 +17,21 @@ const example=(today:string)=>[ 'Matematik yazılısı', 'İzin formunu imzalay�
 function Button({text,tap,light=false,off=false}:{text:string;tap:()=>void;light?:boolean;off?:boolean}){
   return <Pressable accessibilityRole="button" disabled={off} onPress={tap} style={[s.button,light&&s.light,off&&{opacity:0.5}]}><Text style={{color:light?'#185348':'white',fontWeight:'700',fontSize:15}}>{text}</Text></Pressable>
 }
-export function Planner({store,demo=false}:{store:Store;demo?:boolean}){
+export function Planner({store,demo=false,journal}:{store:Store;demo?:boolean;journal?:Journal}){
+  const [sample]=useState(()=>demo?sampleJournal():undefined);
+  const [growth,switchTab]=useState(false);
+  const source=journal||sample;
+  return <View style={s.space}>
+    {source&&<View style={s.tabs}>{['Plan','Gelişim'].map((tab,i)=>
+      <Pressable key={tab} accessibilityRole="tab" accessibilityState={{selected:growth===!!i}}
+        onPress={()=>switchTab(!!i)} style={[s.tab,growth===!!i&&s.selected]}>
+        <Text style={[s.tabText,growth===!!i&&{color:'white'}]}>{tab}</Text>
+      </Pressable>)}</View>}
+    <View style={growth?{display:'none'}:undefined}><PlanContent store={store} demo={demo}/></View>
+    {source&&<View style={!growth?{display:'none'}:undefined}><Growth journal={source} demo={demo}/></View>}
+  </View>
+}
+function PlanContent({store,demo}:{store:Store;demo:boolean}){
   const [raw,write]=useState(''),[drafts,edit]=useState<Draft[]>([]),[rows,show]=useState<Entry[]>([]);
   const [mode,go]=useState<'home'|'new'|'review'>('home');
   const [busy,lock]=useState(false),[message,say]=useState(''),[done,filter]=useState(false);
