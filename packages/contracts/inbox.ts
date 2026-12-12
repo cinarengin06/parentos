@@ -1,9 +1,9 @@
 const months='ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık'.split(' ');
-export const categories=['Ödev','Etkinlik','Malzeme','İzin','Ödeme','Diğer'];
+export const categories=['Ödev','Etkinlik','Malzeme','İzin','Ödeme','Sınav','Diğer'];
 export type Draft={title:string;date:string;category:string;warning?:string};
 const samples=[
   'ödev çalışma sayfa kitap çöz test alıştırma proje okuyunuz okuma tamamla',
-  'gezi toplantı tören gösteri seminer etkinlik sınav piknik müze yarışma',
+  'gezi toplantı tören gösteri seminer etkinlik piknik müze yarışma',
   'malzeme karton makas boya kalem getir suluk forma defter yapıştırıcı',
   'izin imza imzala imzalı muvafakat onay veli form dilekçe',
   'ücret ödeme öde yatır aidat tutar lira dekont taksit'
@@ -13,6 +13,9 @@ const tokens=(s:string)=>new Set(lower(s).match(/[a-zçğıöşü]+/g)?.map(x=>x
 const vectors=samples.map(tokens);
 // Nearest prototype by cosine similarity on binary word stems. Abstain on ties.
 export function classify(text:string){
+  const normalized=lower(text);
+  if (/(?:^|[^a-zçğıöşü])(?:sınav[a-zçğıöşü]*|quiz(?:i|ler)?|lgs|yazılı(?:sı|ları|mız|ya|dan|nın)?|deneme(?:si)?)(?=$|[^a-zçğıöşü])/.test(normalized)
+    && !/yazılı (?:izin|onay|açıklama|bildirim)|deneme (?:yaz|kitab|metni|dersi)/.test(normalized)) return 'Sınav';
   const words=tokens(text);
   const scores=vectors.map(v=>[...v].filter(w=>words.has(w)).length/Math.sqrt(v.size*Math.max(words.size,1)));
   const max=Math.max(...scores);

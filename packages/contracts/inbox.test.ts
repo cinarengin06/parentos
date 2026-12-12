@@ -27,3 +27,9 @@ test('require review for incomplete, relative, invalid and range dates',()=>{
  }
  assert.equal(suggest('Karton getirin')[0].warning,'');
 });
+test('exams are distinct from events and written consent',()=>{
+ for(const s of ['FEN SINAVI','Matematik yazılısı','İngilizce quiz','Deneme sınavımız','LGS']) assert.equal(classify(s),'Sınav');
+ assert.equal(classify('Yazılı izin formu gerekiyor'),'İzin');
+ assert.equal(classify('Müze gezisi'),'Etkinlik');
+ assert.equal(classify('Deneme yazma ödevi'),'Ödev');
+});
