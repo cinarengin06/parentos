@@ -14,3 +14,25 @@ test('avoid accidental repeat but allow identical notes for distinct dates or ch
  assert.ok(!sameEntry(item,{...item,observed_on:'2026-12-11'}));
  assert.ok(!sameEntry(item,{...item,child_id:'b'}));
 });
+
+import {meetingExamples,domains} from './growth.ts';
+test('meeting includes only the latest example per area within both boundaries',async()=>{
+ const rows:Observation[]=[{...item,child_id:'b'},{...item,observed_on:'2026-12-13'},item,
+ {...item,id:'older'}, {...item,id:'2',domain:'social',observed_on:'2026-11-13'},
+ {...item,domain:'physical',observed_on:'2026-11-12'}];
+ const examples=await meetingExamples('a','2026-11-13','2026-12-12',async()=>rows);
+ assert.deepEqual(examples.map(x=>x.id),['1','2']);
+});
+test('meeting checks all areas even when the first page contains only academic notes',async()=>{
+ const calls:string[]=[];
+ const result=await meetingExamples('a','2026-11-13','2026-12-12',async area=>{
+   calls.push(area);
+   return area==='personal'?[{...item,domain:area}]:[];
+ });
+ assert.deepEqual(calls,domains);
+ assert.equal(result[0].domain,'personal');
+});
+test('empty meeting and failed fetch are distinct',async()=>{
+ assert.deepEqual(await meetingExamples('a','','2026-12-12',async()=>[]),[]);
+ await assert.rejects(meetingExamples('a','','2026-12-12',async()=>{throw Error('offline')}),/offline/);
+});

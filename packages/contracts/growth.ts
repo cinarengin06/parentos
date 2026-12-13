@@ -15,3 +15,20 @@ export function history(rows:Observation[],child:string,area:Area|null,from:stri
   .sort((a,b)=>b.observed_on.localeCompare(a.observed_on));
 }
 export const sameEntry=(a:NewObservation,b:NewObservation)=>a.child_id===b.child_id&&a.observed_on===b.observed_on&&a.domain===b.domain&&cleanNote(a.note)===cleanNote(b.note);
+
+export const meetingQuestions:Record<Area,string>={
+ academic:'Sınıfta yeni bir konuyu öğrenirken hangi yöntemler işine yarıyor?',
+ social:'Grup çalışmalarında nasıl bir rol üstleniyor?',
+ physical:'Hareketli etkinliklerden en çok hangilerine katılmayı seviyor?',
+ personal:'Okulda hangi sorumlulukları kendi başına üstleniyor?'
+};
+
+// Each source returns its newest matching observation first, including same-day ties.
+export async function meetingExamples(child:string,from:string,to:string,
+ latest:(area:Area)=>Promise<Observation[]>){
+ const groups=await Promise.all(domains.map(async area=>{
+   const rows=await latest(area);
+   return history(rows,child,area,from).filter(row=>row.observed_on<=to).slice(0,1);
+ }));
+ return groups.flat();
+}

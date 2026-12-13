@@ -7,6 +7,14 @@ import {supabase} from './supabase';
 export function FamilyPlanner({family,profiles}:{family:string;profiles:Journal['profiles']}){
  const journal=useMemo<Journal>(()=>({
    profiles,
+   async latest(child,area,from,to){
+     const {data,error}=await supabase.from('child_observations')
+       .select('id,child_id,domain,observed_on,note').eq('family_id',family).eq('child_id',child)
+       .eq('domain',area).gte('observed_on',from).lte('observed_on',to)
+       .order('observed_on',{ascending:false}).order('created_at',{ascending:false}).order('id').limit(1);
+     if(error)throw error;
+     return data as Observation[];
+   },
    async list(child,start){
      const {data,error}=await supabase.from('child_observations')
        .select('id,child_id,domain,observed_on,note').eq('family_id',family).eq('child_id',child)

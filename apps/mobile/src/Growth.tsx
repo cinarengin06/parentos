@@ -1,11 +1,12 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
-import {areas,cleanNote,domains,history,sameEntry,type Area,type ChildProfile,type NewObservation,type Observation} from '../../../packages/contracts/growth';
+import {meetingQuestions,meetingExamples,areas,cleanNote,domains,history,sameEntry,type Area,type ChildProfile,type NewObservation,type Observation} from '../../../packages/contracts/growth';
 import {dayLabel,offset} from '../../../packages/contracts/calendar';
 import {asISO} from '../../../packages/contracts/inbox';
 
 export type Journal={
  profiles:ChildProfile[];
+ latest:(child:string,area:Area,from:string,to:string)=>Promise<Observation[]>;
  list:(child:string,before:number)=>Promise<Observation[]>;
  save:(item:NewObservation)=>Promise<boolean>;
  remove:(id:string)=>Promise<boolean>;
@@ -23,7 +24,9 @@ export function sampleJournal():Journal{
   sample('4','b','personal',1,'Yarın için çantasını akşamdan hazırladı.')
  ];
  let count=5;
- return {profiles,list:async(id,start)=>history(items,id,null,'').slice(start,start+pageSize),
+ return {profiles,
+  latest:async(id,area,from,to)=>history(items,id,area,from).filter(row=>row.observed_on<=to).slice(0,1),
+  list:async(id,start)=>history(items,id,null,'').slice(start,start+pageSize),
   save:async item=>{if(items.some(row=>sameEntry(row,item)))return false;items.unshift({...item,id:String(count++)});return true},
   remove:async id=>{const size=items.length;items=items.filter(i=>i.id!==id);return items.length!==size}
  };
@@ -36,6 +39,7 @@ export function Growth({journal,demo}:{journal:Journal;demo:boolean}){
  const [child,choose]=useState(journal.profiles[0]?.id);
  const [domain,select]=useState<Area|null>(null);
  const [entries,show]=useState<Observation[]>([]);
+ const [meeting,setMeeting]=useState<{child:string;from:string;to:string;rows:Observation[]}|null>(null);
  const [days,range]=useState(7);
  const [editing,compose]=useState(false),[note,write]=useState(''),[date,setDate]=useState('');
  const [confirm,ask]=useState(''),[message,say]=useState('');
@@ -64,6 +68,21 @@ export function Growth({journal,demo}:{journal:Journal;demo:boolean}){
  function open(area:Area){select(area);compose(true);write('');setDate(dayLabel(localDay()));say('');ask('')}
  function close(){compose(false);write('');say('')}
  const feedback=<>{busy&&<ActivityIndicator color="#166456"/>}{!!message&&<Text accessibilityRole="alert" style={s.note}>{message}</Text>}</>;
+ if(meeting && meeting.child===profile.id)return <View style={s.stack}>
+   <Chip label="Günlüğe dön" tap={()=>setMeeting(null)}/>
+   <Text style={s.title}>Öğretmen görüşmesi</Text>
+   <Text style={s.label}>{profile.display_name} · {dayLabel(meeting.from)} – {dayLabel(meeting.to)}</Text>
+   <Text style={s.body}>Her alandaki son notun ve öğretmene sorabileceğin sorular. Notların paylaşılmaz.</Text>
+   {!meeting.rows.length&&<Text style={s.body}>Son 30 günde not yok. Görüşmeye aşağıdaki sorularla başlayabilirsin.</Text>}
+   {domains.map(area=>{
+     const row=meeting.rows.find(item=>item.domain===area);
+     return <View key={area} style={[s.card,{paddingBottom:16,borderLeftColor:areas[area].color}]}>
+       <Text style={s.kicker}>{areas[area].label}{row?' · '+dayLabel(row.observed_on):''}</Text>
+       {row&&<Text style={s.text}>{row.note}</Text>}
+       <Text style={s.label}>{meetingQuestions[area]}</Text>
+     </View>
+   })}
+ </View>;
  if(editing&&domain)return <View style={s.stack}>
    <Text style={s.title}>Gözlem ekle</Text>
    <Text style={s.body}>{profile.display_name} · {profile.grade_level}. sınıf</Text>
@@ -88,6 +107,12 @@ export function Growth({journal,demo}:{journal:Journal;demo:boolean}){
    <Text style={s.title}>Gelişim günlüğü</Text>
    <Text style={s.body}>{demo?'Örnek profiller · Sayfa yenilenince kayıtlar sıfırlanır.':'Bu notları yalnızca sen görebilirsin.'}</Text>
    <View style={s.row}>{journal.profiles.map(p=><Chip key={p.id} label={p.display_name+' · '+p.grade_level+'. sınıf'} active={child===p.id} disabled={busy} tap={()=>{choose(p.id);select(null);ask('');say('')}}/>)}</View>
+   <Chip label="Öğretmen görüşmesine hazırlan · Son 30 gün" disabled={busy} tap={()=>run(async()=>{
+     ask('');
+     const to=localDay(),from=offset(to,-29);
+     const rows=await meetingExamples(child,from,to,area=>journal.latest(child,area,from,to));
+     setMeeting({child,from,to,rows});
+   })}/>
    <Text style={s.label}>Bir alan seç</Text>
    <View style={s.row}>{domains.map(a=><Pressable key={a} accessibilityRole="button" accessibilityState={{selected:a===domain}} onPress={()=>{select(domain===a?null:a);ask('');say('')}} style={[s.tile,{backgroundColor:areas[a].color,borderColor:domain===a?'#186856':'transparent'}]}>
      <Text style={s.label}>{areas[a].label}</Text>
