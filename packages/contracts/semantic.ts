@@ -270,21 +270,36 @@ function parse(input: string, students: string[]): Analysis {
     if (!/matematik|türkçe|fen bilimleri|ingilizce/.test(v)) missingInformation.push('Dersler');
     if (!target || target.end) missingInformation.push('Sınıf içi değerlendirme günleri');
   } else {
+    const competition = /yar[ıi][şs]ma|turnuva|müsabaka/.test(v);
+    const money = v.match(/(\d+(?:[.,]\d+)?)\s+bin\s*(?:tl|₺|lira)/);
+    const budget =
+      /(?:tl|₺|lira)\s+(?:para\s+)?(?:laz[ıi]m|gerekli|gerekiyor|haz[ıi]rla)/.test(v) &&
+      !/laz[ıi]m de[ğg]il|gerekli de[ğg]il|haz[ıi]rlama(?:y|\s)/.test(v);
+    const bag =
+      /[çc]anta(?:s[ıi]|y[ıi])?(?: da)? (?:haz[ıi]rlanmal[ıi]|haz[ıi]rla(?:y[ıi]n|mal[ıi]y[ıi]z)?|topla)(?=[ .,;!]|$)/;
+    const packing = bag.test(v) && !/haz[ıi]rlanmal[ıi] de[ğg]il/.test(v);
     const info =
       !cancel &&
       !change &&
       !/teslim edin|imzalayın|getirin|yatırınız|ödeyin/.test(v) &&
-      (inferIntent(text) === 'information' ||
+      ((inferIntent(text) === 'information' &&
+        !budget &&
+        !packing &&
+        !(competition && /olacak|yapılacak|düzenlenecek|katıl/.test(v))) ||
         /yalnızca bilgi|sadece bilgi|işlem (?:yapmanız )?gerekm|katılım gerekm|tamamlandı|gerçekleştirildi/.test(
           v,
         ));
-    const topic = detect(text);
+    const topic = competition && !/gezi/.test(v) ? 'Etkinlik' : detect(text);
     const subjectName = text.match(
       /(?:matematik|fen bilimleri|türkçe|ingilizce|sosyal bilgiler|fizik|kimya) (?:sınavı|yazılısı)|veli toplantısı|[a-zçöğışü]+ gezisi/iu,
     )?.[0];
     const words = lower(text).split(/[^a-zıöüçşğ0-9]+/);
     const labels = students.filter((s) => words.includes(lower(s)));
-    const amount = text.match(/(?:₺\s*\d[\d.,]*|\d[\d.,]*\s*(?:TL|₺|lira))/i)?.[0];
+    const amount = /(?:laz[ıi]m|gerekli) de[ğg]il/.test(v)
+      ? undefined
+      : money
+        ? (Number(money[1].replace(',', '.')) * 1000).toLocaleString('tr-TR') + ' TL'
+        : text.match(/(?:₺\s*\d[\d.,]*|\d[\d.,]*\s*(?:TL|₺|lira))/i)?.[0];
     const time = v.match(/(?:saat\s*)?([01]?\d|2[0-3]):[0-5]\d/)?.[0];
     const strip = (s: string) => {
       let result = s;
@@ -344,7 +359,80 @@ function parse(input: string, students: string[]): Analysis {
         !detect(anchors[anchors.length - 1].body)
           ? before
           : events;
-      if (grouped.length >= 2 && !trip) {
+      const note = !trip && grouped.length < 2 && (competition || (budget && amount) || packing);
+      if (note && (competition || !topic || topic === 'Malzeme' || topic === 'Ödeme')) {
+        const student = labels.length === 1 ? labels[0] : undefined;
+        const club = v.match(/([a-zçöğışü0-9-]+) kul[üu]b[üu]/)?.[1];
+        const place = v.match(
+          /(?:^|\s)([a-zçöğışü]{3,})['’]?(?:da|de)\s+(?:[a-zçöğışü0-9-]+ kul[üu]b[üu]|yar[ıi][şs]ma|turnuva)/,
+        )?.[1];
+        const city = place && place[0].toLocaleUpperCase('tr') + place.slice(1);
+        const partial =
+          !dates.length &&
+          v.match(
+            new RegExp(
+              '(?:^|\\s)([12]?\\d|3[01]) (' + months.join('|') + ")(?:['’]?[dt][ae])?(?=\\s|[.,]|$)",
+            ),
+          );
+        const when = partial
+          ? partial[1] + ' ' + partial[2][0].toLocaleUpperCase('tr') + partial[2].slice(1)
+          : undefined;
+        const event = club
+          ? club.toLocaleUpperCase('tr') + ' Kulübü ' + (/turnuva/.test(v) ? 'turnuvası' : 'yarışması')
+          : strip(text.split(/[.!?]\s/)[0]) || 'Yarışma';
+        const sentences: string[] = [];
+        if (competition) {
+          const uncertainty = when ? when + ' · Yıl belirtilmedi. Düzenle ile yılı tamamla.' : undefined;
+          if (when) missingInformation.push(when + ' için yıl');
+          const description = [city, when].filter(Boolean).join(' · ') || undefined;
+          for (const person of labels.length ? labels : [undefined])
+            add({
+              title: event,
+              category: 'Etkinlik',
+              ...range(dates[0]),
+              student: person,
+              time,
+              description,
+              uncertainty,
+            });
+          sentences.push(
+            [event, city, when || (dates[0] && display(dates[0].date))].filter(Boolean).join(' · ') +
+              '.',
+          );
+        }
+        if (budget && amount) {
+          add({
+            category: 'Hatırlatma',
+            title: 'Bütçeyi hazırla',
+            amount,
+            date: null,
+            student,
+            description: competition ? event : undefined,
+          });
+          sentences.push(amount + ' hazırlanması gerekiyor.');
+        }
+        if (packing) {
+          const list = text
+            .slice(v.search(bag))
+            .split(/[.!?;]\s+/)[1]
+            ?.replace(/[.!?]+$/, '')
+            .replace(/esofman/gi, 'eşofman')
+            .trim();
+          const items =
+            list && /eşofman|k[ıi]yafet|forma|ayakkab[ıi]|havlu|çorap|suluk|tişört/.test(lower(list))
+              ? list.slice(0, 400)
+              : undefined;
+          add({
+            category: 'Malzeme',
+            title: 'Çantayı hazırla',
+            date: null,
+            student,
+            description: items,
+          });
+          sentences.push(items ? 'Çantaya ' + items + ' konulmalı.' : 'Çanta hazırlanmalı.');
+        }
+        if (sentences.length) summary = sentences.join(' ');
+      } else if (grouped.length >= 2 && !trip) {
         for (const { d, body } of grouped) {
           const kind = detect(body)!;
           const topicTitle = strip(body.split(/[.!?]\s/)[0]) || kind;
@@ -448,8 +536,13 @@ function parse(input: string, students: string[]): Analysis {
     if (time) insights.push('Belirtilen saat ' + time + '.');
     if (duration) insights.push('Belirtilen süre ' + duration + '.');
     if (!cancel)
-      for (const a of actions) if (!a.date) missingInformation.push(a.category + ' için kesin tarih');
-    if (!cancel && !suggestions.length && actions.some((a) => a.category === 'Malzeme'))
+      for (const a of actions)
+        if (!a.date && !a.uncertainty) missingInformation.push(a.category + ' için kesin tarih');
+    if (
+      !cancel &&
+      !suggestions.length &&
+      actions.some((a) => a.category === 'Malzeme' && a.title !== 'Çantayı hazırla')
+    )
       suggestions.push({ title: 'Malzemeleri çantaya koy', category: 'Hatırlatma', date: null });
     if (!cancel && !suggestions.length && actions.some((a) => a.category === 'Ödev'))
       suggestions.push({
@@ -466,7 +559,11 @@ function parse(input: string, students: string[]): Analysis {
     else if (actions.some((a) => a.category === 'Ödeme'))
       suggestions.push({ title: 'Ödeme dekontunu sakla', category: 'Hatırlatma', date: null });
   }
-  if (!cancel && !suggestions.length && actions.some((a) => a.category === 'Malzeme'))
+  if (
+    !cancel &&
+    !suggestions.length &&
+    actions.some((a) => a.category === 'Malzeme' && a.title !== 'Çantayı hazırla')
+  )
     suggestions.push({ title: 'Malzemeleri çantaya koy', category: 'Hatırlatma', date: null });
   if (!cancel && !suggestions.length && actions.some((a) => a.category === 'Ödev'))
     suggestions.push({
