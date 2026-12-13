@@ -1,5 +1,5 @@
 import {Growth,sampleJournal,type Journal} from './Growth';
-import {dayLabel,offset,preparation,reminderAt,studyWeek,inWindow,groupName,type WindowName} from '../../../packages/contracts/calendar';
+import {familyWeek,dayLabel,offset,preparation,reminderAt,studyWeek,inWindow,groupName,type WindowName} from '../../../packages/contracts/calendar';
 import {MonthView} from './MonthView';
 import {cancelReminder,scheduleReminder,scheduled} from './reminders';
 import React,{useState,useEffect,useRef} from 'react';
@@ -33,7 +33,8 @@ export function Planner({store,demo=false,journal}:{store:Store;demo?:boolean;jo
 }
 function PlanContent({store,demo}:{store:Store;demo:boolean}){
   const [raw,write]=useState(''),[drafts,edit]=useState<Draft[]>([]),[rows,show]=useState<Entry[]>([]);
-  const [mode,go]=useState<'home'|'new'|'review'>('home');
+  const [mode,go]=useState<'home'|'new'|'review'|'weekly'>('home');
+  const [loaded,setLoaded]=useState(false);
   const [busy,lock]=useState(false),[message,say]=useState(''),[done,filter]=useState(false);
   const [examsOnly,selectExams]=useState(false);
   const [now,setNow]=useState(Date.now);
@@ -64,7 +65,7 @@ function PlanContent({store,demo}:{store:Store;demo:boolean}){
     working.current=true;lock(true);say('');
     try{
       const info=await fn();
-      const current=await store.list();show(current);say(info);
+      const current=await store.list();show(current);setLoaded(true);say(info);
       if(!demo)try{
         const ids=await scheduled();
         await Promise.all(current.filter(r=>r.status==='completed'&&ids.includes(r.id)).map(r=>cancelReminder(r.id)));
@@ -76,15 +77,18 @@ function PlanContent({store,demo}:{store:Store;demo:boolean}){
   }
   const refresh=()=>run(async()=>'');
   useEffect(()=>{void refresh()},[store]);
-  function reset(){setPreparing(false);write('');edit([]);go('home');say('')}
+  function reset(){setWeeklyDraft(false);setPreparing(false);write('');edit([]);go('home');say('')}
   function change(i:number,v:Partial<Draft>){edit(drafts.map((d,j)=>i===j?{...d,...v}:d))}
   const invalid=drafts.length===0||drafts.length>12||drafts.some(d=>!d.title.trim()||d.title.length>180||(!!d.warning&&!d.date.trim())||(d.date.trim()&&!asISO(d.date)));
   const filtered=rows.filter(r=>(!examsOnly||r.category==='Sınav')&&(r.status==='completed')===done).sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
   const today=new Date(now+10800000).toISOString().slice(0,10);
   const scope=(r:Entry)=>inWindow(r.due_date,today,view,picked);
   const visible=filtered.filter(scope);
-  const week=studyWeek(rows,today);
+  const report=familyWeek(rows,today);
+  const [weeklyDraft,setWeeklyDraft]=useState(false);
+  const week=studyWeek(rows,today,mode==='weekly'||weeklyDraft?report.next:today);
   function proposeWeek(){
+    setWeeklyDraft(mode==="weekly");
     edit(week.items.map(d=>({...d,date:dayLabel(d.date)})));
     setPreparing(true);say('');go('review');
   }
@@ -108,6 +112,7 @@ function PlanContent({store,demo}:{store:Store;demo:boolean}){
         <Text style={s.heading}>Aile planı</Text>
         <Button text="＋ Duyuru" off={busy} tap={()=>{say('');go('new')}}/>
       </View>
+      <Button light text="Haftalık özet ve gelecek hafta" off={busy||!loaded} tap={()=>go('weekly')}/>
       <View style={s.tabs}>{(['Bugün','7 gün','Takvim'] as const).map(key=>
         <Pressable key={key} accessibilityRole="tab" accessibilityState={{selected:view===key}} style={[s.tab,view===key&&s.selected]} onPress={()=>navigate(key)}>
           <Text style={[s.tabText,view===key&&{color:'white'}]}>{key}</Text>
@@ -149,6 +154,30 @@ function PlanContent({store,demo}:{store:Store;demo:boolean}){
         <View style={s.line}><Button text={done?'Geri al':'Tamamla'} off={busy} tap={()=>run(async()=>{await store.change(r.id,done?'confirmed':'completed');return done?'Bekleyenlere taşındı.':'Tamamlandı.'})}/></View>
       </View></View>})}
       <Button light text="Planı yenile"  off={busy} tap={refresh}/>
+    </>:mode==='weekly'?<>
+      <Button light text="Plana dön" tap={()=>go('home')}/>
+      <Text style={s.heading}>Haftalık özet</Text>
+      {!demo&&<Text style={s.body}>Son yüklenen aile planına göre</Text>}
+      {!!message&&<Text accessibilityRole="alert" style={s.note}>{message}</Text>}
+      <View style={s.hero}>
+        <Text style={s.caption}>Bu hafta · {dayLabel(report.monday)} – {dayLabel(offset(report.next,-1))}</Text>
+        <Text style={s.white}>{report.total?report.total+' işten '+report.finished+' tanesi tamamlandı.':'Bu haftaya planlanmış iş yok.'}</Text>
+        {report.overdue>0&&<Text style={s.sub}>Tüm planda tarihi geçmiş {report.overdue} açık iş var.</Text>}
+        {report.undated>0&&<Text style={s.sub}>{report.undated} bekleyen işin tarihi yok.</Text>}
+      </View>
+      <Text style={s.section}>Gelecek hafta</Text>
+      <Text style={s.body}>{dayLabel(report.next)} – {dayLabel(report.end)}</Text>
+      <Text style={s.label}>{report.upcoming?report.upcoming+' bekleyen iş · '+report.exams+' sınav':'Bekleyen iş yok.'}</Text>
+      {week.items.length>0&&<>
+        <Text style={s.body}>Hazırlık için daha az iş olan günleri seçtik. İlk çalışma bu hafta başlayabilir.</Text>
+        <Button text={'Çalışma önerilerini incele · '+week.items.length+' adım'} off={busy} tap={proposeWeek}/>
+      </>}
+      {report.days.map(({date,items})=><View style={s.card} key={date}>
+        <Text style={s.note}>{['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][new Date(date+'T00:00:00Z').getUTCDay()]} · {dayLabel(date)}</Text>
+        {items.map(item=><Text key={item.id} style={s.label}>{item.category} · {item.sanitized_text}</Text>)}
+        <Button light text="Günü aç" tap={()=>{navigate('Takvim');selectDay(date);go('home')}}/>
+      </View>)}
+      <Button light text="Özeti yenile" off={busy} tap={refresh}/>
     </>:mode==='new'?<>
       <Text style={s.heading}>Duyuru ekle</Text>
       <Text style={s.body}>Mesaj cihazında işlenir. Yalnızca onayladığın satırlar {demo?'deneme planına eklenir.':'ailenle paylaşılır.'}</Text>
@@ -180,14 +209,15 @@ function PlanContent({store,demo}:{store:Store;demo:boolean}){
         const count=await store.save(drafts.map(d=>({title:d.title.trim(),date:asISO(d.date),category:d.category})));
         reset();navigate('Takvim');return count?count+' yeni kayıt eklendi.':'Bu kayıtlar zaten planında.';
       })}/>
-      <Button light text={preparing?'Vazgeç':'Duyuruya dön'} off={busy} tap={()=>preparing?reset():go('new')}/>
+      <Button light text={preparing?'Vazgeç':'Duyuruya dön'} off={busy} tap={()=>{if(!preparing)return go('new');reset();if(weeklyDraft)go('weekly')}}/>
     </>}
     {busy&&<ActivityIndicator/>}{mode!=='home'&&!!message&&<Text accessibilityRole="alert" style={s.note}>{message}</Text>}
   </View>
 }
 export function demoStore():Store{
  const today=new Date(Date.now()+10800000).toISOString().slice(0,10);
- let rows:Entry[]=[{id:'sample-exam',category:'Sınav',sanitized_text:'Matematik yazılısı',due_date:offset(today,4),status:'confirmed'},
+ let rows:Entry[]=[{id:'sample-next',category:'İzin',sanitized_text:'Atölye katılım formunu teslim et',due_date:familyWeek([],today).next,status:'confirmed'},
+ {id:'sample-exam',category:'Sınav',sanitized_text:'Matematik yazılısı',due_date:offset(today,4),status:'confirmed'},
  {id:'sample-fen',category:'Sınav',sanitized_text:'Fen bilimleri sınavı',due_date:offset(today,6),status:'confirmed'},
  {id:'sample-permission',category:'İzin',sanitized_text:'Müze gezisi için izin formunu imzala',due_date:offset(today,1),status:'confirmed'},
  {id:'sample-kit',category:'Malzeme',sanitized_text:'Resim dersi için boya kalemleri',due_date:today,status:'confirmed'}];

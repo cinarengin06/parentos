@@ -31,14 +31,14 @@ export function groupName(date:string|null,today:string){
   if(date===offset(today,1))return 'Yarına hazırlık';
   return dayLabel(date);
 }
-export function studyWeek(rows:PlanRow[],today:string){
+export function studyWeek(rows:PlanRow[],today:string,windowStart=today){
   const load=new Map<string,number>();
   const open=rows.filter(r=>r.status==='confirmed'&&r.due_date);
   for(const r of open){
     const day=r.due_date!;
     load.set(day,(load.get(day)||0)+(r.category==='Sınav'?4:1));
   }
-  const exams=open.filter(r=>r.category==='Sınav'&&r.due_date!>today&&r.due_date!<=offset(today,6))
+  const exams=open.filter(r=>r.category==='Sınav'&&r.due_date!>today&&r.due_date!>=windowStart&&r.due_date!<=offset(windowStart,6))
     .sort((a,b)=>a.due_date!.localeCompare(b.due_date!));
   const result:ReturnType<typeof preparation>=[];
   let deferred=0;
@@ -49,9 +49,7 @@ export function studyWeek(rows:PlanRow[],today:string){
     const pending=steps.filter(step=>!rows.some(r=>r.category==='Ödev'&&(r.sanitized_text===step.title||r.sanitized_text===step.title.slice(0,-13))&&r.due_date&&r.due_date<end&&r.due_date>=offset(end,-6))&&!result.some(r=>r.title===step.title));
     if(!pending.length)continue;
     if(result.length+pending.length>12){deferred++;continue}
-    // Keep each exam's steps in order. Break equal-load ties in favor of nearer days.
-    const chosen=days.sort((a,b)=>(load.get(a)||0)-(load.get(b)||0)||b.localeCompare(a))
-      .slice(0,pending.length).sort();
+    const chosen=chooseDays(days,pending.length,load,windowStart!==today);
     pending.forEach((step,index)=>{
       const date=chosen[index];
       result.push({...step,date});
@@ -59,4 +57,39 @@ export function studyWeek(rows:PlanRow[],today:string){
     });
   }
   return {items:result.sort((a,b)=>a.date.localeCompare(b.date)),deferred,examCount:exams.length};
+}
+
+// Search at most C(6,3) ordered schedules per exam. Minimize existing load
+// first, then adjacent study days. Prefer later dates for exact ties.
+function chooseDays(days:string[],count:number,load:Map<string,number>,spread:boolean){
+ let best:string[]=[],cost=Infinity;
+ function visit(start:number,path:string[],score:number){
+   if(score>cost)return;
+   if(path.length===count){best=path;cost=score;return}
+   for(let i=start;i<=days.length-count+path.length;i++){
+     const consecutive=spread&&path.length>0&&days[i-1]===path[path.length-1];
+     visit(i+1,[...path,days[i]],score+3*(load.get(days[i])||0)+Number(consecutive));
+   }
+ }
+ visit(0,[],0);
+ return best;
+}
+
+export function familyWeek<T extends PlanRow>(rows:T[],today:string){
+ const monday=offset(today,-((new Date(today+'T00:00:00Z').getUTCDay()+6)%7));
+ const next=offset(monday,7),end=offset(next,6);
+ const current=rows.filter(r=>r.due_date&&r.due_date>=monday&&r.due_date<next&&
+   (r.status==='confirmed'||r.status==='completed'));
+ const open=rows.filter(r=>r.status==='confirmed');
+ const upcoming=open.filter(r=>r.due_date&&r.due_date>=next&&r.due_date<=end)
+   .sort((a,b)=>a.due_date!.localeCompare(b.due_date!));
+ const days=Array.from({length:7},(_,i)=>{
+   const date=offset(next,i);
+   return {date,items:upcoming.filter(r=>r.due_date===date)};
+ }).filter(d=>d.items.length);
+ return {monday,next,end,days,total:current.length,
+   finished:current.filter(r=>r.status==='completed').length,
+   overdue:open.filter(r=>r.due_date&&r.due_date<today).length,
+   undated:open.filter(r=>!r.due_date).length,
+   upcoming:upcoming.length,exams:upcoming.filter(r=>r.category==='Sınav').length};
 }

@@ -52,3 +52,28 @@ test('same subject with two deadlines has distinct study steps',()=>{
  const plan=studyWeek([task(4),task(6)],today);
  assert.equal(new Set(plan.items.map(row=>row.title)).size,6);
 });
+
+import {familyWeek} from './calendar.ts';
+test('weekly review counts by due week, keeps undated and overdue separate',()=>{
+ const r=familyWeek([task(-3),task(-2),{...task(4),status:'completed'},task(5),task(11,'İzin'),
+  task(12),{...task(7),status:'completed'},{...task(2),due_date:null}],today);
+ assert.deepEqual([r.monday,r.next,r.end],['2026-12-28','2027-01-04','2027-01-10']);
+ assert.deepEqual([r.total,r.finished,r.overdue,r.undated,r.upcoming,r.exams],[2,1,2,1,2,1]);
+ assert.deepEqual(r.days.map(d=>d.date),[r.next,r.end]);
+});
+test('Monday exam can start preparation on Sunday and never before today',()=>{
+ const sunday=offset(today,4);
+ const rows=[task(5),task(12)];
+ const plan=studyWeek(rows,sunday,familyWeek(rows,sunday).next);
+ assert.equal(plan.examCount,1);
+ assert.deepEqual(plan.items.map(i=>i.date),[sunday]);
+ assert.equal(familyWeek([],offset(sunday,1)).next,'2027-01-11');
+});
+test('next week spreads work when possible and skips saved steps',()=>{
+ const rows=[task(10)];
+ const start=familyWeek(rows,today).next;
+ const plan=studyWeek(rows,today,start);
+ assert.deepEqual(plan.items.map(i=>i.date),[5,7,9].map(n=>offset(today,n)));
+ const saved=plan.items.map(i=>({...task(0,'Ödev',i.title),due_date:i.date}));
+ assert.equal(studyWeek([...rows,...saved],today,start).items.length,0);
+});
