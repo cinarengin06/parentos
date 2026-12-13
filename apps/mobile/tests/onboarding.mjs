@@ -51,6 +51,22 @@ for(const state of ['completed','confirmed']){
  assert.equal(unwrap(await client.from('inbox_items').select('status').single()).status,state);
 }
 assert.ok((await client.rpc('save_plan',{...plan,p_family:randomUUID()})).error);
+const student=rows[0].children[0].id;
+const sibling=unwrap(await client.rpc('add_student',{p_family:id,p_name:'Sibling',p_grade:3}));
+const notice={title:'SDU-2',category:'Sınav',date:'2026-12-08',end:'2026-12-09',child_id:student};
+const confirmInbox=(items,actor=client)=>actor.rpc('confirm_inbox',{p_family:id,p_items:items});
+assert.equal(unwrap(await confirmInbox([notice,{...notice,child_id:sibling}])),2);
+assert.equal(unwrap(await confirmInbox([notice])),0);
+const target=unwrap(await client.from('inbox_items').select('id').eq('child_id',student).single()).id;
+const move={...notice,target,previous:notice.date,previousTitle:notice.title,previousEnd:notice.end,date:'2026-12-14',end:'2026-12-18'};
+assert.ok((await confirmInbox([{...move,child_id:sibling}])).error);
+assert.equal(unwrap(await confirmInbox([move])),1);
+assert.equal(unwrap(await confirmInbox([move])),0);
+assert.ok((await confirmInbox([{...move,date:'2026-12-15'}])).error);
+assert.ok((await confirmInbox([{...notice,child_id:randomUUID()}])).error);
+assert.ok((await client.rpc('assign_plan',{p_item:target,p_member:randomUUID()})).error);
+assert.equal(unwrap(await confirmInbox([{...move,previous:move.date,previousEnd:move.end,cancel:true}])),1);
 unwrap(await client.auth.signOut({scope:'local'}));
 assert.equal(unwrap(await client.auth.getSession()).session,null);
 assert.ok((await client.from('children').select('id')).error);
+
