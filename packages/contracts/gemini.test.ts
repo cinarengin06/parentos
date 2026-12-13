@@ -54,3 +54,14 @@ test('reject duplicate, invalid and inconsistent changes', async () => {
   );
   assert.throws(() => validateReport({ ...doc, save: true }));
 });
+test('accept blank optional Gemini fields without inventing missing values', async () => {
+  const report = await analyze(sampleNotice);
+  const data = {...report, source: '', actions: report.actions.map(a => ({...a, time: '', amount: null}))};
+  const parsed = await generate('example', 'test', async () => Response.json({
+    candidates: [{finishReason: 'STOP', content: {parts: [{text: JSON.stringify(data)}]}}],
+  }));
+  assert.equal(parsed.source, undefined);
+  assert.equal(parsed.actions[0].date, null);
+  assert.equal(parsed.actions[0].amount, undefined);
+  assert.equal(parsed.actions[0].time, undefined);
+});

@@ -15,3 +15,7 @@ Supabase analyze-notice işlevi GEMINI_API_KEY veya gemini sifre adlı sunucu s�
 ## Doğrulama
 
 Kökte npm test ve npm run typecheck çalıştır. tools/preview dizininde npm ci ve node --test reader.test.cjs kullan. supabase/functions/analyze-notice içinde deno check index.ts çalıştır. Otomatik model testleri dış çağrıları taklit eder. Cihaz kabul testinde örnek turnuva notuyla ayrı etkinlik, bütçe ve çanta kartlarını kontrol et. Negatif örnekte “para lazım değil” ödeme üretmemeli. İptal ve ertelemede eski tarih yeni iş olmamalı.
+
+### Canlı servis kontrolü
+
+Sentetik 21 Aralık 2026 robotik turnuvası notuyla geçici işlevde gerçek Gemini çağrısı yapıldı. İlk sonuç şemadan geçmedi. Boş opsiyonel alanların normalizasyonundan sonra model bütçeyi atladı. Talimat güncellendikten sonraki denemede etkinlik, 20.000 TL bütçe hatırlatması ve çanta hazırlığı alındı. Geçici işlev silindi. Tek örnek genel doğruluk ölçümü değildir. Bu kontrol, mobil oturum ve kayıt akışını kapsamaz.
