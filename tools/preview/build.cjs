@@ -25,6 +25,7 @@ for (const [src, dest] of Object.entries({
   'pdfjs-dist/standard_fonts': 'standard_fonts',
   'tesseract.js/dist/tesseract.esm.min.js': 'ocr.js',
   'tesseract.js/dist/worker.min.js': 'worker.min.js',
+  'tesseract.js-core/tesseract-core-simd-lstm.wasm.js': 'tesseract-core-simd-lstm.wasm.js',
   'tesseract.js-core/tesseract-core-lstm.wasm.js': 'tesseract-core-lstm.wasm.js',
   '@tesseract.js-data/tur/4.0.0_best_int/tur.traineddata.gz': 'tur.traineddata.gz',
 })) {

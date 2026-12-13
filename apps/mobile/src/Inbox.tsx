@@ -2,7 +2,7 @@ import { retain } from './Archive';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable, Image, Platform, ScrollView } from 'react-native';
 import { Btn, Box, Line, Field, Sheet, State, T, useColors } from './Design';
-import { canReadNotice, readOriginal, NoticeError, type Original, type InputMode } from './readNotice';
+import { warmReader, canReadNotice, readOriginal, NoticeError, type Original, type InputMode } from './readNotice';
 import {
   analyze,
   LocalProvider,
@@ -73,6 +73,7 @@ function check(d: Draft, rows: Row[]) {
 }
 export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: Props) {
   const [kept, keep] = useState(false);
+  useEffect(() => { warmReader(); }, []);
   const reviewScroll = useRef<ScrollView>(null);
   const c = useColors(),
     file = useRef<Original | null>(null);

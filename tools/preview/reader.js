@@ -23,10 +23,10 @@ const load = (name) => import(asset(name));
 const fail = (message) => {
   throw new NoticeError(message);
 };
-function canvasFor(width, height) {
+function canvasFor(width, height, limit = 1) {
   if (!width || !height || !Number.isFinite(width + height)) fail('Görsel boyutları geçersiz.');
   const canvas = document.createElement('canvas');
-  const scale = Math.min(2400 / Math.max(width, height), Math.sqrt(4000000 / (width * height)));
+  const scale = Math.min(limit, 1920 / Math.max(width, height), Math.sqrt(2600000 / (width * height)));
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
   const context = canvas.getContext('2d', { alpha: false });
@@ -64,7 +64,7 @@ async function pdfText(page, ocr) {
   }
   if (text.trim()) return text;
   const viewport = page.getViewport({ scale: 1 });
-  const { canvas, context, scale } = canvasFor(viewport.width, viewport.height);
+  const { canvas, context, scale } = canvasFor(viewport.width, viewport.height, 3);
   try {
     await page.render({ canvasContext: context, viewport: page.getViewport({ scale }) }).promise;
     return await ocr(canvas);
@@ -72,6 +72,60 @@ async function pdfText(page, ocr) {
     canvas.width = canvas.height = 0;
   }
 }
+// One serial worker per tab. Never cache a document or its extracted text.
+let engine, idleTimer, report, lastPercent;
+let queue = Promise.resolve();
+function dispose() {
+  clearTimeout(idleTimer);
+  const previous = engine;
+  engine = undefined;
+  previous?.then((worker) => worker.terminate()).catch(() => {});
+}
+function prepare() {
+  if (!engine) {
+    engine = load('ocr.js').then(({ default: Tesseract }) =>
+      Tesseract.createWorker('tur', 1, {
+        workerPath: asset('worker.min.js'),
+        // Tesseract selects the SIMD build when supported.
+        corePath: asset('.'),
+        langPath: asset('.').replace(/\/$/, ''),
+        workerBlobURL: false,
+        logger(event) {
+          if (event.status !== 'recognizing text' || !report) return;
+          const percent = Math.round(event.progress * 100);
+          if (percent !== lastPercent) report('Metin okunuyor · %' + percent);
+          lastPercent = percent;
+        },
+      }),
+    );
+  }
+  return engine;
+}
+function releaseLater() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(dispose, 60000);
+}
+function recognize(canvas, progress) {
+  const job = queue.then(async () => {
+    clearTimeout(idleTimer);
+    report = progress;
+    lastPercent = -1;
+    try {
+      progress('Metin okunuyor…');
+      const worker = await prepare();
+      return (await worker.recognize(canvas)).data.text;
+    } catch (error) {
+      dispose();
+      throw error;
+    } finally {
+      report = undefined;
+      if (engine) releaseLater();
+    }
+  });
+  queue = job.then(() => {}, () => {});
+  return job;
+}
+window.addEventListener('pagehide', () => { if (!report) dispose(); });
 async function extract(file, progress) {
   if (!file.size || file.size > 10485760) fail('Boş olmayan, en fazla 10 MB boyutunda bir dosya seç.');
   const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
@@ -79,26 +133,8 @@ async function extract(file, progress) {
   const pdf = starts(37, 80, 68, 70, 45);
   if (!pdf && !starts(137, 80, 78, 71, 13, 10, 26, 10) && !starts(255, 216, 255))
     fail('Yalnız PDF, PNG veya JPEG seç. HEIC fotoğrafını önce JPEG olarak kaydet.');
-  let worker,
-    task,
-    pageLabel = '';
-  async function ocr(canvas) {
-    if (!worker) {
-      progress('Türkçe metin okuyucu yükleniyor…');
-      const { default: Tesseract } = await load('ocr.js');
-      worker = await Tesseract.createWorker('tur', 1, {
-        workerPath: asset('worker.min.js'),
-        corePath: asset('tesseract-core-lstm.wasm.js'),
-        langPath: asset('.').replace(/\/$/, ''),
-        workerBlobURL: false,
-        logger: (event) => {
-          if (event.status === 'recognizing text')
-            progress(pageLabel + 'Metin okunuyor · %' + Math.round(100 * event.progress));
-        },
-      });
-    }
-    return (await worker.recognize(canvas)).data.text;
-  }
+  let task, pageLabel = '';
+  const ocr = (canvas) => recognize(canvas, (message) => progress(pageLabel + message));
   try {
     let text = '';
     if (pdf) {
@@ -137,12 +173,22 @@ async function extract(file, progress) {
     if (text.length > 20000) fail('Metin çok uzun. Yalnızca ilgili sayfayı seç.');
     return text.trim();
   } finally {
-    await worker?.terminate();
     await task?.destroy();
   }
 }
+function warmUp() {
+  if (!engine) {
+    const pending = prepare();
+    pending.then(() => {
+      if (engine === pending && !report) releaseLater();
+    }, () => { if (engine === pending) dispose(); });
+  }
+}
 registerReader(async (progress, mode) => {
-  const file = await pick(mode);
+  // Overlap model startup with the native file picker without delaying its user gesture.
+  const selection = pick(mode);
+  warmUp();
+  const file = await selection;
   if (!file) return null;
   progress('Dosya açılıyor…');
   const text = await extract(file, progress),
@@ -156,4 +202,4 @@ registerReader(async (progress, mode) => {
       window.open(uri, '_blank', 'noopener,noreferrer');
     },
   };
-});
+}, warmUp);
