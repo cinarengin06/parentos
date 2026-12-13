@@ -120,3 +120,9 @@ test('published exam results and a payment receipt are not new commitments', asy
     assert.deepEqual((await analyze(input)).actions, []);
   }
 });
+test('homework does not imply a trip payment', async () => {
+  const result = await analyze('19.12.2026 Müze gezisi. Gezi sonrası ödev verilecek.');
+  assert.ok(result.actions.some((a) => a.category === 'Etkinlik'));
+  assert.ok(!result.actions.some((a) => a.category === 'Ödeme'));
+  assert.equal((await analyze('Yarın ödev teslim edilecek.')).actions[0].category, 'Ödev');
+});

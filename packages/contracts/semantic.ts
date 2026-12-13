@@ -117,7 +117,7 @@ const patterns: [Action['category'], RegExp][] = [
   ['Proje', /proje/],
   ['Sınav', /sınav|yazılı(?! izin)|quiz|deneme sınav|değerlendirme/],
   ['Ödev', /ödev|çözünüz|okuyunuz|tamamlayın/],
-  ['Ödeme', /öde|ücret|yatır/],
+  ['Ödeme', /öde(?!v)|ücret|yatır/],
   ['İzin ve onay', /izin|imzala|onayla/],
   ['Malzeme', /malzeme|getir|karton/],
 ];
@@ -390,7 +390,7 @@ function parse(input: string, students: string[]): Analysis {
               .split(/[.;]/)[0];
             return !/gezi/.test(context) && re.test(context);
           });
-        if (/öde|ücret|yatır/.test(v) && !/ücretsiz|ödeme gerekm/.test(v)) {
+        if (/öde(?!v)|ücret|yatır/.test(v) && !/ücretsiz|ödeme gerekm/.test(v)) {
           add({
             category: 'Ödeme',
             title: 'Gezi ücretini öde',
