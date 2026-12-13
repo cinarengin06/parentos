@@ -28,6 +28,19 @@ export function asISO(value:string){
   const date=new Date(Date.UTC(y,m-1,d));
   return date.getUTCMonth()===m-1&&date.getUTCFullYear()===y&&date.getUTCDate()===d?date.toISOString().slice(0,10):null;
 }
+// Keep the original notice intact during review. Remove only a recognized
+// standalone deadline once the parent changes it, never an exam reference
+// inside an automatically generated study task.
+export function reviseDeadline(draft:Draft,date:string):Draft{
+ const old=asISO(draft.date);
+ if(!old||old===asISO(date)||draft.warning)return {...draft,date};
+ const parsed=suggest(draft.title);
+ if(parsed.length!==1||asISO(parsed[0].date)!==old)return {...draft,date};
+ const match=lower(draft.title).match(/\b\d{1,2}(?:[./-]\d{1,2}[./-]|\s+(?:ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)\s+)20\d\d\b/);
+ if(!match||match.index===undefined)return {...draft,date};
+ const title=(draft.title.slice(0,match.index)+draft.title.slice(match.index+match[0].length)).replace(/\s+/g,' ').trim();
+ return {...draft,date,title};
+}
 export function suggest(raw:string):Draft[]{
   // Avoid treating an ordinal ("6. sınıf") as a sentence boundary.
   // Strip mobile chat headers before looking for deadlines.

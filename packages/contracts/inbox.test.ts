@@ -47,3 +47,14 @@ test('summary includes seven calendar days, excludes completed tasks',()=>{
  rows.push({...rows[1], status:'completed'});
  assert.deepEqual(dailySummary(rows,'2026-12-31'),{today:1,overdue:0,undated:1,exams:3,nextExam:'2026-12-31'});
 });
+
+import {reviseDeadline} from './inbox.ts';
+test('editing a deadline removes the old date without overwriting unrelated references',()=>{
+ for(const prefix of ['17.12.2026','17 Aralık 2026']){
+   const [draft]=suggest(prefix+' Matematik yazılısı');
+   assert.equal(reviseDeadline(draft,'18.12.2026').title,'Matematik yazılısı');
+   assert.equal(reviseDeadline(draft,'17/12/2026').title,draft.title);
+   const custom={...draft,title:'20.12.2026 tarihli etkinlik için izin'};
+   assert.equal(reviseDeadline(custom,'').title,custom.title);
+ }
+});

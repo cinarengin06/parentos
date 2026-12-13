@@ -4,7 +4,7 @@ import {MonthView} from './MonthView';
 import {cancelReminder,scheduleReminder,scheduled} from './reminders';
 import React,{useState,useEffect,useRef} from 'react';
 import {Text,TextInput,View,Pressable,StyleSheet,ActivityIndicator,AppState,Platform} from 'react-native';
-import {asISO,suggest,dailySummary,categories,type Draft} from '../../../packages/contracts/inbox';
+import {reviseDeadline,asISO,suggest,dailySummary,categories,type Draft} from '../../../packages/contracts/inbox';
 
 import {readNotice,NoticeError} from './readNotice';
 export type Entry={id:string;sanitized_text:string;due_date:string|null;category:string;status:string};
@@ -199,7 +199,7 @@ function PlanContent({store,demo}:{store:Store;demo:boolean}){
           <Text style={s.note}>{d.warning}</Text>
           <Button light text="Tarihsiz bırak" off={busy} tap={()=>change(i,{warning:''})}/>
         </>}
-        <TextInput editable={!busy} accessibilityLabel={'Tarih '+(i+1)} value={d.date} placeholder="GG.AA.YYYY" style={s.input} onChangeText={date=>change(i,{date})}/>
+        <TextInput editable={!busy} accessibilityLabel={'Tarih '+(i+1)} value={d.date} placeholder="GG.AA.YYYY" style={s.input} onChangeText={date=>change(i,preparing?{date}:reviseDeadline(d,date))}/>
         {!!d.date.trim()&&!asISO(d.date)&&<Text style={s.note}>Tarihi gün.ay.yıl biçiminde kontrol et.</Text>}
         {!preparing&&<Button light text="İkinci bir görev oluştur" off={busy||drafts.length>=12} tap={()=>edit([...drafts.slice(0,i+1),{...d,date:''},...drafts.slice(i+1)])}/>}
         <Button light text="Öneriyi çıkar"  off={busy} tap={()=>edit(drafts.filter((_,j)=>j!==i))}/>
