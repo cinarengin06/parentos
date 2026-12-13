@@ -1,3 +1,4 @@
+import "./reader";
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Planner,demoStore} from '../../apps/mobile/src/Planner';
@@ -6,7 +7,8 @@ import {offset} from '../../packages/contracts/calendar';
 const scenarios=[
  ['1','Duyurudan görev çıkar','Plan → ＋ Duyuru → Örnek duyuruyu kullan → Önerileri incele. Dört satırı kontrol et. Bir tarihi değiştir, bir öneriyi çıkar ve onayla. Takvimde kalanları bul.'],
  ['1','Belirsiz tarihi kontrol et','＋ Duyuru alanına “Yarın izin formunu imzala” yaz. Önerileri incele. Tarih girmeden veya Tarihsiz bırak seçmeden kaydedememelisin.'],
- ['2','Sınav etiketini dene','＋ Duyuru → Örnek duyuruyu kullan → Önerileri incele. Matematik yazılısında Sınav seçili olmalı. Kategoriyi değiştirip geri al. PDF ve fotoğraf okuma kurulu uygulamaya özel.'],
+ ['2','Sınav etiketini dene','＋ Duyuru → Örnek duyuruyu kullan → Önerileri incele. Matematik yazılısında Sınav seçili olmalı. Kategoriyi değiştirip geri al. Önerileri kaydet veya Duyuruya dön.'],
+ ['2','PDF ve fotoğraftan metin oku','Plan → ＋ Duyuru → PDF veya görsel seç. Bir örnek PDF, PNG veya JPEG seç. Metni ve tarihleri kontrol et, ardından Önerileri incele. Dosya tarayıcıda işlenir.'],
  ['3','Takvim ve hatırlatma','Plan → Takvim → Yalnızca sınavlar. Turuncu noktalı bir gün seç. Hatırlatmayı dene, ardından kaldır. Bu işlem telefona bildirim göndermez.'],
  ['4','Görevi tamamla ve geri al','Plan → Bugün. Gecikenler bölümündeki işi tamamla. Bitenler sekmesine geç, Geri al ile tekrar bekleyenlere taşı.'],
  ['4','Çalışma planı hazırla','Plan → 7 gün → Haftalık çalışma planı öner. Günleri kontrol et ve Vazgeç. Hazırlıkları kaydettiysen aynı adımlar tekrar önerilmez.'],
@@ -41,7 +43,7 @@ function Preview(){
    <h1>Hangi akışı denemek istersin?</h1>
    <p>Bir test seç, adımları uygulamada izle. Sonucu üstten işaretle. Test menüsünü açınca deneme kayıtların korunur.</p>
    {scenarios.map(([sprint,title],i)=><button className="scenario" key={i} onClick={()=>choose(i)}><small>S{sprint}</small>{title}<b>{marks[i]||'›'}</b></button>)}
-   <aside><strong>Bu tarayıcıda çalışmayanlar</strong><p>Sprint 0 giriş, e-posta doğrulaması ve ilk profil kurulumu bu demoda yok. Supabase kaydı, PDF ve fotoğraf okuma, gerçek bildirim için kurulu sürüm gerekiyor.</p></aside>
+   <aside><strong>Bu tarayıcıda çalışmayanlar</strong><p>Sprint 0 giriş, e-posta doğrulaması ve ilk profil kurulumu bu demoda yok. Supabase kaydı ve gerçek bildirim için kurulu sürüm gerekiyor.</p></aside>
    <p>Yalnız örnek veri kullan. Yenileyince notlar, görevler ve işaretler sıfırlanır.</p>
    <button onClick={()=>{if(confirm('Deneme kayıtları ve işaretler sıfırlansın mı?'))location.reload()}}>Demoyu sıfırla</button>
   </section>:pick!==null&&<aside>

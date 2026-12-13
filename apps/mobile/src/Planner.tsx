@@ -3,10 +3,10 @@ import {familyWeek,dayLabel,offset,preparation,reminderAt,studyWeek,inWindow,gro
 import {MonthView} from './MonthView';
 import {cancelReminder,scheduleReminder,scheduled} from './reminders';
 import React,{useState,useEffect,useRef} from 'react';
-import {Text,TextInput,View,Pressable,StyleSheet,ActivityIndicator,AppState,Platform} from 'react-native';
+import {Text,TextInput,View,Pressable,StyleSheet,ActivityIndicator,AppState} from 'react-native';
 import {reviseDeadline,asISO,suggest,dailySummary,categories,type Draft} from '../../../packages/contracts/inbox';
 
-import {readNotice,NoticeError} from './readNotice';
+import {readNotice,NoticeError,canReadNotice} from './readNotice';
 export type Entry={id:string;sanitized_text:string;due_date:string|null;category:string;status:string};
 export type Store={
   list:()=>Promise<Entry[]>;
@@ -55,7 +55,7 @@ function PlanContent({store,demo}:{store:Store;demo:boolean}){
     if(working.current)return;
     working.current=true;lock(true);say('');
     try{
-      const text=await readNotice();
+      const text=await readNotice(say);
       if(text){write(old=>old?old+'\n'+text:text);say('Metin okundu. Özellikle tarih ve sayıları kontrol et.')}
     }catch(error){say(error instanceof NoticeError?error.message:'Dosya okunamadı. Metni yapıştırabilirsin.')}
     finally{working.current=false;lock(false)}
@@ -181,7 +181,7 @@ function PlanContent({store,demo}:{store:Store;demo:boolean}){
     </>:mode==='new'?<>
       <Text style={s.heading}>Duyuru ekle</Text>
       <Text style={s.body}>Mesaj cihazında işlenir. Yalnızca onayladığın satırlar {demo?'deneme planına eklenir.':'ailenle paylaşılır.'}</Text>
-      {Platform.OS!=='web'&&<><Button text="PDF veya görsel seç"  off={busy} tap={importFile}/>
+      {canReadNotice()&&<><Button text="PDF veya görsel seç"  off={busy} tap={importFile}/>
       <Text style={s.note}>En fazla 6 sayfa, 10 MB · PDF, PNG, JPEG</Text></>}
       <TextInput multiline editable={!busy} accessibilityLabel="Okul duyurusu" placeholder="WhatsApp mesajını veya okul duyurusunu yapıştır…" style={[s.input,{minHeight:155,textAlignVertical:'top'}]} value={raw} onChangeText={write}/>
       <Button light off={busy} text="Örnek duyuruyu kullan" tap={()=>write(example(today))}/>

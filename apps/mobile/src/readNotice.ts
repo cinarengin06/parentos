@@ -5,7 +5,8 @@ import {File,Paths} from 'expo-file-system';
 export class NoticeError extends Error {}
 type Reader={read:(uri:string,pdf:boolean)=>Promise<string>};
 const reader=requireOptionalNativeModule<Reader>('NoticeReader');
-export async function readNotice(){
+export function canReadNotice(){return true}
+export async function readNotice(_progress?:(message:string)=>void){
   if(!reader)throw new NoticeError('Bu sürümde belge okuyucu yok. Metni yapıştırabilirsin.');
   const picked=await getDocumentAsync({type:['application/pdf','image/jpeg','image/png'],copyToCacheDirectory:true,multiple:false});
   if(picked.canceled)return null;
