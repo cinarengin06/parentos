@@ -1,10 +1,33 @@
-<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ParentOS · Test menüsü</title>
-<style>
-body{max-width:510px;margin:auto;padding:16px 16px 60px;font:16px/1.45 system-ui;background:#f7f8f2;color:#143e36}
-header,.controls,.scenario{display:flex;align-items:center;gap:8px}header{justify-content:space-between;margin-bottom:20px}header strong{font-size:24px}header span{color:#b45626}
-h1{font-size:24px;line-height:1.18;letter-spacing:-.7px}p{font-size:15px;margin:8px 0 16px}
-header button,section button,aside button{border:0;border-radius:13px;padding:10px 12px;min-height:44px;font:600 14px system-ui;background:#dcece4;color:#155344;cursor:pointer}
-.scenario{width:100%;background:white;border:1px solid #dfe9e1;margin:8px 0;text-align:left;font-size:16px;min-height:56px}
-.scenario small{color:#995022;background:#ffeed6;border-radius:8px;padding:5px}.scenario b{margin-left:auto;color:#196856;font-size:14px}
-aside{background:#164e45;color:white;padding:16px;border-radius:18px;margin:16px 0}aside strong{color:#ffe1ad}aside p:last-child{margin-bottom:0}.controls{flex-wrap:wrap}.controls button:nth-child(2){background:#ffe1ad;color:#703617}
-</style><main id="app"></main><script src="test8.js"></script></html>
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><title>ParentOS · Cihazda dene</title>
+  <style>
+    @font-face {
+      font-family: Ionicons;
+      src: url(icons.ttf);
+    }
+    body {
+      background: #f6f5ef;
+      margin: 0 auto;
+      max-width: 480px;
+    }
+    #app {
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+      box-sizing: border-box;
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: #111d1a;
+      }
+    }
+  </style>
+  <main id="app"></main>
+  <script src="test8.js"></script>
+</html>

@@ -1,21 +1,33 @@
 {
   "expo": {
-    "name": "ParentOS", "version": "1.2.0",
+    "name": "ParentOS",
+    "version": "1.2.0",
     "slug": "parentos",
     "scheme": "parentos",
     "plugins": [
       "expo-router",
-      "expo-secure-store", "expo-notifications"
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Seçtiğin okul duyurusunu cihazında okumak için fotoğraf erişimine izin ver.",
+          "cameraPermission": "Okul duyurusunun fotoğrafını çekmek için kamera erişimine izin ver.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "ios": {
       "bundleIdentifier": "com.parentos.app"
     },
     "android": {
-      "versionCode": 3, "package": "com.parentos.app"
+      "versionCode": 3,
+      "package": "com.parentos.app"
     },
     "platforms": [
       "ios",
       "android"
-    ]
+    ],
+    "userInterfaceStyle": "automatic"
   }
 }

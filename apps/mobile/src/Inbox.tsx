@@ -1,0 +1,533 @@
+import { retain } from './Archive';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Pressable, Image, Platform, ScrollView } from 'react-native';
+import { Btn, Box, Line, Field, Sheet, State, T, useColors } from './Design';
+import { canReadNotice, readOriginal, NoticeError, type Original, type InputMode } from './readNotice';
+import {
+  analyze,
+  LocalProvider,
+  sampleNotice,
+  resolve,
+  categories,
+  actionSchema,
+  type Analysis,
+  type Row,
+  type Action,
+  type Selection,
+} from '../../../packages/contracts/semantic';
+import { dayLabel } from '../../../packages/contracts/calendar';
+import { asISO } from '../../../packages/contracts/inbox';
+import type { ChildProfile } from '../../../packages/contracts/growth';
+
+type Draft = {
+  a: Action;
+  start: string;
+  end: string;
+  child: string | null;
+  selected: boolean;
+  change?: Analysis['scheduleChanges'][number];
+  idea: boolean;
+};
+type Props = {
+  owner?: string;
+  profiles: ChildProfile[];
+  active: string | null;
+  rows: Row[];
+  demo: boolean;
+  save: (items: Selection[]) => Promise<void>;
+  back: () => void;
+  top: () => void;
+};
+const label = (date?: string | null) => (date ? dayLabel(date) : '');
+const period = (a?: string | null, b?: string) => label(a) + (b ? ' – ' + label(b) : '');
+function check(d: Draft, rows: Row[]) {
+  const a = {
+    ...d.a,
+    title: d.a.title.trim(),
+    uncertainty: asISO(d.start) ? undefined : d.a.uncertainty,
+    date: asISO(d.start),
+    end: asISO(d.end) || undefined,
+  };
+  const result = resolve(a, d.change, rows, d.child);
+  const error =
+    d.a.student && !d.child
+      ? 'Öğrenci seçimi gerekiyor.'
+      : !actionSchema.safeParse(a).success || (d.start && !a.date) || (d.end && !a.end)
+        ? 'Başlığı ve tarih aralığını kontrol et.'
+        : result.kind === 'duplicate'
+          ? 'Planında zaten var.'
+          : result.kind === 'uncertain'
+            ? 'Kesin eşleşme yok. Öğrenciyi ve plandaki kaydı kontrol et.'
+            : undefined;
+  const old = result.kind === 'update' ? result.row : undefined;
+  const value: Selection = {
+    ...a,
+    child_id: d.child,
+    target: old?.id,
+    previous: old?.due_date,
+    previousTitle: old?.sanitized_text,
+    previousEnd: old?.end_date,
+    cancel: d.change?.cancelled,
+  };
+  return { error, value, old };
+}
+export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: Props) {
+  const [kept, keep] = useState(false);
+  const reviewScroll = useRef<ScrollView>(null);
+  const c = useColors(),
+    file = useRef<Original | null>(null);
+  const [input, setInput] = useState(''),
+    [report, setReport] = useState<Analysis>(),
+    [drafts, setDrafts] = useState<Draft[]>([]);
+  const [editing, edit] = useState(-1),
+    [original, show] = useState(false),
+    [error, fail] = useState(''),
+    [progress, setProgress] = useState('');
+  const [student, pick] = useState(active ?? (profiles.length === 1 ? profiles[0].id : null));
+  const live = useRef(true),
+    lock = useRef(false);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+      file.current?.release?.();
+    };
+  }, []);
+  const name = (id: string | null) => profiles.find((p) => p.id === id)?.display_name;
+  function reset() {
+    keep(false);
+    file.current?.release?.();
+    file.current = null;
+    setInput('');
+    setReport(undefined);
+    setDrafts([]);
+    edit(-1);
+    fail('');
+    top();
+  }
+  async function run(fn: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true;
+    fail('');
+    setProgress('İşleniyor…');
+    try {
+      await fn();
+    } catch (e) {
+      if (live.current)
+        fail(
+          e instanceof NoticeError
+            ? e.message
+            : report
+              ? 'Plan güncellenemedi. Bağlantıyı ve mevcut kayıtları kontrol et.'
+              : 'Belge okunamadı. Net bir görsel, şifresiz PDF veya duyuru metni kullan.',
+        );
+    } finally {
+      lock.current = false;
+      if (live.current) setProgress('');
+    }
+  }
+  function start(mode?: InputMode, sample?: string) {
+    return run(async () => {
+      if (mode) {
+        const result = await readOriginal(mode, setProgress);
+        if (!result) return;
+        if (!live.current) {
+          result.release?.();
+          return;
+        }
+        file.current?.release?.();
+        file.current = result;
+      }
+      const text = sample || file.current?.text || input;
+      if (sample) setInput(sample);
+      if (!text.trim()) throw new NoticeError('Önce bir duyuru ekle.');
+      setProgress('Duyuru bir bütün olarak inceleniyor…');
+      const doc = await analyze(text, new LocalProvider(profiles.map((p) => p.display_name)));
+      if (!live.current) return;
+      const list = [...doc.actions, ...doc.suggestions].map((a, i) => {
+        const idea = i >= doc.actions.length;
+        const linked = profiles.filter((p) => p.display_name === a.student);
+        const child = a.student ? (linked.length === 1 ? linked[0].id : null) : student;
+        const change = doc.scheduleChanges.find((s) => s.title === a.title);
+        const draft = {
+          a,
+          child,
+          idea,
+          change,
+          start: label(a.date),
+          end: label(a.end),
+          selected: false,
+        };
+        const match = check(draft, rows);
+        draft.selected = !idea && !match.error && !match.old && !change?.cancelled;
+        return draft;
+      });
+      setReport(doc);
+      setDrafts(list);
+      top();
+    });
+  }
+  const patch = (i: number, v: Partial<Draft>) =>
+    setDrafts((ds) => ds.map((d, k) => (k === i ? { ...d, ...v } : d)));
+  function students(id: string | null, select: (value: string | null) => void) {
+    return (
+      <Line wrap>
+        {[{ id: null, display_name: 'Aile geneli' }, ...profiles].map((p) => (
+          <Btn
+            key={p.id || 'all'}
+            label={p.display_name}
+            selected={id === p.id}
+            on={() => select(p.id)}
+          />
+        ))}
+      </Line>
+    );
+  }
+  const checked = drafts.map((d) => check(d, rows)),
+    items = checked.filter((x, i) => drafts[i].selected && !x.error).map((x) => x.value);
+  const invalid = checked.some((r, i) => r.error && drafts[i].selected);
+  const unique = new Set(
+    items.map((a) => a.target || JSON.stringify([a.child_id, a.title.toLocaleLowerCase('tr'), a.date])),
+  );
+  const busy = !!progress;
+  const status = (
+    <>
+      {busy && <State busy text={progress} />}
+      {!!error && <State error text={error} />}
+    </>
+  );
+  const header = (
+    <Line>
+      <Btn
+        label="Geri"
+        icon="chevron-back"
+        compact
+        disabled={busy}
+        on={() => {
+          if (report) reset();
+          else back();
+        }}
+      />
+      <T kind="section">{report ? 'Duyuru analizi' : 'Smart Inbox'}</T>
+    </Line>
+  );
+  if (!report)
+    return (
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, gap: 14 }}>
+        {header}
+        <Box>
+          <View style={{ alignSelf: 'center' }}>
+            <T kind="section">Okul duyurusu ekle</T>
+          </View>
+          <T color={c.muted}>
+            Belge cihazında okunur. Yalnızca onayladığın kayıtlar{' '}
+            {demo ? 'deneme planına' : 'aile planına'} eklenir.
+          </T>
+          {canReadNotice() ? (
+            <>
+              <Btn
+                primary
+                label="Dosya seç"
+                icon="document-attach-outline"
+                disabled={busy}
+                on={() => start('file')}
+              />
+              <Line wrap>
+                <Btn icon="camera-outline" label="Kamera" disabled={busy} on={() => start('camera')} />
+                <Btn icon="images-outline" label="Galeri" disabled={busy} on={() => start('gallery')} />
+              </Line>
+              <T kind="small" color={c.muted}>
+                PDF, PNG veya JPEG · En fazla 6 sayfa ve 10 MB
+              </T>
+            </>
+          ) : (
+            <T color={c.muted}>
+              Bu sürümde metin yapıştırabilirsin. Kamera ve dosya okuma için özel uygulama derlemesi
+              gerekir.
+            </T>
+          )}
+        </Box>
+        {status}
+        {file.current && error && <Btn label="Yeniden dene" on={() => start()} />}
+        <T bold>Kim için?</T>
+        {students(student, pick)}
+        <Field
+          label="Duyuru metni"
+          multiline
+          editable={!busy}
+          value={input}
+          placeholder="Okuldan gelen mesajı buraya yapıştır…"
+          onChangeText={(t) => {
+            file.current?.release?.();
+            file.current = null;
+            setInput(t);
+          }}
+        />
+        <Btn
+          label="Duyuruyu incele"
+          primary={!canReadNotice() || !!input}
+          disabled={busy || !input.trim()}
+          on={() => start()}
+        />
+        {demo && (
+          <Btn
+            compact
+            label="SEBİT örneğini dene"
+            on={() => {
+              file.current?.release?.();
+              file.current = null;
+              start(undefined, sampleNotice);
+            }}
+            disabled={busy}
+          />
+        )}
+      </ScrollView>
+    );
+  function card(d: Draft, i: number) {
+    const { value, old, error: problem } = checked[i],
+      a = d.a,
+      change = d.change;
+    const desc = [
+      !change && period(value.date, value.end),
+      a.time,
+      !a.description?.includes(a.duration || '') && a.duration,
+      a.amount,
+      a.deadline,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <Box key={i} tone={d.idea ? 'sand' : 'surface'}>
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: d.selected, disabled: !!problem || busy }}
+          disabled={!!problem || busy}
+          onPress={() => patch(i, { selected: !d.selected })}
+          style={{ minHeight: 48, gap: 6 }}
+        >
+          <Line>
+            <View style={{ flex: 1 }}>
+              <T kind="small" bold color={c.green}>
+                {[a.category, name(d.child)].filter(Boolean).join(' · ')}
+              </T>
+              <T bold>{a.title}</T>
+            </View>
+            <View
+              style={{
+                backgroundColor: d.selected ? c.hero : c.sage,
+                borderRadius: 8,
+                width: 28,
+                height: 28,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <T color={d.selected ? c.white : c.green}>{d.selected ? '✓' : '○'}</T>
+            </View>
+          </Line>
+          {!!a.description && <T>{a.description}</T>}
+          {!!desc && <T kind="small">{desc}</T>}
+        </Pressable>
+        {change && (
+          <View style={{ gap: 5 }}>
+            <T bold color={c.gold}>
+              {change.cancelled
+                ? 'İptal bildirimi'
+                : old
+                  ? 'Mevcut kaydı güncelle'
+                  : 'Program değişikliği'}
+            </T>
+            <T kind="small" color={c.muted}>
+              Önce · {period(change.oldDate, change.oldEnd) || 'Belirtilmedi'}
+            </T>
+            <T bold color={c.green}>
+              Şimdi · {change.cancelled ? 'İptal' : period(value.date, value.end) || 'Belirtilmedi'}
+            </T>
+            {!!change.reason && <T>{change.reason}</T>}
+            {old && (
+              <T kind="small">
+                Onay için bu kartı seç. Mevcut kayıt{' '}
+                {change.cancelled ? 'plandan kaldırılacak' : 'yerinde güncellenecek'}.
+              </T>
+            )}
+          </View>
+        )}
+        {!!problem && <T color={c.danger}>{problem}</T>}
+        {!!a.uncertainty && !value.date && <T color={c.gold}>{a.uncertainty}</T>}
+        {editing === i && !d.idea && !change && (
+          <Btn
+            compact
+            label="İkinci bir görev oluştur"
+            disabled={drafts.length >= 24 || busy}
+            on={() => {
+              edit(drafts.length);
+              setDrafts([...drafts, { ...d, start: '', end: '', selected: false }]);
+              requestAnimationFrame(() => reviewScroll.current?.scrollToEnd());
+            }}
+          />
+        )}
+        <Btn
+          compact
+          label={editing === i ? 'Düzenlemeyi bitir' : 'Düzenle'}
+          disabled={busy}
+          on={() => edit(editing === i ? -1 : i)}
+        />
+        {editing === i && (
+          <>
+            {students(d.child, (child) => patch(i, { child, selected: false }))}
+            {!change?.cancelled && (
+              <>
+                <Field
+                  label="Başlık"
+                  maxLength={180}
+                  value={a.title}
+                  onChangeText={(title) => patch(i, { a: { ...a, title } })}
+                />
+                <Field
+                  label="Tarih · GG.AA.YYYY"
+                  value={d.start}
+                  onChangeText={(start) => patch(i, { start })}
+                />
+                <Field
+                  label="Bitiş · isteğe bağlı"
+                  value={d.end}
+                  onChangeText={(end) => patch(i, { end })}
+                />
+                {(['description', 'time', 'amount', 'duration', 'deadline'] as const).map((k, n) => (
+                  <Field
+                    key={k}
+                    label={['Açıklama', 'Saat', 'Tutar', 'Süre', 'Teslim zamanı'][n]}
+                    maxLength={180}
+                    value={a[k] || ''}
+                    onChangeText={(v) => patch(i, { a: { ...a, [k]: v || undefined } })}
+                  />
+                ))}
+                {!change && (
+                  <Line wrap>
+                    {categories.map((category) => (
+                      <Btn
+                        key={category}
+                        label={category}
+                        selected={a.category === category}
+                        on={() => patch(i, { a: { ...a, category } })}
+                      />
+                    ))}
+                  </Line>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </Box>
+    );
+  }
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        ref={reviewScroll}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: 18, gap: 12 }}
+      >
+        {header}
+        <State text="Cihazda incelendi · Onayını bekliyor" />
+        <Box>
+          <T color={c.muted} kind="small">
+            {[report.source, name(student)].filter(Boolean).join(' · ') || 'Aile geneli'}
+          </T>
+          <T kind="title">{report.title}</T>
+          <T bold kind="small" color={c.green}>
+            {report.tags.join('  ·  ')}
+          </T>
+          <T>{report.summary}</T>
+          <Btn compact label="Orijinali görüntüle" icon="document-text-outline" on={() => show(true)} />
+        </Box>
+        {original && (
+          <Sheet title="Orijinal duyuru" close={() => show(false)}>
+            {file.current?.uri && !file.current.pdf && (
+              <Image
+                source={{ uri: file.current.uri }}
+                resizeMode="contain"
+                style={{ height: 330 }}
+                accessibilityLabel="Yüklenen duyuru"
+              />
+            )}
+            {file.current?.open && (
+              <Btn
+                label={Platform.OS === 'web' ? 'Belgeyi aç' : 'Dosyayı görüntüle veya paylaş'}
+                on={() => file.current?.open?.().catch(() => fail('Dosya açılamadı.'))}
+              />
+            )}
+            <T>{file.current?.text || input}</T>
+          </Sheet>
+        )}
+        {!!report.insights.length && (
+          <>
+            <T kind="section">Bilmen gerekenler</T>
+            {report.insights.map((x, i) => (
+              <T key={i}>✓ {x}</T>
+            ))}
+          </>
+        )}
+        <T kind="section">Aile planına eklenecekler</T>
+        {!report.actions.length && (
+          <State text="Bilgilendirme amaçlı. Eklenecek bir görev bulunamadı." />
+        )}
+        {drafts.map((d, i) => !d.idea && card(d, i))}
+        {!!report.suggestions.length && (
+          <>
+            <T kind="section">ParentOS önerileri</T>
+            <T color={c.muted}>İsteğe bağlı · Okulun talebi değil.</T>
+            {drafts.map((d, i) => d.idea && card(d, i))}
+          </>
+        )}
+        {!!report.missingInformation.length && (
+          <Box>
+            <T bold>Belirtilmeyen bilgiler</T>
+            <T>{report.missingInformation.join(' · ')}</T>
+          </Box>
+        )}
+        {unique.size !== items.length && <State error text="Aynı kayıt iki kez seçildi." />}
+        {owner && (
+          <Btn
+            disabled={busy || kept}
+            label={kept ? 'Profilde şifreli olarak saklandı' : 'Orijinali bu cihazda şifreli sakla'}
+            on={() =>
+              run(async () => {
+                await retain(owner, file.current || { text: input });
+                keep(true);
+              })
+            }
+          />
+        )}
+        {!kept && (
+          <T kind="small" color={c.muted}>
+            Orijinal bu inceleme boyunca cihazında tutulur.
+          </T>
+        )}
+        <Btn label="Yeni duyuru" on={reset} disabled={busy} />
+      </ScrollView>
+      <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
+        {status}
+        {drafts.length > 0 && (
+          <Btn
+            primary
+            disabled={
+              !items.length || invalid || busy || items.length > 24 || unique.size !== items.length
+            }
+            label={
+              items.some((a) => a.target)
+                ? items.length + ' değişikliği onayla'
+                : items.length + ' kaydı aile planına ekle'
+            }
+            on={() =>
+              run(async () => {
+                await save(items);
+                reset();
+              })
+            }
+          />
+        )}
+      </View>
+    </View>
+  );
+}

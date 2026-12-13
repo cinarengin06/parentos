@@ -1,0 +1,144 @@
+import React, { useEffect, useState } from 'react';
+import { Alert, Image } from 'react-native';
+import { File, Directory, Paths } from 'expo-file-system';
+import * as SecureStore from 'expo-secure-store';
+import * as Crypto from 'expo-crypto';
+import * as Sharing from 'expo-sharing';
+import { xchacha20poly1305 } from '@noble/ciphers/chacha';
+import { bytesToHex, hexToBytes, utf8ToBytes, bytesToUtf8, concatBytes } from '@noble/ciphers/utils';
+import { Btn, Box, Sheet, State, T } from './Design';
+import type { Original } from './readNotice';
+
+const directory = (owner: string) => new Directory(Paths.document, 'notices-' + owner);
+async function keyFor(owner: string, create = false) {
+  const name = 'notice-key-' + owner;
+  const stored = await SecureStore.getItemAsync(name);
+  if (stored) return hexToBytes(stored);
+  if (!create) throw Error('NO_KEY');
+  const key = await Crypto.getRandomBytesAsync(32);
+  await SecureStore.setItemAsync(name, bytesToHex(key), {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  });
+  return key;
+}
+export async function retain(owner: string, original: Original) {
+  const dir = directory(owner);
+  if (!dir.exists) dir.create({ idempotent: true });
+  const key = await keyFor(owner, true);
+  const content = original.uri ? await new File(original.uri).bytes() : utf8ToBytes(original.text);
+  const ext = original.pdf ? 'pdf' : !original.uri ? 'txt' : content[0] === 137 ? 'png' : 'jpg';
+  const id = bytesToHex(
+    new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, new Uint8Array(content))),
+  );
+  const file = new File(dir, id + '.' + ext + '.enc');
+  if (file.exists) return;
+  const nonce = await Crypto.getRandomBytesAsync(24);
+  const encrypted = xchacha20poly1305(key, nonce, utf8ToBytes(file.name)).encrypt(content);
+  file.write(concatBytes(nonce, encrypted));
+}
+export function Archive({ owner }: { owner: string }) {
+  const [files, setFiles] = useState<File[]>([]),
+    [text, setText] = useState(''),
+    [preview, setPreview] = useState<File>(),
+    [error, setError] = useState('');
+  function list() {
+    const dir = directory(owner);
+    setFiles(
+      dir.exists
+        ? dir
+            .list()
+            .filter((f): f is File => f instanceof File && f.name.endsWith('.enc'))
+            .sort((a, b) => (b.modificationTime || 0) - (a.modificationTime || 0))
+        : [],
+    );
+  }
+  useEffect(() => {
+    list();
+  }, [owner]);
+  useEffect(
+    () => () => {
+      if (preview?.exists) preview.delete();
+    },
+    [preview],
+  );
+  async function open(file: File) {
+    setError('');
+    try {
+      const bytes = await file.bytes(),
+        ext = file.name.split('.')[1];
+      const plain = xchacha20poly1305(
+        await keyFor(owner),
+        bytes.slice(0, 24),
+        utf8ToBytes(file.name),
+      ).decrypt(bytes.slice(24));
+      if (ext === 'txt') {
+        setText(bytesToUtf8(plain));
+        return;
+      }
+      const copy = new File(Paths.cache, Crypto.randomUUID() + '.' + ext);
+      copy.write(plain);
+      if (ext === 'pdf') {
+        try {
+          await Sharing.shareAsync(copy.uri, { dialogTitle: 'PDF görüntüle veya paylaş' });
+        } finally {
+          if (copy.exists) copy.delete();
+        }
+      } else setPreview(copy);
+    } catch {
+      setError('Belge açılamadı.');
+    }
+  }
+  return (
+    <Box>
+      <T kind="section">Bu cihazdaki belgeler</T>
+      {!files.length && <T>Henüz belge saklamadın.</T>}
+      {!!error && <State text={error} error />}
+      {files.map((file, i) => (
+        <Box key={file.name} tone="bg">
+          <T bold>
+            {i + 1}. {file.name.split('.')[1].toUpperCase()} ·{' '}
+            {new Date(file.modificationTime || 0).toLocaleString('tr-TR')}
+          </T>
+          <Btn label="Orijinali aç" on={() => open(file)} />
+          <Btn
+            compact
+            label="Cihazdan sil"
+            on={() =>
+              Alert.alert('Bu belge kalıcı olarak silinsin mi?', 'Plandaki kayıtlar korunur.', [
+                { text: 'Vazgeç', style: 'cancel' },
+                {
+                  text: 'Sil',
+                  style: 'destructive',
+                  onPress: () => {
+                    file.delete();
+                    list();
+                  },
+                },
+              ])
+            }
+          />
+        </Box>
+      ))}
+      {text || preview ? (
+        <Sheet
+          title="Orijinal"
+          close={() => {
+            setPreview(undefined);
+            setText('');
+          }}
+        >
+          {preview ? (
+            <Image
+              source={{ uri: preview.uri }}
+              style={{ height: 420 }}
+              resizeMode="contain"
+              accessibilityLabel="Arşivdeki duyuru"
+            />
+          ) : (
+            <T>{text}</T>
+          )}
+        </Sheet>
+      ) : null}
+    </Box>
+  );
+}

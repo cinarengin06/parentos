@@ -1,243 +1,1064 @@
-import {Growth,sampleJournal,type Journal} from './Growth';
-import {familyWeek,dayLabel,offset,preparation,reminderAt,studyWeek,inWindow,groupName,type WindowName} from '../../../packages/contracts/calendar';
-import {MonthView} from './MonthView';
-import {cancelReminder,scheduleReminder,scheduled} from './reminders';
-import React,{useState,useEffect,useRef} from 'react';
-import {Text,TextInput,View,Pressable,StyleSheet,ActivityIndicator,AppState} from 'react-native';
-import {reviseDeadline,asISO,suggest,dailySummary,categories,type Draft} from '../../../packages/contracts/inbox';
-
-import {readNotice,NoticeError,canReadNotice} from './readNotice';
-export type Entry={id:string;sanitized_text:string;due_date:string|null;category:string;status:string};
-export type Store={
-  list:()=>Promise<Entry[]>;
-  save:(items:{title:string;category:string;date:string|null}[])=>Promise<number>;
-  change:(id:string,state:string)=>Promise<void>;
+import { Archive } from './Archive';
+import React, { useEffect, useState, useRef } from 'react';
+import { View, Text, ScrollView, Pressable, AppState, Platform, RefreshControl } from 'react-native';
+import { Btn, T, Box, State, Sheet, Line, Field, useColors, glyphs } from './Design';
+import { Glyph } from './Glyph';
+import { Growth, sampleJournal, type Journal } from './Growth';
+import { Inbox } from './Inbox';
+import { MonthView } from './MonthView';
+import { cancelReminder, scheduleReminder, scheduled, clearReminders } from './reminders';
+import {
+  familyWeek,
+  dayLabel,
+  offset,
+  preparation,
+  reminderAt,
+  studyWeek,
+} from '../../../packages/contracts/calendar';
+import { asISO } from '../../../packages/contracts/inbox';
+import { categories, type Row, type Selection } from '../../../packages/contracts/semantic';
+export type Entry = Row;
+type Member = { id: string; label: string; owner: boolean; self: boolean };
+export type Store = {
+  list: () => Promise<Row[]>;
+  save: (items: Selection[]) => Promise<number>;
+  change: (id: string, state: string) => Promise<void>;
+  members?: () => Promise<Member[]>;
+  assign?: (id: string, user: string | null) => Promise<void>;
+  add?: (name: string, grade: number) => Promise<void>;
 };
-const example=(today:string)=>[ 'Matematik yazılısı', 'İzin formunu imzalayın', 'Renkli karton getirin', 'Müze gezisi' ].map((text,i)=>dayLabel(offset(today,[4,1,2,6][i]))+' '+text).join('\n');
-function Button({text,tap,light=false,off=false}:{text:string;tap:()=>void;light?:boolean;off?:boolean}){
-  return <Pressable accessibilityRole="button" disabled={off} onPress={tap} style={[s.button,light&&s.light,off&&{opacity:0.5}]}><Text style={{color:light?'#185348':'white',fontWeight:'700',fontSize:15}}>{text}</Text></Pressable>
+const tabs = ['Bugün', 'Plan', 'Inbox', 'Aile', 'Profil'],
+  icons = ['home', 'calendar-outline', 'scan-outline', 'people-outline', 'person-circle-outline'];
+const dates = (a: Row) =>
+  a.due_date ? dayLabel(a.due_date) + (a.end_date ? ' – ' + dayLabel(a.end_date) : '') : 'Tarihsiz';
+const onDay = (a: Row, d: string) => !!a.due_date && a.due_date <= d && (a.end_date || a.due_date) >= d;
+const tr = (d: string, options: Intl.DateTimeFormatOptions) =>
+  new Date(d + 'T12:00:00Z').toLocaleDateString('tr-TR', options);
+const current = () => new Date(Date.now() + 10800000).toISOString().slice(0, 10);
+export function demoStore(): Store {
+  const today = current();
+  let rows: Row[] = [
+    {
+      id: 'e',
+      sanitized_text: 'SEBİT SDU-2',
+      due_date: '2026-12-08',
+      end_date: '2026-12-09',
+      category: 'Sınav',
+      status: 'confirmed',
+      child_id: 'a',
+    },
+    {
+      id: 'm',
+      sanitized_text: 'Matematik yazılısı',
+      due_date: offset(today, 4),
+      category: 'Sınav',
+      status: 'confirmed',
+      child_id: 'a',
+    },
+    {
+      id: 'p',
+      sanitized_text: 'Gezi izin formunu imzala',
+      due_date: today,
+      category: 'İzin',
+      status: 'confirmed',
+      child_id: 'a',
+    },
+    {
+      id: 'f',
+      sanitized_text: 'Bilim şenliği',
+      due_date: offset(today, 2),
+      category: 'Etkinlik',
+      status: 'confirmed',
+      child_id: 'b',
+    },
+    {
+      id: 't',
+      sanitized_text: 'Gezi ücretini kontrol et',
+      due_date: null,
+      category: 'Ödeme',
+      status: 'confirmed',
+      child_id: 'b',
+    },
+  ];
+  let seq = 0;
+  return {
+    list: async () => rows.filter((r) => r.status !== 'dismissed'),
+    change: async (id, status) => {
+      rows = rows.map((r) => (r.id === id ? { ...r, status } : r));
+    },
+    save: async (items) => {
+      let count = 0;
+      const copy = [...rows];
+      for (const a of items) {
+        const i = copy.findIndex(
+          (r) =>
+            r.id === a.target &&
+            r.child_id === a.child_id &&
+            r.due_date === a.previous &&
+            r.status === 'confirmed',
+        );
+        if (a.target && i < 0) throw Error('STALE_PLAN');
+        if (
+          copy.some(
+            (r) =>
+              r.status !== 'dismissed' &&
+              r.child_id === a.child_id &&
+              r.due_date === a.date &&
+              r.sanitized_text.toLowerCase() === a.title.toLowerCase() &&
+              r.id !== a.target,
+          )
+        )
+          continue;
+        const item = {
+          id: a.target || 'new' + seq++,
+          child_id: a.child_id,
+          sanitized_text: a.title,
+          due_date: a.date,
+          end_date: a.end,
+          details: a,
+          category: a.category,
+          status: a.cancel ? 'dismissed' : 'confirmed',
+        };
+        if (i < 0) copy.push(item);
+        else copy[i] = item;
+        count++;
+      }
+      rows = copy;
+      return count;
+    },
+  };
 }
-export function Planner({store,demo=false,journal}:{store:Store;demo?:boolean;journal?:Journal}){
-  const [sample]=useState(()=>demo?sampleJournal():undefined);
-  const [growth,switchTab]=useState(false);
-  const source=journal||sample;
-  return <View style={s.space}>
-    {source&&<View style={s.tabs}>{['Plan','Gelişim'].map((tab,i)=>
-      <Pressable key={tab} accessibilityRole="tab" accessibilityState={{selected:growth===!!i}}
-        onPress={()=>switchTab(!!i)} style={[s.tab,growth===!!i&&s.selected]}>
-        <Text style={[s.tabText,growth===!!i&&{color:'white'}]}>{tab}</Text>
-      </Pressable>)}</View>}
-    <View style={growth?{display:'none'}:undefined}><PlanContent store={store} demo={demo}/></View>
-    {source&&<View style={!growth?{display:'none'}:undefined}><Growth journal={source} demo={demo}/></View>}
-  </View>
-}
-function PlanContent({store,demo}:{store:Store;demo:boolean}){
-  const [raw,write]=useState(''),[drafts,edit]=useState<Draft[]>([]),[rows,show]=useState<Entry[]>([]);
-  const [mode,go]=useState<'home'|'new'|'review'|'weekly'>('home');
-  const [loaded,setLoaded]=useState(false);
-  const [busy,lock]=useState(false),[message,say]=useState(''),[done,filter]=useState(false);
-  const [examsOnly,selectExams]=useState(false);
-  const [now,setNow]=useState(Date.now);
-  useEffect(()=>{
-    const interval=setInterval(()=>setNow(Date.now()),60000);
-    const listener=AppState.addEventListener('change',state=>{if(state==='active')setNow(Date.now())});
-    return ()=>{clearInterval(interval);listener.remove()};
-  },[]);
-  const [view,setView]=useState<WindowName>('Bugün');
-  function navigate(next:WindowName){
-    setView(next);selectDay('');filter(false);selectExams(false);say('');
+type Props = {
+  owner?: string;
+  store: Store;
+  demo?: boolean;
+  journal?: Journal;
+  exit?: () => void;
+  familyName?: string;
+  first?: boolean;
+};
+export function Planner({ owner, store, demo = false, journal, exit, familyName, first }: Props) {
+  const c = useColors(),
+    scroll = useRef<ScrollView>(null),
+    lock = useRef(false);
+  const [sample] = useState(() => (demo ? sampleJournal() : undefined)),
+    source = journal || sample,
+    profiles = source?.profiles || [];
+  const [tab, setTab] = useState(first ? 2 : 0),
+    [active, select] = useState<string | null>(null),
+    [rows, show] = useState<Row[]>([]);
+  const [members, setMembers] = useState<Member[]>([]),
+    [loaded, ready] = useState(false),
+    [busy, working] = useState(false),
+    [failed, error] = useState(false);
+  const [notice, say] = useState(''),
+    [undo, remember] = useState<Row>(),
+    [alarms, setAlarms] = useState<string[]>([]);
+  const [now, tick] = useState(Date.now),
+    today = new Date(now + 10800000).toISOString().slice(0, 10);
+  const [day, setDay] = useState(today),
+    [period, view] = useState('Ay'),
+    [filter, status] = useState('Bekleyen'),
+    [kind, category] = useState('');
+  const [sheet, dialog] = useState(''),
+    [focus, detail] = useState<Row>(),
+    [growth, diary] = useState(false),
+    [weekly, report] = useState(false);
+  const [drafts, edit] = useState<Selection[]>([]),
+    [newName, setName] = useState(''),
+    [grade, setGrade] = useState(0);
+  const [manual, create] = useState(false),
+    [deferred, defer] = useState(0);
+  const name = (id?: string | null) => profiles.find((p) => p.id === id)?.display_name;
+  const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
+  function go(n: number) {
+    setTab(n);
+    dialog('');
+    detail(undefined);
+    diary(false);
+    report(false);
+    edit([]);
+    say('');
+    remember(undefined);
+    create(false);
+    defer(0);
+    top();
   }
-  const [picked,selectDay]=useState('');
-  const [preparing,setPreparing]=useState(false);
-  const [alarms,setAlarms]=useState<string[]>([]);
-  const working=useRef(false);
-  async function importFile(){
-    if(working.current)return;
-    working.current=true;lock(true);say('');
-    try{
-      const text=await readNotice(say);
-      if(text){write(old=>old?old+'\n'+text:text);say('Metin okundu. Özellikle tarih ve sayıları kontrol et.')}
-    }catch(error){say(error instanceof NoticeError?error.message:'Dosya okunamadı. Metni yapıştırabilirsin.')}
-    finally{working.current=false;lock(false)}
+  function calendar(date?: string) {
+    go(1);
+    category('');
+    status('Bekleyen');
+    setDay(date || today);
+    view(date ? 'Gün' : 'Ajanda');
   }
-  async function run(fn:()=>Promise<string>){
-    if(working.current)return;
-    working.current=true;lock(true);say('');
-    try{
-      const info=await fn();
-      const current=await store.list();show(current);setLoaded(true);say(info);
-      if(!demo)try{
-        const ids=await scheduled();
-        await Promise.all(current.filter(r=>r.status==='completed'&&ids.includes(r.id)).map(r=>cancelReminder(r.id)));
-        setAlarms(ids.filter(id=>!current.some(r=>r.id===id&&r.status==='completed')));
-      }catch{say('Plan yüklendi. Hatırlatmaları kontrol edemedik.')}
+  async function load() {
+    const list = await store.list();
+    show(list);
+    ready(true);
+    error(false);
+    if (!demo) {
+      if (store.members)
+        try {
+          setMembers(await store.members());
+        } catch {
+          setMembers([]);
+        }
+      try {
+        const ids = await scheduled(),
+          stale = ids.filter((id) => !list.some((r) => r.id === id && r.status === 'confirmed'));
+        await Promise.all(stale.map(cancelReminder));
+        setAlarms(ids.filter((id) => !stale.includes(id)));
+      } catch {
+        say('Bildirim ayarları okunamadı.');
+      }
     }
-    catch{say('Plan yenilenemedi. Bağlantını kontrol edip tekrar dene.')}
-    finally{working.current=false;lock(false)}
   }
-  const refresh=()=>run(async()=>'');
-  useEffect(()=>{void refresh()},[store]);
-  function reset(){setWeeklyDraft(false);setPreparing(false);write('');edit([]);go('home');say('')}
-  function change(i:number,v:Partial<Draft>){edit(drafts.map((d,j)=>i===j?{...d,...v}:d))}
-  const invalid=drafts.length===0||drafts.length>12||drafts.some(d=>!d.title.trim()||d.title.length>180||(!!d.warning&&!d.date.trim())||(d.date.trim()&&!asISO(d.date)));
-  const filtered=rows.filter(r=>(!examsOnly||r.category==='Sınav')&&(r.status==='completed')===done).sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
-  const today=new Date(now+10800000).toISOString().slice(0,10);
-  const scope=(r:Entry)=>inWindow(r.due_date,today,view,picked);
-  const visible=filtered.filter(scope);
-  const report=familyWeek(rows,today);
-  const [weeklyDraft,setWeeklyDraft]=useState(false);
-  const week=studyWeek(rows,today,mode==='weekly'||weeklyDraft?report.next:today);
-  function proposeWeek(){
-    setWeeklyDraft(mode==="weekly");
-    edit(week.items.map(d=>({...d,date:dayLabel(d.date)})));
-    setPreparing(true);say('');go('review');
+  async function run(fn: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true;
+    working(true);
+    say('');
+    remember(undefined);
+    try {
+      await fn();
+    } catch {
+      error(true);
+      say('İşlem tamamlanamadı. Bağlantını kontrol et ve yenile.');
+    } finally {
+      lock.current = false;
+      working(false);
+    }
   }
-  async function toggleReminder(id:string,time:number){
-    if(working.current)return;
-    working.current=true;lock(true);
-    try{
-      if(alarms.includes(id)){
-        if(!demo)await cancelReminder(id);
-        setAlarms(a=>a.filter(v=>v!==id));say('Hatırlatma kaldırıldı.');
-      }else if(demo||await scheduleReminder(id,time)){
-        setAlarms(a=>[...a,id]);say(demo?'Bu bir önizleme. Telefon bildirimi gönderilmez.':'Bu cihazda hatırlatma kuruldu.');
-      }else say('Bildirim iznini ve saati kontrol et.');
-    }catch{say('Hatırlatma değiştirilemedi.')}finally{working.current=false;lock(false)}
+  useEffect(() => {
+    void run(load);
+    const t = setInterval(() => tick(Date.now()), 60000);
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') tick(Date.now());
+    });
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
+  }, [store]);
+  const scoped = rows
+    .filter((r) => !active || r.child_id === active)
+    .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'));
+  const open = scoped.filter((r) => r.status === 'confirmed'),
+    overdue = (r: Row) => !!r.due_date && (r.end_date || r.due_date) < today;
+  const urgent = open.filter((r) => overdue(r) || onDay(r, today)),
+    future = open.filter((r) => r.due_date && r.due_date > today);
+  const week = familyWeek(scoped, today),
+    plan = studyWeek(scoped, today, weekly ? week.next : today);
+  const count = urgent.length,
+    soon = future.filter((r) => r.due_date! <= offset(today, 6));
+  function toggle(r: Row) {
+    detail(undefined);
+    void run(async () => {
+      const done = r.status === 'completed';
+      await store.change(r.id, done ? 'confirmed' : 'completed');
+      if (demo) setAlarms((a) => a.filter((i) => i !== r.id));
+      await load();
+      say(done ? 'Bekleyenlere taşındı.' : 'Tamamlandı.');
+      if (!done) remember(r);
+    });
   }
-  const summary=dailySummary(rows,today);
-  return <View style={s.space}>
-    {demo&&<Text style={s.note}>DENEME  ·  Örnek veriler · Bildirim gönderilmez. Gerçek çocuk bilgisi kullanma.</Text>}
-    {mode==='home'?<>
-      <View style={s.top}>
-        <Text style={s.heading}>Aile planı</Text>
-        <Button text="＋ Duyuru" off={busy} tap={()=>{say('');go('new')}}/>
+  async function save(items: Selection[]) {
+    const n = await store.save(items);
+    let warning = '';
+    for (const item of items)
+      if (item.target && alarms.includes(item.target)) {
+        const id = item.target;
+        const time = item.date && !item.cancel ? reminderAt(item.date, Date.now()) : undefined;
+        try {
+          if (!demo) await cancelReminder(id);
+          if (!time || (!demo && !(await scheduleReminder(id, time)))) {
+            setAlarms((ids) => ids.filter((v) => v !== id));
+            if (!item.cancel) warning = ' Hatırlatmayı yeniden ayarla.';
+          }
+        } catch {
+          warning = ' Bildirim saatini kontrol et.';
+        }
+      }
+    select(null);
+    calendar();
+    say((n ? n + ' kayıt işlendi.' : 'Bu kayıtlar zaten planında.') + warning);
+    try {
+      await load();
+    } catch {
+      error(true);
+      say('Kaydedildi. Planı yenile.');
+    }
+  }
+  function prep(items: ReturnType<typeof preparation>, child: string | null, more = 0) {
+    edit(items.map((i) => ({ ...i, category: 'Ödev', child_id: child })));
+    defer(more);
+    detail(undefined);
+    top();
+  }
+  function icon(name: string, on: () => void, access: string) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={access}
+        onPress={on}
+        style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Glyph name={name} color={c.green} />
+      </Pressable>
+    );
+  }
+  function heading(title: string, action?: string, fn?: () => void) {
+    return (
+      <Line>
+        <View style={{ flex: 1 }}>
+          <T kind="section">{title}</T>
+        </View>
+        {action && fn && <Btn compact label={action} on={fn} />}
+      </Line>
+    );
+  }
+  function list(items: Row[], empty = 'Bu seçim için kayıt yok.') {
+    return items.length ? (
+      <View style={{ backgroundColor: c.surface, borderRadius: 18, paddingHorizontal: 12 }}>
+        {items.map((r, i) => {
+          const warm = ['Sınav', 'Ödeme', 'Etkinlik'].includes(r.category);
+          return (
+            <View
+              key={r.id}
+              style={{
+                borderTopWidth: i ? 1 : 0,
+                borderColor: c.border,
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}
+            >
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => detail(r)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  minHeight: 58,
+                }}
+              >
+                <View style={{ backgroundColor: warm ? c.sand : c.sage, borderRadius: 12, padding: 9 }}>
+                  <Glyph
+                    name={glyphs[r.category] || 'calendar-outline'}
+                    size={20}
+                    color={warm ? c.gold : c.green}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T bold>{r.sanitized_text}</T>
+                  <T kind="small" color={overdue(r) && r.status === 'confirmed' ? c.danger : c.muted}>
+                    {[
+                      overdue(r) && r.status === 'confirmed' ? 'Gecikti' : null,
+                      dates(r),
+                      r.category,
+                      !active && name(r.child_id),
+                      r.details?.amount,
+                      members.find((m) => m.id === r.assignee)?.label,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </T>
+                </View>
+              </Pressable>
+              {icon(
+                r.status === 'completed' ? 'checkmark-circle' : 'ellipse-outline',
+                () => toggle(r),
+                (r.status === 'completed' ? 'Geri al · ' : 'Tamamla · ') + r.sanitized_text,
+              )}
+            </View>
+          );
+        })}
       </View>
-      <Button light text="Haftalık özet ve gelecek hafta" off={busy||!loaded} tap={()=>go('weekly')}/>
-      <View style={s.tabs}>{(['Bugün','7 gün','Takvim'] as const).map(key=>
-        <Pressable key={key} accessibilityRole="tab" accessibilityState={{selected:view===key}} style={[s.tab,view===key&&s.selected]} onPress={()=>navigate(key)}>
-          <Text style={[s.tabText,view===key&&{color:'white'}]}>{key}</Text>
-        </Pressable>)}</View>
-      {view==='Takvim'?<MonthView rows={filtered} today={today} picked={picked} select={selectDay}/>:<View style={s.hero}>
-        <Text style={s.caption}>{view==='Bugün'?dayLabel(today):dayLabel(today)+' – '+dayLabel(offset(today,6))}</Text>
-        <Text style={s.white}>{view==='Bugün'?(summary.today?'Bugün '+summary.today+' iş var':'Bugün için bekleyen iş yok'):(summary.exams?'Önümüzdeki 7 günde '+summary.exams+' sınav':'7 günlük aile planı')}</Text>
-        {view==='Bugün'&&summary.overdue>0&&<Text style={s.sub}>{summary.overdue} işin tarihi geçmiş.</Text>}
-        {!!summary.nextExam&&<Text style={s.sub}>En yakın sınav · {summary.nextExam}</Text>}
-        {week.items.length>0&&<Pressable accessibilityRole="button" disabled={busy} onPress={proposeWeek} style={[s.button,{backgroundColor:'#FCE0A9'}]}>
-          <Text style={s.label}>Haftalık çalışma planı öner</Text>
-        </Pressable>}
-        {week.examCount>0&&!week.items.length&&<Text style={s.sub}>Yaklaşan sınavların hazırlıkları plana eklendi.</Text>}
-      </View>}
-      {view!=='Bugün'&&<Button light={!examsOnly} text={examsOnly?'Tüm kategorileri göster':'Yalnızca sınavlar'} tap={()=>selectExams(!examsOnly)}/>}
-      {view==='Bugün'&&summary.undated>0&&<Button light text={summary.undated+' tarihsiz iş · Tüm planı aç'} tap={()=>navigate('Takvim')}/>}
-      {!!message&&<Text accessibilityRole="alert" style={s.note}>{message}</Text>}
-      <View style={s.line}>{[false,true].map(v=><Button key={String(v)} text={(v?'Bitenler':'Bekleyenler')+'  '+rows.filter(r=>scope(r)&&(!examsOnly||r.category==='Sınav')&&(r.status==='completed')===v).length} light={v!==done} tap={()=>filter(v)}/>)}</View>
-      {!!picked&&<Text style={s.label}>{dayLabel(picked)}</Text>}
-      {!busy&&!visible.length&&!message&&<Text style={s.body}>{picked?'Seçili günde bu filtreye uygun kayıt yok.':examsOnly?'Bu listede sınav yok.':done?'Henüz tamamlanmış iş yok.':view==='Takvim'?'Henüz planına eklediğin bir iş yok.':'Bu aralıkta bekleyen bir iş yok.'}</Text>}
-      {visible.map((r,index)=>{
-        const time=r.due_date?reminderAt(r.due_date,now):undefined;
-        const alarm=time?new Date(time+10800000).toISOString():'';
-        const group=groupName(r.due_date,today);
-        const first=index===0||groupName(visible[index-1].due_date,today)!==group;
-        return <View key={r.id} style={{gap:8}}>
-        {view!=='Takvim'&&first&&<Text style={s.section}>{done&&group==='Gecikenler'?'Önceki günler':group}</Text>}
-        <View style={s.card}>
-        <Text style={s.note}>{r.category}  ·  {r.due_date===today?'Bugün':r.due_date?r.due_date.split('-').reverse().join('.'):'Tarihsiz'}{!done&&r.due_date&&r.due_date<today?'  ·  Gecikti':''}</Text>
-        <Text style={s.label}>{r.sanitized_text}</Text>
-        {!done&&r.category==='Sınav'&&r.due_date&&r.due_date>today&&<Button text="Çalışma planı öner" off={busy} tap={()=>{
-          edit(preparation(r.sanitized_text,r.due_date!,today).map(d=>({...d,date:dayLabel(d.date)})));
-          setPreparing(true);say('');go('review');
-        }}/>}
-        {!done&&!!time&&<>
-          <Button light off={busy} text={alarms.includes(r.id)?'Hatırlatmayı kaldır':(demo?'Hatırlatmayı dene':'Hatırlat')+' · '+dayLabel(alarm.slice(0,10))+' '+alarm.slice(11,16)} tap={()=>toggleReminder(r.id,time)}/>
-          {alarms.includes(r.id)&&<Text style={s.note}>{demo?'Önizleme · Bildirim gönderilmez':'Planlandı'} · {dayLabel(alarm.slice(0,10))} {alarm.slice(11,16)}</Text>}
-        </>}
-        <View style={s.line}><Button text={done?'Geri al':'Tamamla'} off={busy} tap={()=>run(async()=>{await store.change(r.id,done?'confirmed':'completed');return done?'Bekleyenlere taşındı.':'Tamamlandı.'})}/></View>
-      </View></View>})}
-      <Button light text="Planı yenile"  off={busy} tap={refresh}/>
-    </>:mode==='weekly'?<>
-      <Button light text="Plana dön" tap={()=>go('home')}/>
-      <Text style={s.heading}>Haftalık özet</Text>
-      {!demo&&<Text style={s.body}>Son yüklenen aile planına göre</Text>}
-      {!!message&&<Text accessibilityRole="alert" style={s.note}>{message}</Text>}
-      <View style={s.hero}>
-        <Text style={s.caption}>Bu hafta · {dayLabel(report.monday)} – {dayLabel(offset(report.next,-1))}</Text>
-        <Text style={s.white}>{report.total?report.total+' işten '+report.finished+' tanesi tamamlandı.':'Bu haftaya planlanmış iş yok.'}</Text>
-        {report.overdue>0&&<Text style={s.sub}>Tüm planda tarihi geçmiş {report.overdue} açık iş var.</Text>}
-        {report.undated>0&&<Text style={s.sub}>{report.undated} bekleyen işin tarihi yok.</Text>}
+    ) : (
+      <T color={c.muted}>{empty}</T>
+    );
+  }
+  function strip(start: string) {
+    return (
+      <View style={{ flexDirection: 'row', gap: 3 }}>
+        {Array.from({ length: 7 }, (_, i) => {
+          const d = offset(start, i),
+            selected = (tab === 0 ? today : day) === d,
+            mark = open.some((r) => onDay(r, d));
+          return (
+            <Pressable
+              key={d}
+              accessibilityRole="button"
+              accessibilityLabel={dayLabel(d) + (mark ? ' · Kayıt var' : '')}
+              accessibilityState={{ selected }}
+              onPress={() => (tab === 0 ? calendar(d) : setDay(d))}
+              style={{
+                flex: 1,
+                minHeight: 62,
+                paddingVertical: 7,
+                borderRadius: 13,
+                alignItems: 'center',
+                backgroundColor: selected ? c.hero : c.surface,
+              }}
+            >
+              <T kind="tiny" color={selected ? c.inverse : c.muted}>
+                {tr(d, { weekday: 'short' })}
+              </T>
+              <T bold color={selected ? c.white : c.ink}>
+                {Number(d.slice(-2))}
+              </T>
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: mark ? (selected ? c.accent : c.gold) : 'transparent',
+                }}
+              />
+            </Pressable>
+          );
+        })}
       </View>
-      <Text style={s.section}>Gelecek hafta</Text>
-      <Text style={s.body}>{dayLabel(report.next)} – {dayLabel(report.end)}</Text>
-      <Text style={s.label}>{report.upcoming?report.upcoming+' bekleyen iş · '+report.exams+' sınav':'Bekleyen iş yok.'}</Text>
-      {week.items.length>0&&<>
-        <Text style={s.body}>Hazırlık için daha az iş olan günleri seçtik. İlk çalışma bu hafta başlayabilir.</Text>
-        <Button text={'Çalışma önerilerini incele · '+week.items.length+' adım'} off={busy} tap={proposeWeek}/>
-      </>}
-      {report.days.map(({date,items})=><View style={s.card} key={date}>
-        <Text style={s.note}>{['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'][new Date(date+'T00:00:00Z').getUTCDay()]} · {dayLabel(date)}</Text>
-        {items.map(item=><Text key={item.id} style={s.label}>{item.category} · {item.sanitized_text}</Text>)}
-        <Button light text="Günü aç" tap={()=>{navigate('Takvim');selectDay(date);go('home')}}/>
-      </View>)}
-      <Button light text="Özeti yenile" off={busy} tap={refresh}/>
-    </>:mode==='new'?<>
-      <Text style={s.heading}>Duyuru ekle</Text>
-      <Text style={s.body}>Mesaj cihazında işlenir. Yalnızca onayladığın satırlar {demo?'deneme planına eklenir.':'ailenle paylaşılır.'}</Text>
-      {canReadNotice()&&<><Button text="PDF veya görsel seç"  off={busy} tap={importFile}/>
-      <Text style={s.note}>En fazla 6 sayfa, 10 MB · PDF, PNG, JPEG</Text></>}
-      <TextInput multiline editable={!busy} accessibilityLabel="Okul duyurusu" placeholder="WhatsApp mesajını veya okul duyurusunu yapıştır…" style={[s.input,{minHeight:155,textAlignVertical:'top'}]} value={raw} onChangeText={write}/>
-      <Button light off={busy} text="Örnek duyuruyu kullan" tap={()=>write(example(today))}/>
-      <Button text="Önerileri incele" off={busy||!raw.trim()} tap={()=>{const a=suggest(raw);if(a.length>12){say('12 satırdan fazla öneri var. Metni bölerek ekle.');return}if(!a.length){say('Bir görev veya etkinlik yaz.');return}edit(a);say('');go('review')}}/>
-      <Button light off={busy} text="Vazgeç" tap={reset}/>
-    </>:<>
-      <Text style={s.heading}>{preparing?'Sınava hazırlık':'Planını kontrol et'}</Text>
-      <Text style={s.body}>{preparing?'Önerileri incele. Tarihleri değiştirebilir veya istemediğin adımları çıkarabilirsin.':'İsimleri ve özel bilgileri sil. Yılı belirsiz tarihleri kontrol et.'}</Text>
-      {preparing&&week.deferred>0&&<Text style={s.note}>Tek seferde 12 görev eklenebilir. Kalan sınavlar için kaydettikten sonra tekrar plan iste.</Text>}
-      {drafts.map((d,i)=><View key={i} style={s.card}>
-        <Text style={s.note}>ÖNERİ {i+1}  ·  {d.title.length}/180</Text>
-        <TextInput multiline editable={!busy} accessibilityLabel={'Görev '+(i+1)} value={d.title} onChangeText={title=>change(i,{title})} style={s.input}/>
-        {!preparing&&<View style={s.line}>{categories.map(c=><Button key={c} light={d.category!==c} text={c} off={busy} tap={()=>change(i,{category:c})}/>)}</View>}
-        {!!d.warning&&!d.date.trim()&&<>
-          <Text style={s.note}>{d.warning}</Text>
-          <Button light text="Tarihsiz bırak" off={busy} tap={()=>change(i,{warning:''})}/>
-        </>}
-        <TextInput editable={!busy} accessibilityLabel={'Tarih '+(i+1)} value={d.date} placeholder="GG.AA.YYYY" style={s.input} onChangeText={date=>change(i,preparing?{date}:reviseDeadline(d,date))}/>
-        {!!d.date.trim()&&!asISO(d.date)&&<Text style={s.note}>Tarihi gün.ay.yıl biçiminde kontrol et.</Text>}
-        {!preparing&&<Button light text="İkinci bir görev oluştur" off={busy||drafts.length>=12} tap={()=>edit([...drafts.slice(0,i+1),{...d,date:''},...drafts.slice(i+1)])}/>}
-        <Button light text="Öneriyi çıkar"  off={busy} tap={()=>edit(drafts.filter((_,j)=>j!==i))}/>
-      </View>)}
-      {invalid&&<Text style={s.note}>1–12 öneri seç. Her görev 1–180 karakter olmalı. Tarihleri kontrol et.</Text>}
-      <Button text="Onayla ve plana ekle" off={busy||invalid} tap={()=>run(async()=>{
-        const count=await store.save(drafts.map(d=>({title:d.title.trim(),date:asISO(d.date),category:d.category})));
-        reset();navigate('Takvim');return count?count+' yeni kayıt eklendi.':'Bu kayıtlar zaten planında.';
-      })}/>
-      <Button light text={preparing?'Vazgeç':'Duyuruya dön'} off={busy} tap={()=>{if(!preparing)return go('new');reset();if(weeklyDraft)go('weekly')}}/>
-    </>}
-    {busy&&<ActivityIndicator/>}{mode!=='home'&&!!message&&<Text accessibilityRole="alert" style={s.note}>{message}</Text>}
-  </View>
+    );
+  }
+  const studentButton = (
+    <Btn label={name(active) || 'Aile geneli'} icon="chevron-down" on={() => dialog('Öğrenci seç')} />
+  );
+  const todayView = (
+    <>
+      <Line>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 26, fontWeight: '800', letterSpacing: -1, color: c.green }}>
+            parentOS<Text style={{ color: c.gold }}>.</Text>
+          </Text>
+        </View>
+        {icon('notifications-outline', () => dialog('Hatırlatmalar'), 'Bildirimler')}
+        {icon('person-circle-outline', () => go(4), 'Profil ayarları')}
+      </Line>
+      <View style={{ gap: 4 }}>
+        <T kind="small" bold color={c.muted}>
+          {tr(today, { weekday: 'long', day: 'numeric', month: 'long' }).toLocaleUpperCase('tr')}
+        </T>
+        <T kind="title">
+          {new Date(now + 10800000).getUTCHours() < 12 ? 'Günaydın' : 'Merhaba'}
+          {familyName && familyName !== 'Ailem' ? ', ' + familyName : ''}.
+        </T>
+        <T color={c.muted}>
+          {name(active) ? name(active) + ' için bugüne bakalım.' : 'Ailenin haftasına birlikte bakalım.'}
+        </T>
+      </View>
+      <Line>
+        {studentButton}
+        {demo && (
+          <T kind="small" color={c.gold}>
+            Deneme · Kalıcı değil
+          </T>
+        )}
+      </Line>
+      <Box tone="hero">
+        <Line>
+          <Glyph name={count ? 'time-outline' : 'checkmark-circle'} size={36} color={c.inverse} />
+          <View style={{ flex: 1 }}>
+            <T bold color={c.white}>
+              {count ? count + ' kayıt bekliyor' : 'Her şey kontrol altında.'}
+            </T>
+            <T kind="small" color={c.inverse}>
+              {count
+                ? [
+                    urgent.filter(overdue).length ? urgent.filter(overdue).length + ' geciken' : '',
+                    urgent.filter((r) => onDay(r, today)).length
+                      ? urgent.filter((r) => onDay(r, today)).length + ' bugün'
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') + '.'
+                : 'Bugün için bekleyen iş yok.'}{' '}
+              {week.upcoming ? 'Gelecek hafta ' + week.upcoming + ' kayıt var.' : ''}
+            </T>
+          </View>
+        </Line>
+      </Box>
+      {heading('Öncelikli görevler', 'Tümü →', () => calendar())}
+      {list(urgent.slice(0, 3), 'Bugün tamamlaman gereken bir iş yok.')}
+      {heading('Önümüzdeki 7 gün', 'Takvime git', () => {
+        go(1);
+        view('Ay');
+        setDay(today);
+        category('');
+        status('Bekleyen');
+      })}
+      {strip(today)}
+      {heading('Yaklaşanlar', 'Haftalık özet', () => {
+        go(1);
+        report(true);
+      })}
+      {list(soon.slice(0, 3), 'Önümüzdeki altı günde tarihli iş yok.')}
+      {open.some((r) => !r.due_date) && (
+        <Btn
+          label={open.filter((r) => !r.due_date).length + ' tarihsiz kayıt'}
+          on={() => {
+            calendar();
+            status('Tarihsiz');
+          }}
+        />
+      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Duyuru ekle"
+        onPress={() => go(2)}
+        style={{ backgroundColor: c.sage, padding: 14, borderRadius: 18 }}
+      >
+        <Line>
+          <Glyph name="sparkles-outline" color={c.green} />
+          <View style={{ flex: 1 }}>
+            <T bold>Smart Inbox</T>
+            <T kind="small">Bir duyuru ekle, birlikte inceleyelim.</T>
+          </View>
+          <Glyph name="add-circle" color={c.green} size={34} />
+        </Line>
+      </Pressable>
+      {['Sınav', 'Ödeme', 'Etkinlik'].map((k) => {
+        const items = open.filter(
+          (r) => r.category === k && !urgent.includes(r) && !soon.slice(0, 3).includes(r),
+        );
+        return items.length ? (
+          <View key={k} style={{ gap: 8 }}>
+            {heading(k, 'Tümü', () => {
+              calendar();
+              category(k);
+            })}
+            {list(items.slice(0, 2))}
+          </View>
+        ) : null;
+      })}
+    </>
+  );
+  const start = offset(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7));
+  const visible = scoped.filter(
+    (r) =>
+      (!kind || kind === r.category) &&
+      (filter === 'Tamamlanan' ? r.status === 'completed' : r.status === 'confirmed') &&
+      (filter === 'Geciken'
+        ? overdue(r)
+        : filter === 'Tarihsiz'
+          ? !r.due_date
+          : filter === 'Yaklaşan'
+            ? !!r.due_date && r.due_date > today
+            : true),
+  );
+  const byDate = visible.filter(
+    (r) =>
+      period === 'Ajanda' ||
+      (period === 'Hafta' &&
+        !!r.due_date &&
+        r.due_date <= offset(start, 6) &&
+        (r.end_date || r.due_date) >= start) ||
+      onDay(r, day),
+  );
+  const study = plan.items.length > 0 && (
+    <Btn label="Haftalık çalışma planı öner" on={() => prep(plan.items, active, plan.deferred)} />
+  );
+  const planView = weekly ? (
+    <>
+      <Btn compact label="Takvime dön" on={() => report(false)} />
+      <T kind="title">Haftalık özet</T>
+      <Box tone="hero">
+        <T color={c.inverse}>
+          {dayLabel(week.monday)} – {dayLabel(offset(week.next, -1))}
+        </T>
+        <T color={c.white} bold>
+          {week.total} kaydın {week.finished} tanesi tamamlandı.
+        </T>
+        <T color={c.inverse}>
+          {week.overdue} geciken · {week.undated} tarihsiz
+        </T>
+      </Box>
+      <T kind="section">Gelecek hafta</T>
+      <T>
+        {week.upcoming} bekleyen · {week.exams} sınav
+      </T>
+      {study}
+      {week.days.map((d) => (
+        <View key={d.date} style={{ gap: 6 }}>
+          {heading(dayLabel(d.date), 'Günü aç', () => calendar(d.date))}
+          {list(d.items)}
+        </View>
+      ))}
+    </>
+  ) : (
+    <>
+      <Line>
+        <View style={{ flex: 1 }}>
+          <T kind="title">Takvim</T>
+        </View>
+        {studentButton}
+        {icon(
+          'add-circle',
+          () => {
+            create(true);
+            edit([{ title: '', date: day, category: 'Hatırlatma', child_id: active }]);
+            top();
+          },
+          'Görev ekle',
+        )}
+      </Line>
+      <Line wrap>
+        {['Gün', 'Hafta', 'Ay', 'Ajanda'].map((p) => (
+          <Btn key={p} label={p} selected={period === p} on={() => view(p)} />
+        ))}
+      </Line>
+      {period === 'Ay' ? (
+        <MonthView
+          key={active || 'family'}
+          today={today}
+          rows={visible}
+          picked={day}
+          select={(d) => {
+            if (d) setDay(d);
+            else view('Ajanda');
+          }}
+        />
+      ) : (
+        period !== 'Ajanda' && (
+          <>
+            <Line>
+              {icon('chevron-back', () => setDay(offset(day, period === 'Gün' ? -1 : -7)), 'Önceki')}
+              <View style={{ flex: 1 }}>
+                <Btn compact label="Bugün" on={() => setDay(today)} />
+              </View>
+              {icon('chevron-forward', () => setDay(offset(day, period === 'Gün' ? 1 : 7)), 'Sonraki')}
+            </Line>
+            {strip(start)}
+          </>
+        )
+      )}
+      {heading(
+        period === 'Ajanda'
+          ? 'Ajanda'
+          : period === 'Hafta'
+            ? dayLabel(start) + ' haftası'
+            : dayLabel(day),
+        'Filtrele',
+        () => dialog('Filtrele'),
+      )}
+      {(kind || filter !== 'Bekleyen') && (
+        <Btn
+          label={[filter, kind, 'Temizle'].filter(Boolean).join(' · ')}
+          on={() => {
+            category('');
+            status('Bekleyen');
+          }}
+        />
+      )}
+      {list(byDate)}
+      <Btn
+        label="Haftalık özet ve gelecek hafta"
+        on={() => {
+          report(true);
+          top();
+        }}
+      />
+      {study}
+    </>
+  );
+  const familyView =
+    growth && source ? (
+      <>
+        <Btn compact label="Aileye dön" on={() => diary(false)} />
+        <Growth key={active || 'all'} journal={source} demo={demo} initial={active} />
+      </>
+    ) : (
+      <>
+        <T kind="title">Aile</T>
+        <T>
+          {familyName || 'Ailem'} · {profiles.length} öğrenci
+        </T>
+        <Btn label="Aile geneli" selected={!active} on={() => select(null)} />
+        <Box>
+          {profiles.map((p) => (
+            <Pressable
+              key={p.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active === p.id }}
+              onPress={() => select(p.id)}
+              style={{ minHeight: 54, justifyContent: 'center' }}
+            >
+              <Line>
+                <View
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
+                    backgroundColor: c.sage,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <T bold color={c.green}>
+                    {p.display_name[0]}
+                  </T>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T bold>{p.display_name}</T>
+                  <T kind="small" color={c.muted}>
+                    {p.grade_level}. sınıf
+                  </T>
+                </View>
+                <Glyph name={active === p.id ? 'checkmark-circle' : 'ellipse-outline'} color={c.green} />
+              </Line>
+            </Pressable>
+          ))}
+        </Box>
+        {store.add && members.some((m) => m.self && m.owner) && (
+          <Btn label="Öğrenci ekle" on={() => dialog('Öğrenci ekle')} />
+        )}
+        {source && (
+          <Btn
+            label="Gelişim günlüğü ve öğretmen görüşmesi"
+            icon="journal-outline"
+            on={() => diary(true)}
+          />
+        )}
+        {!!members.length && (
+          <Box>
+            <T bold>Aile üyeleri</T>
+            {members.map((m) => (
+              <T key={m.id}>{m.label}</T>
+            ))}
+            <T kind="small">Görev ayrıntılarından sorumlu seçebilirsin.</T>
+          </Box>
+        )}
+        <Btn label="Hatırlatmalar" icon="notifications-outline" on={() => dialog('Hatırlatmalar')} />
+      </>
+    );
+  const profileView = (
+    <>
+      <T kind="title">Profil</T>
+      <Box>
+        <T bold>{demo ? 'Deneme modu' : familyName || 'Aile hesabı'}</T>
+        <T>
+          {demo
+            ? 'Yalnızca örnek veri kullan. Yenilediğinde deneme verileri sıfırlanır.'
+            : 'Aile planı üyelerle paylaşılır. Gözlem notlarını yalnızca sen görürsün.'}
+        </T>
+        <T>Cihazda analiz · Türkçe</T>
+        <T>
+          Ayrıca saklamadığın orijinaller inceleme bitince kaldırılır. Harici AI servisine gönderilmez.
+        </T>
+      </Box>
+      <Btn label="Hatırlatmalar" on={() => dialog('Hatırlatmalar')} />
+      <Btn label="Planı yenile" on={() => run(load)} />
+      {owner && <Archive owner={owner} />}
+      {exit && <Btn label={demo ? 'Girişe dön' : 'Çıkış yap'} on={exit} />}
+    </>
+  );
+  const review = (
+    <>
+      <T kind="title">{manual ? 'Görev ekle' : 'Sınava hazırlık'}</T>
+      {deferred > 0 && <T>Diğer sınavlar için kaydettikten sonra yeniden plan iste.</T>}
+      {drafts.map((a, i) => {
+        const patch = (p: Partial<Selection>) =>
+          edit(drafts.map((x, k) => (k === i ? { ...x, ...p } : x)));
+        return (
+          <Box key={i}>
+            <Field
+              label="Görev"
+              value={a.title}
+              maxLength={180}
+              onChangeText={(title) => patch({ title })}
+            />
+            <DateField key={String(i) + a.title} initial={a.date} change={(date) => patch({ date })} />
+            {manual && (
+              <Line wrap>
+                {categories.map((category) => (
+                  <Btn
+                    key={category}
+                    label={category}
+                    selected={a.category === category}
+                    on={() => patch({ category })}
+                  />
+                ))}
+              </Line>
+            )}
+            {drafts.length > 1 && (
+              <Btn label="Öneriyi çıkar" compact on={() => edit(drafts.filter((_, k) => k !== i))} />
+            )}
+          </Box>
+        );
+      })}
+      <Btn
+        label="Onayla ve plana ekle"
+        primary
+        disabled={
+          busy || drafts.some((d) => !d.title.trim() || d.date === 'invalid' || (!manual && !d.date))
+        }
+        on={() => run(() => save(drafts))}
+      />
+      <Btn
+        label="Vazgeç"
+        on={() => {
+          edit([]);
+          create(false);
+          defer(0);
+        }}
+      />
+    </>
+  );
+  const alarmTime = focus?.due_date ? reminderAt(focus.due_date, now) : undefined;
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {tab === 2 && loaded ? (
+        <Inbox
+          owner={owner}
+          profiles={profiles}
+          active={active}
+          rows={rows}
+          save={save}
+          back={() => go(0)}
+          top={top}
+          demo={demo}
+        />
+      ) : (
+        <ScrollView
+          ref={scroll}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={busy} onRefresh={() => run(load)} />}
+          contentContainerStyle={{
+            paddingHorizontal: 18,
+            paddingTop: 8,
+            paddingBottom: 26,
+            gap: 9,
+            maxWidth: 640,
+            width: '100%',
+            alignSelf: 'center',
+          }}
+        >
+          {!!notice && <State text={notice} error={failed} />}
+          {failed && <Btn label="Yeniden dene" on={() => run(load)} />}
+          {undo && <Btn label="Geri al" on={() => toggle({ ...undo, status: 'completed' })} />}
+          {!loaded && !failed && <State busy text="Aile planı yükleniyor…" />}
+          {!!drafts.length
+            ? review
+            : tab === 3
+              ? familyView
+              : tab === 4
+                ? profileView
+                : loaded
+                  ? tab === 0
+                    ? todayView
+                    : planView
+                  : null}
+        </ScrollView>
+      )}
+      <View
+        style={{
+          flexDirection: 'row',
+          backgroundColor: c.surface,
+          paddingVertical: 7,
+          borderTopLeftRadius: 22,
+          borderTopRightRadius: 22,
+          borderTopWidth: 1,
+          borderColor: c.border,
+        }}
+      >
+        {tabs.map((t, i) => (
+          <Pressable
+            key={t}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: i === tab }}
+            accessibilityLabel={i === 2 ? 'Smart Inbox' : t}
+            onPress={() => {
+              if (tab !== i) go(i);
+              else top();
+            }}
+            style={{ flex: 1, gap: 3, alignItems: 'center', justifyContent: 'center', minHeight: 52 }}
+          >
+            <Glyph name={icons[i]} color={tab === i ? c.green : c.muted} size={23} />
+            <T kind="tiny" bold={tab === i} color={tab === i ? c.green : c.muted}>
+              {t}
+            </T>
+          </Pressable>
+        ))}
+      </View>
+      {!!sheet && (
+        <Sheet title={sheet} close={() => dialog('')}>
+          {sheet === 'Öğrenci seç' ? (
+            <>
+              {[{ id: null, display_name: 'Aile geneli' }, ...profiles].map((p) => (
+                <Btn
+                  key={p.id || 'all'}
+                  label={p.display_name}
+                  selected={active === p.id}
+                  on={() => {
+                    select(p.id);
+                    dialog('');
+                  }}
+                />
+              ))}
+            </>
+          ) : sheet === 'Filtrele' ? (
+            <>
+              <T bold>Durum</T>
+              <Line wrap>
+                {['Bekleyen', 'Yaklaşan', 'Geciken', 'Tamamlanan', 'Tarihsiz'].map((k) => (
+                  <Btn
+                    key={k}
+                    label={k}
+                    selected={filter === k}
+                    on={() => {
+                      status(k);
+                      view('Ajanda');
+                    }}
+                  />
+                ))}
+              </Line>
+              <T bold>Kategori</T>
+              <Line wrap>
+                {['', ...new Set(scoped.map((r) => r.category))].map((k) => (
+                  <Btn key={k} label={k || 'Tümü'} selected={kind === k} on={() => category(k)} />
+                ))}
+              </Line>
+              <Btn primary label="Uygula" on={() => dialog('')} />
+            </>
+          ) : sheet === 'Öğrenci ekle' ? (
+            <>
+              <Field label="Takma ad" value={newName} maxLength={80} onChangeText={setName} />
+              <Line wrap>
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                  <Btn key={n} label={n + '. sınıf'} selected={grade === n} on={() => setGrade(n)} />
+                ))}
+              </Line>
+              <Btn
+                primary
+                disabled={!grade || !newName.trim() || busy}
+                label="Kaydet"
+                on={() => {
+                  dialog('');
+                  run(async () => {
+                    await store.add?.(newName, grade);
+                  });
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <T>
+                {demo
+                  ? 'Deneme modunda bildirim gönderilmez.'
+                  : 'Her kayıt için kendi cihazında hatırlatma açabilirsin.'}
+              </T>
+              {list(
+                rows.filter((r) => alarms.includes(r.id)),
+                'Planlanmış hatırlatma yok.',
+              )}
+              {!!alarms.length && (
+                <Btn
+                  label="Tüm hatırlatmaları kapat"
+                  on={() =>
+                    run(async () => {
+                      if (!demo) await clearReminders();
+                      setAlarms([]);
+                    })
+                  }
+                />
+              )}
+            </>
+          )}
+        </Sheet>
+      )}
+      {focus && (
+        <Sheet title={focus.sanitized_text} close={() => detail(undefined)}>
+          <T>{[name(focus.child_id), focus.category, dates(focus)].filter(Boolean).join(' · ')}</T>
+          {[
+            focus.details?.description,
+            focus.details?.duration,
+            focus.details?.time,
+            focus.details?.amount,
+            focus.details?.deadline,
+          ].map((t, i) => (t ? <T key={i}>{t}</T> : null))}
+          {focus.status === 'confirmed' && (
+            <>
+              {focus.category === 'Sınav' && focus.due_date && focus.due_date > today && (
+                <Btn
+                  label="Çalışma planı öner"
+                  on={() =>
+                    prep(
+                      preparation(focus.sanitized_text, focus.due_date!, today),
+                      focus.child_id || null,
+                    )
+                  }
+                />
+              )}
+              {(alarmTime || alarms.includes(focus.id)) && (
+                <Btn
+                  label={
+                    alarms.includes(focus.id)
+                      ? 'Hatırlatmayı kaldır'
+                      : (demo ? 'Hatırlatmayı dene' : 'Hatırlat') +
+                        ' · ' +
+                        new Date(alarmTime! + 10800000).toISOString().slice(0, 16).replace('T', ' ')
+                  }
+                  on={() => {
+                    detail(undefined);
+                    run(async () => {
+                      const id = focus.id;
+                      if (alarms.includes(id)) {
+                        if (!demo) await cancelReminder(id);
+                        setAlarms((a) => a.filter((v) => v !== id));
+                        say('Hatırlatma kaldırıldı.');
+                      } else if (demo || (await scheduleReminder(id, alarmTime!))) {
+                        setAlarms((a) => [...a, id]);
+                        say(demo ? 'Önizleme · Bildirim gönderilmez.' : 'Hatırlatma kuruldu.');
+                      } else say('Bildirim iznini kontrol et.');
+                    });
+                  }}
+                />
+              )}
+              {!!members.length && store.assign && (
+                <>
+                  <T bold>Sorumlu</T>
+                  <Line wrap>
+                    {[{ id: null, label: 'Atanmamış' }, ...members].map((m) => (
+                      <Btn
+                        key={m.id || 'none'}
+                        selected={(focus.assignee || null) === m.id}
+                        label={m.label}
+                        on={() => {
+                          detail(undefined);
+                          run(async () => {
+                            await store.assign!(focus.id, m.id);
+                            await load();
+                          });
+                        }}
+                      />
+                    ))}
+                  </Line>
+                </>
+              )}
+            </>
+          )}
+          <Btn
+            primary
+            label={focus.status === 'completed' ? 'Geri al' : 'Tamamla'}
+            on={() => toggle(focus)}
+          />
+        </Sheet>
+      )}
+    </View>
+  );
 }
-export function demoStore():Store{
- const today=new Date(Date.now()+10800000).toISOString().slice(0,10);
- let rows:Entry[]=[{id:'sample-next',category:'İzin',sanitized_text:'Atölye katılım formunu teslim et',due_date:familyWeek([],today).next,status:'confirmed'},
- {id:'sample-exam',category:'Sınav',sanitized_text:'Matematik yazılısı',due_date:offset(today,4),status:'confirmed'},
- {id:'sample-fen',category:'Sınav',sanitized_text:'Fen bilimleri sınavı',due_date:offset(today,6),status:'confirmed'},
- {id:'sample-permission',category:'İzin',sanitized_text:'Müze gezisi için izin formunu imzala',due_date:offset(today,1),status:'confirmed'},
- {id:'sample-kit',category:'Malzeme',sanitized_text:'Resim dersi için boya kalemleri',due_date:today,status:'confirmed'}];
- return {list:async()=>[...rows],save:async items=>{
-   const before=rows.length;
-   for(const d of items)if(!rows.some(r=>r.sanitized_text.toLowerCase()===d.title.toLowerCase()&&r.due_date===d.date))
-     rows.push({id:String(rows.length),category:d.category,sanitized_text:d.title,due_date:d.date,status:'confirmed'});
-   return rows.length-before;
- },change:async(id,status)=>{rows=rows.map(r=>r.id===id?{...r,status}:r)}}
+function DateField({ initial, change }: { initial: string | null; change: (v: string | null) => void }) {
+  const [value, set] = useState(initial && initial !== 'invalid' ? dayLabel(initial) : '');
+  return (
+    <Field
+      label="Tarih · GG.AA.YYYY"
+      value={value}
+      onChangeText={(v) => {
+        set(v);
+        change(v.trim() ? asISO(v) || 'invalid' : null);
+      }}
+    />
+  );
 }
-const s=StyleSheet.create({
- top:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:8},
- tabs:{flexDirection:'row',padding:4,borderRadius:16,backgroundColor:'#E4EDE5'},
- tab:{flex:1,minHeight:44,borderRadius:13,alignItems:'center',justifyContent:'center'},selected:{backgroundColor:'#196856'},
- tabText:{color:'#295B4F',fontSize:15,fontWeight:'700'},caption:{color:'#FFE0AE',fontWeight:'600',fontSize:14},
- section:{fontSize:18,fontWeight:'700',color:'#1C4B41',paddingTop:4},
- space:{gap:15},line:{flexDirection:'row',flexWrap:'wrap',gap:7},heading:{fontWeight:'800',color:'#173E38',fontSize:30,letterSpacing:-1},
- hero:{padding:21,gap:15,borderRadius:24,backgroundColor:'#154D46'},white:{fontSize:21,fontWeight:'700',color:'#fff'},sub:{color:'#DCF1E9',fontSize:16,lineHeight:23},
- card:{backgroundColor:'#fff',borderRadius:20,padding:16,gap:12,borderWidth:1,borderColor:'#DEE7DC'},label:{color:'#163B35',fontWeight:'700',fontSize:17,lineHeight:24},
- body:{color:'#435D56',fontSize:16,lineHeight:23},note:{color:'#90451F',fontWeight:'600',fontSize:14,lineHeight:21},
- input:{borderWidth:1,borderColor:'#B0C7BF',color:'#153F35',borderRadius:13,padding:13,fontSize:16,backgroundColor:'white'},
- button:{alignItems:'center',justifyContent:'center',minHeight:45,paddingHorizontal:13,borderRadius:14,backgroundColor:'#196856'},light:{backgroundColor:'#E2EEE7'}
-});
