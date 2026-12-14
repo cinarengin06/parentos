@@ -70,3 +70,6 @@ export async function readNotice(progress: (s: string) => void) {
   original?.release?.();
   return original?.text ?? null;
 }
+
+// The native reader needs no browser worker.
+export function warmReader() {}

@@ -1,8 +1,17 @@
+import { GeminiProvider, redactNotice } from '../../../packages/contracts/gemini';
+import { supportsCloud, requestGemini } from './cloud';
 import { retain } from './Archive';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable, Image, Platform, ScrollView } from 'react-native';
 import { Btn, Box, Line, Field, Sheet, State, T, useColors } from './Design';
-import { canReadNotice, readOriginal, NoticeError, type Original, type InputMode } from './readNotice';
+import {
+  warmReader,
+  canReadNotice,
+  readOriginal,
+  NoticeError,
+  type Original,
+  type InputMode,
+} from './readNotice';
 import {
   analyze,
   LocalProvider,
@@ -72,7 +81,13 @@ function check(d: Draft, rows: Row[]) {
   return { error, value, old };
 }
 export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: Props) {
+  const [preview, setPreview] = useState<string>();
+  const [cloud, setCloud] = useState(false);
+  const canAsk = supportsCloud && !!owner && !demo;
   const [kept, keep] = useState(false);
+  useEffect(() => {
+    warmReader();
+  }, []);
   const reviewScroll = useRef<ScrollView>(null);
   const c = useColors(),
     file = useRef<Original | null>(null);
@@ -95,6 +110,8 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
   }, []);
   const name = (id: string | null) => profiles.find((p) => p.id === id)?.display_name;
   function reset() {
+    setPreview(undefined);
+    setCloud(false);
     keep(false);
     file.current?.release?.();
     file.current = null;
@@ -126,7 +143,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
       if (live.current) setProgress('');
     }
   }
-  function start(mode?: InputMode, sample?: string) {
+  function start(mode?: InputMode, sample?: string, approved?: string) {
     return run(async () => {
       if (mode) {
         const result = await readOriginal(mode, setProgress);
@@ -142,7 +159,16 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
       if (sample) setInput(sample);
       if (!text.trim()) throw new NoticeError('Önce bir duyuru ekle.');
       setProgress('Duyuru bir bütün olarak inceleniyor…');
-      const doc = await analyze(text, new LocalProvider(profiles.map((p) => p.display_name)));
+      const remote = approved !== undefined;
+      if (remote && !canAsk) throw new NoticeError('Gemini için veli hesabınla giriş yap.');
+      if (remote) setProgress('Gemini metni inceliyor…');
+      const doc = remote
+        ? await analyze(approved, new GeminiProvider(requestGemini)).catch(() => {
+            throw new NoticeError(
+              'Gemini analizi tamamlanamadı. Cihazdaki sonuç korundu. Tekrar deneyebilirsin.',
+            );
+          })
+        : await analyze(text, new LocalProvider(profiles.map((p) => p.display_name)));
       if (!live.current) return;
       const list = [...doc.actions, ...doc.suggestions].map((a, i) => {
         const idea = i >= doc.actions.length;
@@ -162,6 +188,9 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
         draft.selected = !idea && !match.error && !match.old && !change?.cancelled;
         return draft;
       });
+      reviewScroll.current?.scrollTo({ y: 0, animated: false });
+      setCloud(remote);
+      edit(-1);
       setReport(doc);
       setDrafts(list);
       top();
@@ -220,7 +249,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
             <T kind="section">Okul duyurusu ekle</T>
           </View>
           <T color={c.muted}>
-            Belge cihazında okunur. Yalnızca onayladığın kayıtlar{' '}
+            İlk analiz cihazında yapılır. Yalnızca onayladığın kayıtlar{' '}
             {demo ? 'deneme planına' : 'aile planına'} eklenir.
           </T>
           {canReadNotice() ? (
@@ -429,7 +458,9 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
         contentContainerStyle={{ padding: 18, gap: 12 }}
       >
         {header}
-        <State text="Cihazda incelendi · Onayını bekliyor" />
+        <State
+          text={cloud ? 'Gemini analizi · Onayını bekliyor' : 'Cihazda incelendi · Onayını bekliyor'}
+        />
         <Box>
           <T color={c.muted} kind="small">
             {[report.source, name(student)].filter(Boolean).join(' · ') || 'Aile geneli'}
@@ -441,6 +472,53 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
           <T>{report.summary}</T>
           <Btn compact label="Orijinali görüntüle" icon="document-text-outline" on={() => show(true)} />
         </Box>
+        {cloud && (
+          <T kind="small" color={c.muted}>
+            Tarihleri, tutarları ve öğrenci seçimini kaydetmeden önce kontrol et.
+          </T>
+        )}
+        {!cloud && canAsk && (
+          <Btn
+            label="Gemini ile yeniden incele"
+            disabled={busy}
+            on={() =>
+              setPreview(
+                redactNotice(
+                  file.current?.text || input,
+                  profiles.map((p) => p.display_name),
+                ),
+              )
+            }
+          />
+        )}
+        {preview !== undefined && (
+          <Sheet title="Gemini’ye gönderilecek metin" close={() => setPreview(undefined)}>
+            <T>
+              Yalnızca aşağıdaki metin Supabase üzerinden Google Gemini’ye iletilir. Orijinal dosya
+              gönderilmez. Kişisel bilgileri kontrol et ve sil.
+            </T>
+            <Field
+              label="Göndermeden önce düzenle"
+              multiline
+              value={preview}
+              onChangeText={setPreview}
+            />
+            <T>
+              Yeni sonuç mevcut taslak düzenlemelerinin yerini alır. Aile planına kayıt için ayrıca onay
+              gerekir.
+            </T>
+            <Btn
+              primary
+              label="Veliyim, bu metni göndermeyi onaylıyorum"
+              disabled={busy || preview.trim().length < 3 || preview.length > 20000}
+              on={() => {
+                setPreview(undefined);
+                start(undefined, undefined, preview);
+              }}
+            />
+            <Btn label="Cihazdaki sonuçla devam et" on={() => setPreview(undefined)} />
+          </Sheet>
+        )}
         {original && (
           <Sheet title="Orijinal duyuru" close={() => show(false)}>
             {file.current?.uri && !file.current.pdf && (
@@ -469,9 +547,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
           </>
         )}
         <T kind="section">Aile planına eklenecekler</T>
-        {!report.actions.length && (
-          <State text="Bilgilendirme amaçlı. Eklenecek bir görev bulunamadı." />
-        )}
+        {!report.actions.length && <State text="Bu incelemede plana eklenecek bir işlem bulunamadı." />}
         {drafts.map((d, i) => !d.idea && card(d, i))}
         {!!report.suggestions.length && (
           <>

@@ -126,3 +126,36 @@ test('homework does not imply a trip payment', async () => {
   assert.ok(!result.actions.some((a) => a.category === 'Ödeme'));
   assert.equal((await analyze('Yarın ödev teslim edilecek.')).actions[0].category, 'Ödev');
 });
+test('informal competition note preserves partial date, budget and bag contents', async () => {
+  const r = await analyze(
+    '21 aralıkta istanbulda ftc kulubu için yarısma olacaktır. 20 bin tl para lazım. canta da hazırlanmalı. esofman ve iki kıyafet.',
+  );
+  assert.deepEqual(
+    r.actions.map((a) => a.category),
+    ['Etkinlik', 'Hatırlatma', 'Malzeme'],
+  );
+  const [event, budget, bag] = r.actions;
+  assert.equal(event.title, 'FTC Kulübü yarışması');
+  assert.equal(event.description, 'İstanbul · 21 Aralık');
+  assert.equal(event.date, null);
+  assert.match(event.uncertainty!, /Yıl/);
+  assert.equal(budget.amount, '20.000 TL');
+  assert.equal(bag.description, 'eşofman ve iki kıyafet');
+  assert.equal(r.suggestions.length, 0);
+});
+test('dated tournament, no invented fee or bag', async () => {
+  const r = await analyze(
+    '7 Mart 2027 Ankara’da VEX Kulübü için turnuva olacak. 500 TL para lazım değil. Çanta hazırlamaya gerek yok.',
+  );
+  assert.equal(r.actions.length, 1);
+  assert.equal(r.actions[0].date, '2027-03-07');
+  assert.equal(r.actions[0].title, 'VEX Kulübü turnuvası');
+  assert.equal(r.actions[0].description, 'Ankara');
+  assert.equal(
+    r.insights.some((x) => x.includes('500')),
+    false,
+  );
+});
+test('completed competition stays informational', async () => {
+  assert.equal((await analyze('Yarışma tamamlandı. Sadece bilgi amaçlıdır.')).actions.length, 0);
+});

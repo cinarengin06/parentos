@@ -9,7 +9,10 @@ export type Original = {
 };
 type Reader = (progress: (s: string) => void, mode: InputMode) => Promise<Original | null>;
 let reader: Reader | undefined;
-export function registerReader(implementation: Reader) {
+let prepare: (() => void) | undefined;
+export function warmReader() { prepare?.(); }
+export function registerReader(implementation: Reader, warmUp?: () => void) {
+  prepare = warmUp;
   reader = implementation;
 }
 export function canReadNotice() {
