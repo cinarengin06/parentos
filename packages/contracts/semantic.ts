@@ -72,10 +72,11 @@ export type Row = {
   status: string;
   child_id?: string | null;
   end_date?: string | null;
-  details?: Partial<Action>;
+  details?: Partial<Action> & { sourceKey?: string };
   assignee?: string | null;
 };
 export type Selection = Action & {
+  sourceKey?: string;
   child_id: string | null;
   target?: string;
   previous?: string | null;

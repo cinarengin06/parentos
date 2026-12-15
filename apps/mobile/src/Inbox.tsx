@@ -1,5 +1,7 @@
 import { GeminiProvider, redactNotice } from '../../../packages/contracts/gemini';
 import { autoNotice } from '../../../packages/contracts/autoNotice';
+import { overlaps, repeated, reviewNotice, weekdayOptions } from '../../../packages/contracts/review';
+import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { supportsCloud, requestGemini } from './cloud';
 import { retain } from './Archive';
@@ -30,6 +32,10 @@ import { asISO } from '../../../packages/contracts/inbox';
 import type { ChildProfile } from '../../../packages/contracts/growth';
 
 type Draft = {
+  sourceKey?: string;
+  weekday?: string;
+  later?: boolean;
+  family?: boolean;
   a: Action;
   start: string;
   end: string;
@@ -64,7 +70,7 @@ function check(d: Draft, rows: Row[]) {
       ? 'Öğrenci seçimi gerekiyor.'
       : !actionSchema.safeParse(a).success || (d.start && !a.date) || (d.end && !a.end)
         ? 'Başlığı ve tarih aralığını kontrol et.'
-        : result.kind === 'duplicate'
+        : result.kind === 'duplicate' || (d.sourceKey && !d.change && repeated(rows,d.child,d.sourceKey,a.category))
           ? 'Planında zaten var.'
           : result.kind === 'uncertain'
             ? 'Kesin eşleşme yok. Öğrenciyi ve plandaki kaydı kontrol et.'
@@ -72,6 +78,7 @@ function check(d: Draft, rows: Row[]) {
   const old = result.kind === 'update' ? result.row : undefined;
   const value: Selection = {
     ...a,
+    sourceKey: d.sourceKey,
     child_id: d.child,
     target: old?.id,
     previous: old?.due_date,
@@ -203,12 +210,20 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
         if (result.warning) fail(result.warning);
       }
       if (!live.current) return;
+      const source = approved ?? text;
+      const review = reviewNotice(doc, source);
+      doc = {...doc, actions:review.actions};
+      const sourceKey = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,
+        text.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr'));
+      if (!live.current) return;
       const list = [...doc.actions, ...doc.suggestions].map((a, i) => {
         const idea = i >= doc.actions.length;
         const linked = profiles.filter((p) => p.display_name === a.student);
         const child = a.student ? (linked.length === 1 ? linked[0].id : null) : student;
         const change = doc.scheduleChanges.find((s) => s.title === a.title);
         const draft = {
+          sourceKey: !idea && doc.actions.filter(x => x.category === a.category).length === 1 ? sourceKey : undefined,
+          weekday: !idea && a.category === 'Etkinlik' ? review.weekday : undefined,
           a,
           child,
           idea,
@@ -247,7 +262,11 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
   }
   const checked = drafts.map((d) => check(d, rows)),
     items = checked.filter((x, i) => drafts[i].selected && !x.error).map((x) => x.value);
-  const invalid = checked.some((r, i) => r.error && drafts[i].selected);
+  const invalid = checked.some((r, i) => {
+    const d = drafts[i];
+    return d.selected && (r.error || (!d.child && !d.family && profiles.length > 1) ||
+      (!d.change && !r.value.date && (d.weekday || (d.a.category === 'Ödeme' && !d.later))));
+  });
   const unique = new Set(
     items.map((a) => a.target || JSON.stringify([a.child_id, a.title.toLocaleLowerCase('tr'), a.date])),
   );
@@ -428,6 +447,22 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
           </View>
         )}
         {!!problem && <T color={c.danger}>{problem}</T>}
+        {!change && (d.weekday || a.category === 'Ödeme') && (
+          <View style={{gap:8}}>
+            <T bold>{d.weekday ? 'Hangi ' + d.weekday + '?' : 'Ödeme için son tarih ne zaman?'}</T>
+            {d.weekday && <Line wrap>
+              {weekdayOptions(d.weekday,new Date(Date.now()+10800000).toISOString().slice(0,10)).map(day =>
+                <Btn key={day} compact label={label(day)} selected={day===value.date}
+                  on={() => patch(i,{start:label(day)})} />)}
+            </Line>}
+            <Field label="Tarih · GG.AA.YYYY" value={d.start}
+              onChangeText={start => patch(i,{start,later:false})} />
+            {!d.weekday && <Btn compact label="Henüz belli değil" selected={!!d.later}
+              on={() => patch(i,{start:'',end:'',later:true})} />}
+          </View>
+        )}
+        {!problem && overlaps(value,rows).map(r =>
+          <T key={r.id} color={c.gold}>Olası çakışma · {r.sanitized_text} · {label(r.due_date)} {r.details?.time}</T>)}
         {!!a.uncertainty && !value.date && <T color={c.gold}>{a.uncertainty}</T>}
         {editing === i && !d.idea && !change && (
           <Btn
@@ -449,7 +484,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
         />
         {editing === i && (
           <>
-            {students(d.child, (child) => patch(i, { child, selected: false }))}
+            {students(d.child, (child) => patch(i, { child, family: !child, selected: false }))}
             {!change?.cancelled && (
               <>
                 <Field
@@ -593,6 +628,16 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
           </>
         )}
         <T kind="section">Aile planına eklenecekler</T>
+        {profiles.length > 1 && <>
+          <T bold>Hangi çocuk için?</T>
+          <Line wrap>{[...profiles,{id:null,display_name:'Aile geneli'}].map(p => <Btn key={p.id || 'family'} label={p.display_name}
+            selected={drafts.every(d => d.child === p.id && (!!p.id || d.family))}
+            disabled={busy} on={() => setDrafts(ds => ds.map(d => {
+              if (d.a.student || d.change) return d;
+              const next = {...d,child:p.id,family:!p.id};
+              return {...next,selected:!check(next,rows).error && (d.selected || (!d.idea && !!check(d,rows).error))};
+            }))} />)}</Line>
+        </>}
         {!report.actions.length && <State text="Bu incelemede plana eklenecek bir işlem bulunamadı." />}
         {drafts.map((d, i) => !d.idea && card(d, i))}
         {!!report.suggestions.length && (
@@ -631,6 +676,8 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
       <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
         {status}
         {drafts.length > 0 && (
+          <View>
+          {!!invalid && <T color={c.gold}>Seçili kartlarda öğrenci, tarih ve tekrar uyarılarını kontrol et.</T>}
           <Btn
             primary
             disabled={
@@ -648,6 +695,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
               })
             }
           />
+          </View>
         )}
       </View>
     </View>
