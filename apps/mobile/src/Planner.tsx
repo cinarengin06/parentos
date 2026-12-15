@@ -743,7 +743,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
             ? 'Yalnızca örnek veri kullan. Yenilediğinde deneme verileri sıfırlanır.'
             : 'Aile planı üyelerle paylaşılır. Gözlem notlarını yalnızca sen görürsün.'}
         </T>
-        <T>Cihazda analiz · Türkçe</T>
+        <T>Cihazda analiz · Türkçe{Platform.OS !== 'web' ? ' · İsteğe bağlı Gemini' : ''}</T>
         <T>
           Ayrıca saklamadığın orijinaller inceleme bitince kaldırılır. Harici AI servisine gönderilmez.
         </T>

@@ -30,8 +30,9 @@ Tarih YYYY-MM-DD, yıl eksikse date null ve gün ay uncertainty içinde. Belirti
 alanları atla. Adları geri tahmin etme. Değişiklikte eski tarih sadece scheduleChanges.oldDate,
 actions içinde yalnız yeni tarih, aynı başlık. İptalde date null ve cancelled true. link üretme.`;
 
-export async function generate(text:string,key:string,send:typeof fetch=fetch) {
-  const response = await send('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent',{
+export async function generate(text:string,key:string,send:typeof fetch=fetch,
+  model: 'gemini-3.5-flash' | 'gemini-3.1-flash-lite' = 'gemini-3.5-flash') {
+  const response = await send(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
     method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
     signal:AbortSignal.timeout(30000),
     body:JSON.stringify({systemInstruction:{parts:[{text:instruction}]},

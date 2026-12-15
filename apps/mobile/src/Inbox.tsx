@@ -83,7 +83,7 @@ function check(d: Draft, rows: Row[]) {
 export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: Props) {
   const [preview, setPreview] = useState<string>();
   const [cloud, setCloud] = useState(false);
-  const canAsk = supportsCloud && !!owner && !demo;
+  const canAsk = supportsCloud && (demo || !!owner);
   const [kept, keep] = useState(false);
   useEffect(() => {
     warmReader();
@@ -163,7 +163,10 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
       if (remote && !canAsk) throw new NoticeError('Gemini için veli hesabınla giriş yap.');
       if (remote) setProgress('Gemini metni inceliyor…');
       const doc = remote
-        ? await analyze(approved, new GeminiProvider(requestGemini)).catch(() => {
+        ? await analyze(approved, new GeminiProvider((text) => requestGemini(text, demo))).catch((error) => {
+            if (demo && error?.message === 'DEMO_LIMIT') {
+              throw new NoticeError('Deneme kotası doldu. Cihazdaki sonuçla devam edebilirsin.');
+            }
             throw new NoticeError(
               'Gemini analizi tamamlanamadı. Cihazdaki sonuç korundu. Tekrar deneyebilirsin.',
             );
@@ -251,6 +254,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
           <T color={c.muted}>
             İlk analiz cihazında yapılır. Yalnızca onayladığın kayıtlar{' '}
             {demo ? 'deneme planına' : 'aile planına'} eklenir.
+            {canAsk && ' Sonuç ekranında Gemini ile yeniden inceleyebilirsin.'}
           </T>
           {canReadNotice() ? (
             <>
@@ -493,6 +497,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
         )}
         {preview !== undefined && (
           <Sheet title="Gemini’ye gönderilecek metin" close={() => setPreview(undefined)}>
+            {demo && <T>Gemini 3.1 Flash Lite · Yalnızca örnek metin kullan. Tüm denemeler için günlük toplam 20 istek hakkı var. Kayıtlar bu oturumdaki deneme planına eklenir.</T>}
             <T>
               Yalnızca aşağıdaki metin Supabase üzerinden Google Gemini’ye iletilir. Orijinal dosya
               gönderilmez. Kişisel bilgileri kontrol et ve sil.
@@ -504,8 +509,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
               onChangeText={setPreview}
             />
             <T>
-              Yeni sonuç mevcut taslak düzenlemelerinin yerini alır. Aile planına kayıt için ayrıca onay
-              gerekir.
+              Yeni sonuç mevcut taslak düzenlemelerinin yerini alır. Plana kayıt için ayrıca onay gerekir.
             </T>
             <Btn
               primary
@@ -593,7 +597,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
             label={
               items.some((a) => a.target)
                 ? items.length + ' değişikliği onayla'
-                : items.length + ' kaydı aile planına ekle'
+                : items.length + (demo ? ' kaydı deneme planına ekle' : ' kaydı aile planına ekle')
             }
             on={() =>
               run(async () => {
