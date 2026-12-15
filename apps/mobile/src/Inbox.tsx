@@ -1,4 +1,6 @@
 import { GeminiProvider, redactNotice } from '../../../packages/contracts/gemini';
+import { autoNotice } from '../../../packages/contracts/autoNotice';
+import * as SecureStore from 'expo-secure-store';
 import { supportsCloud, requestGemini } from './cloud';
 import { retain } from './Archive';
 import React, { useEffect, useRef, useState } from 'react';
@@ -14,7 +16,6 @@ import {
 } from './readNotice';
 import {
   analyze,
-  LocalProvider,
   sampleNotice,
   resolve,
   categories,
@@ -84,6 +85,23 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
   const [preview, setPreview] = useState<string>();
   const [cloud, setCloud] = useState(false);
   const canAsk = supportsCloud && (demo || !!owner);
+  const preference = 'notice.auto.v1.' + (demo ? 'demo' : owner);
+  const [choice, choose] = useState(() => {
+    try { return canAsk ? SecureStore.getItem(preference) : 'local'; }
+    catch { return 'local'; }
+  });
+  const [prompt, ask] = useState<'pending' | 'settings'>();
+  function decide(value: 'auto' | 'local') {
+    try { SecureStore.setItem(preference, value); }
+    catch {
+      ask(undefined);
+      fail('Tercih kaydedilemedi. Lütfen tekrar dene.');
+      return;
+    }
+    choose(value);
+    ask(undefined);
+    if (prompt === 'pending') start(undefined, undefined, undefined, value);
+  }
   const [kept, keep] = useState(false);
   useEffect(() => {
     warmReader();
@@ -143,7 +161,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
       if (live.current) setProgress('');
     }
   }
-  function start(mode?: InputMode, sample?: string, approved?: string) {
+  function start(mode?: InputMode, sample?: string, approved?: string, setting = choice) {
     return run(async () => {
       if (mode) {
         const result = await readOriginal(mode, setProgress);
@@ -158,20 +176,32 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
       const text = sample || file.current?.text || input;
       if (sample) setInput(sample);
       if (!text.trim()) throw new NoticeError('Önce bir duyuru ekle.');
-      setProgress('Duyuru bir bütün olarak inceleniyor…');
-      const remote = approved !== undefined;
-      if (remote && !canAsk) throw new NoticeError('Gemini için veli hesabınla giriş yap.');
-      if (remote) setProgress('Gemini metni inceliyor…');
-      const doc = remote
-        ? await analyze(approved, new GeminiProvider((text) => requestGemini(text, demo))).catch((error) => {
+      if (canAsk && !setting && approved === undefined) {
+        ask('pending');
+        return;
+      }
+      const automatic = canAsk && setting === 'auto';
+      setProgress(automatic || approved !== undefined ? 'Gemini metni inceliyor…' : 'Cihazda inceleniyor…');
+      let doc: Analysis;
+      let remote = approved !== undefined;
+      if (approved !== undefined) {
+        if (!canAsk) throw new NoticeError('Gemini bu sürümde kullanılamıyor.');
+        doc = await analyze(approved, new GeminiProvider((text) => requestGemini(text, demo))).catch((error) => {
             if (demo && error?.message === 'DEMO_LIMIT') {
               throw new NoticeError('Deneme kotası doldu. Cihazdaki sonuçla devam edebilirsin.');
             }
             throw new NoticeError(
               'Gemini analizi tamamlanamadı. Cihazdaki sonuç korundu. Tekrar deneyebilirsin.',
             );
-          })
-        : await analyze(text, new LocalProvider(profiles.map((p) => p.display_name)));
+          });
+      } else {
+        const result = await autoNotice(text, profiles.map(p => p.display_name), automatic,
+          value => requestGemini(value, demo));
+        if (!live.current) return;
+        doc = result.doc;
+        remote = result.remote;
+        if (result.warning) fail(result.warning);
+      }
       if (!live.current) return;
       const list = [...doc.actions, ...doc.suggestions].map((a, i) => {
         const idea = i >= doc.actions.length;
@@ -252,10 +282,22 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
             <T kind="section">Okul duyurusu ekle</T>
           </View>
           <T color={c.muted}>
-            İlk analiz cihazında yapılır. Yalnızca onayladığın kayıtlar{' '}
+            Yalnızca onayladığın kayıtlar{' '}
             {demo ? 'deneme planına' : 'aile planına'} eklenir.
-            {canAsk && ' Sonuç ekranında Gemini ile yeniden inceleyebilirsin.'}
           </T>
+          {canAsk && <Btn compact disabled={busy} on={() => ask('settings')}
+            label={choice === 'auto' ? 'Otomatik Gemini açık · Değiştir' :
+              choice === 'local' ? 'Cihazda analiz · Değiştir' : 'Analiz tercihini seç'} />}
+          {prompt && <Sheet title="Duyurular nasıl incelensin?" close={() => {
+            ask(undefined);
+            if (prompt === 'pending') start(undefined, undefined, undefined, 'local');
+          }}>
+            <T>Otomatik analiz açıldığında bu ve sonraki duyuruların metni önizleme olmadan Supabase üzerinden Google Gemini’ye gönderilir. Fotoğraf ve PDF cihazda kalır.</T>
+            <T>Maskeleme tüm kişisel bilgileri gizlemeyebilir. Hassas belgelerde cihazda analizi seç. Tercihini Inbox üzerinden değiştirebilirsin.</T>
+            {demo && <T>Yalnızca örnek veri kullan. Günlük 20 istek tüm denemeler arasında paylaşılır.</T>}
+            <Btn primary label="Otomatik Gemini’ye izin ver" on={() => decide('auto')} />
+            <Btn label="Cihazda incele" on={() => decide('local')} />
+          </Sheet>}
           {canReadNotice() ? (
             <>
               <Btn
