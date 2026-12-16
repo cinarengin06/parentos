@@ -108,6 +108,52 @@ export function Line({ children, wrap = false }: { children: ReactNode; wrap?: b
     </View>
   );
 }
+const actions:Record<string,{text:string;icon?:string;only?:boolean}>={
+ 'Kamera':{text:'Kamera',icon:'camera-outline'},
+ 'Galeri':{text:'Galeri',icon:'images-outline'},
+ 'Yaz':{text:'Yaz',icon:'create-outline'},
+ 'Geri':{text:'Geri',icon:'arrow-back',only:true},
+ 'Kapat':{text:'Kapat',icon:'close',only:true},
+ 'Planı yenile':{text:'Yenile',icon:'refresh',only:true},
+ 'Dosya seç':{text:'Dosya',icon:'document-outline'},
+ 'PDF / Dosya':{text:'Dosya',icon:'document-outline'},
+ 'Yeniden dene':{text:'Tekrar dene',icon:'refresh'},
+ 'Duyuruyu analiz et':{text:'Analiz et',icon:'sparkles-outline'},
+ 'Onayla ve takvime kaydet':{text:'Takvime kaydet',icon:'checkmark'},
+ 'Onayla ve plana ekle':{text:'Plana ekle',icon:'checkmark'},
+ 'Okul ve ders programı':{text:'Okul takvimi',icon:'school-outline'},
+ 'Gelişim günlüğü ve öğretmen görüşmesi':{text:'Gelişim',icon:'trending-up-outline'},
+ 'Haftalık özet ve gelecek hafta':{text:'Haftalık özet',icon:'calendar-outline'},
+ 'Haftalık çalışma planı öner':{text:'Çalışma planı',icon:'book-outline'},
+ 'İkinci ebeveyni davet et':{text:'Ebeveyn davet et',icon:'person-add-outline'},
+ 'Avatar ve renk seç':{text:'Avatar',icon:'color-palette-outline'},
+ 'Bildirimlere izin ver':{text:'Bildirimleri aç',icon:'notifications-outline'},
+ 'Davet kodu oluştur':{text:'Davet oluştur',icon:'person-add-outline'},
+ 'Resmî kaynağı aç':{text:'Kaynağa git',icon:'open-outline'},
+ 'Hatırlatma hazırla':{text:'Hatırlat',icon:'alarm-outline'},
+ 'İkinci bir görev oluştur':{text:'Görev ekle',icon:'add'},
+ 'Düzenlemeyi bitir':{text:'Bitti',icon:'checkmark'},
+ 'Düzenle':{text:'Düzenle',icon:'create-outline',only:true},
+};
+export function Segmented({values,value,onChange}:{values:string[];value:string;onChange:(v:string)=>void}){
+ const c=useColors();
+ return <View style={{flexDirection:'row',padding:4,borderRadius:16,backgroundColor:c.sage}}>
+   {values.map(v=><Pressable key={v} accessibilityRole="tab" accessibilityState={{selected:v===value}}
+     onPress={()=>onChange(v)} style={{flex:1,minHeight:48,paddingHorizontal:4,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:v===value?c.surface:'transparent'}}>
+     <T kind="small" bold={v===value}>{v}</T>
+   </Pressable>)}
+ </View>;
+}
+export function ChoiceGrid({items,value,onChange}:{items:{label:string;icon:string}[];value:string;onChange:(v:string)=>void}){
+ const c=useColors();
+ return <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+ {items.map(item=><Pressable key={item.label} accessibilityRole="button" accessibilityState={{selected:item.label===value}}
+   onPress={()=>onChange(item.label)} style={({pressed})=>({flexBasis:'47%',flexGrow:1,padding:14,gap:9,minHeight:86,
+     borderRadius:18,backgroundColor:item.label===value?c.sage:c.surface,borderWidth:1,borderColor:item.label===value?c.accent:c.border,opacity:pressed?0.7:1})}>
+   <Glyph name={item.icon} color={c.ink}/><T kind="small" bold>{item.label}</T>
+ </Pressable>)}
+ </View>;
+}
 export function Btn({
   label,
   on,
@@ -125,8 +171,10 @@ export function Btn({
   selected?: boolean;
   compact?: boolean;
 }) {
+  const action=actions[label], shown=action?.text||label, symbol=icon||action?.icon;
+  const only=action?.only&&!!symbol;
+  const inputMethod=['Kamera','Galeri','Dosya seç','PDF / Dosya','Yaz'].includes(label);
   const c = useColors(),
-
     color = primary ? c.onAccent : selected ? c.white : c.green;
   return (
     <Pressable
@@ -136,23 +184,24 @@ export function Btn({
       disabled={disabled}
       onPress={on}
       style={({ pressed }) => ({
-        backgroundColor: primary ? c.accent : selected ? c.hero : compact ? 'transparent' : c.sage,
+        backgroundColor: primary ? c.accent : selected ? c.hero : 'transparent',
         opacity: disabled ? 0.5 : pressed ? 0.72 : 1,
-        borderRadius: tokens.radius.button,
+        borderRadius: 14,
+        borderWidth:!primary&&!selected&&!compact&&!only?1:0, borderColor:c.border,
         minHeight: 48,
         paddingVertical: 9,
-        paddingHorizontal: compact ? 6 : 13,
-        flexDirection: 'row',
+        paddingHorizontal: only ? 12 : compact ? 8 : 12,
+        minWidth:only?48:undefined,
+        flexDirection: inputMethod?'column':'row',
+        flexGrow:inputMethod?1:undefined,flexBasis:inputMethod?'20%':undefined,
         justifyContent: 'center',
         alignItems: 'center',
         gap: 6,
         maxWidth: '100%',
       })}
     >
-      {icon && <Glyph name={icon} color={color} size={20} />}
-      <T kind={compact ? 'small' : 'body'} bold color={color}>
-        {label}
-      </T>
+      {symbol && <Glyph name={symbol} color={color} size={20} />}
+      <>{!only&&<T kind="small" bold color={color}>{shown}</T>}</>
     </Pressable>
   );
 }

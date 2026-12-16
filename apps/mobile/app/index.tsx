@@ -129,8 +129,8 @@ function Login() {
   if (intro && !sent) return <Welcome finish={finish} demo={()=>{finish();setDemo(true)}}/>;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
-      <Text style={s.brand}>plan<Text style={{color:c.accent}}>imo</Text></Text>
-      <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'planimo’a hoş geldin'}</Text>
+      <Text style={s.brand}>Plan<Text style={{color:c.accent}}>imo</Text></Text>
+      <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'Planimo’a hoş geldin'}</Text>
       <Text style={s.body}>
         {sent
           ? sent +
@@ -151,7 +151,7 @@ function Login() {
             onChangeText={(v) => setCode(v.replace(/\D/g, ''))}
           />
           {feedback}
-          <Action label="Kodla giriş yap" disabled={busy || !validToken(code)} onPress={verify} />
+          <Action label="Giriş yap" disabled={busy || !validToken(code)} onPress={verify} />
           <Action
             quiet
             label={seconds ? 'Yeniden göndermek için ' + seconds + ' sn bekle' : 'Tekrar gönder'}
@@ -186,7 +186,7 @@ function Login() {
             onChangeText={setEmail}
           />
           {feedback}
-          <Action label="Doğrulama kodu gönder" onPress={send} disabled={busy || !validEmail(email)} />
+          <Action label="Kod gönder" onPress={send} disabled={busy || !validEmail(email)} />
         </>
       )}
       {!sent && <Action quiet disabled={busy} label="Hesapsız dene" onPress={() => setDemo(true)} />}

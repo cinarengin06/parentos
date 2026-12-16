@@ -25,7 +25,7 @@ export function Welcome({finish,demo}:{finish:()=>void;demo:()=>void}){
    <Animated.View style={{opacity,alignItems:'center',gap:16}}>
     {!page ? <>
      <Image source={require('../assets/icon.png')} style={{width:82,height:82,borderRadius:24}}/>
-     <Text accessibilityRole="header" style={{fontFamily:'Nunito',fontSize:46,color:c.ink,letterSpacing:-2}}>plan<Text style={{color:c.accent}}>imo</Text></Text>
+     <Text accessibilityRole="header" style={{fontFamily:'Nunito',fontSize:46,color:c.ink,letterSpacing:-2}}>Plan<Text style={{color:c.accent}}>imo</Text></Text>
      <Text style={{fontFamily:'Inter',textAlign:'center',color:c.ink,fontSize:21}}>Family life,{'\n'}<Text style={{fontStyle:'italic'}}>beautifully organized.</Text></Text>
      <View style={{width:'100%',aspectRatio:1.5,overflow:'hidden'}}><Image source={require('../assets/family.jpg')} style={{width:'100%',height:'100%'}}/></View>
     </> : <>

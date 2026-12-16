@@ -1,6 +1,6 @@
 import React, {useState} from 'react';
 import {View} from 'react-native';
-import {Box, Btn, Field, Line, State, T, useColors} from './Design';
+import {Box, Btn, Field, Line, State, T, Segmented, useColors} from './Design';
 import {readOriginal, canReadNotice, type InputMode} from './readNotice';
 import {requestGemini,supportsCloud} from './cloud';
 import {redactNotice} from '../../../packages/contracts/gemini';
@@ -73,7 +73,7 @@ function Editor({book,students,p,today,demo,save,mode}:{
     <Field label="Okul" value={school} onChangeText={setSchool}/>
     <Field label="Şube" value={section} onChangeText={setSection}/>
     <Field label="Sınıf öğretmeni" value={teacher} onChangeText={setTeacher}/>
-    <Line wrap>{['Ders programı','Akademik takvim'].map((label,i)=><Btn key={label} label={label} disabled={busy} selected={weekly===(i===0)} on={()=>{choose(i===0);fail('')}}/>)}</Line>
+    <Segmented values={['Dersler','Okul takvimi']} value={weekly?'Dersler':'Okul takvimi'} onChange={label=>{if(!busy){choose(label==='Dersler');fail('')}}}/>
     {weekly&&<>
       <Field label="Ders başlangıcı · GG.AA.YYYY" value={from} onChangeText={setFrom}/>
       <Field label="Ders bitişi · GG.AA.YYYY" value={to} onChangeText={setTo}/>

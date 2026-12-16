@@ -9,7 +9,7 @@ import { supportsCloud, requestGemini } from './cloud';
 import { retain } from './Archive';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable, Image, Platform, ScrollView } from 'react-native';
-import { Btn, Box, Line, Field, Sheet, State, T, useColors } from './Design';
+import { Btn, Box, Line, Field, Sheet, State, T, ChoiceGrid, useColors } from './Design';
 import {
   warmReader,
   canReadNotice,
@@ -300,7 +300,13 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, gap: 14 }}>
         {header}
         <T kind="section">Ne eklemek istersin?</T>
-        <Line wrap>{['Ders programı','Akademik takvim','Duyuru / Not','Sınav konuları'].map(label=><Btn key={label} selected={contentType===label} label={label} on={()=>{if(label==='Ders programı'||label==='Akademik takvim'){schoolImport?.(label==='Ders programı'?'weekly':'academic');return;}setContentType(label);setWriting(false)}}/>)}</Line>
+        <ChoiceGrid items={[
+          {label:'Ders programı',icon:'book-outline'},{label:'Okul takvimi',icon:'calendar-outline'},
+          {label:'Duyuru',icon:'megaphone-outline'},{label:'Sınav konuları',icon:'school-outline'},
+        ]} value={contentType} onChange={label=>{
+          if(label==='Ders programı'||label==='Okul takvimi'){schoolImport?.(label==='Ders programı'?'weekly':'academic');return;}
+          setContentType(label);setWriting(false);
+        }}/>
         {incoming && <Box>
           <T bold>Paylaşılan duyuru</T>
           <T>{incoming.slice(0,180)}{incoming.length > 180 ? '…' : ''}</T>
@@ -316,7 +322,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
         <Box>
           <View style={{ alignItems:'center',gap:10,padding:16,backgroundColor:c.bg,borderStyle:'dashed',borderColor:c.accent,borderWidth:1,borderRadius:18 }}>
             <View style={{width:180,height:150,overflow:'hidden',borderRadius:24}}><Image source={require('../assets/intro.png')} style={{position:'absolute',width:360,height:300,top:-150,left:0}}/></View>
-            <T kind="section">Okuldan gelenleri plana dönüştür</T><T>Duyuru, sınav, etkinlik veya malzeme listesi ekle. planimo önemli tarihleri ve yapılacakları senin için hazırlasın.</T>
+            <T kind="section">Okuldan gelenleri plana dönüştür</T><T>Duyuru, sınav, etkinlik veya malzeme listesi ekle. Planimo önemli tarihleri ve yapılacakları senin için hazırlasın.</T>
           </View>
           <T color={c.muted}>
             Yalnızca onayladığın kayıtlar{' '}
@@ -637,7 +643,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
         {drafts.map((d, i) => !d.idea && card(d, i))}
         {!!report.suggestions.length && (
           <>
-            <T kind="section">planimo önerileri</T>
+            <T kind="section">Planimo önerileri</T>
             <T color={c.muted}>İsteğe bağlı · Okulun talebi değil.</T>
             {drafts.map((d, i) => d.idea && card(d, i))}
           </>
@@ -664,8 +670,8 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
             }
             label={
               items.some((a) => a.target)
-                ? items.length + ' değişikliği onayla'
-                : items.length + ' Kaydı Aile Takvimine Ekle'
+                ? 'Güncelle · '+items.length
+                : 'Takvime ekle · '+items.length
             }
             on={() =>
               run(async () => {

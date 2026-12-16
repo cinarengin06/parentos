@@ -5,7 +5,7 @@ import {emptyBook, schoolDay, type Book} from './school';
 import { Archive, loadBook, saveBook } from './Archive';
 import React, { useEffect, useState, useRef } from 'react';
 import { Image, View, Text, ScrollView, Pressable, AppState, Platform, RefreshControl } from 'react-native';
-import { Btn, T, Box, State, Sheet, Line, Field, useColors, glyphs } from './Design';
+import { Btn, T, Box, State, Sheet, Line, Field, useColors, Segmented, glyphs } from './Design';
 import { Glyph } from './Glyph';
 import { Growth, sampleJournal, type Journal } from './Growth';
 import { Inbox } from './Inbox';
@@ -39,7 +39,7 @@ export type Store = {
   assign?: (id: string, user: string | null) => Promise<void>;
   add?: (name: string, grade: number) => Promise<void>;
 };
-const tabs = ['Bugün', 'Plan', 'Inbox', 'Üyeler', 'Ayarlar'],
+const tabs = ['Bugün', 'Takvim', 'Inbox', 'Üyeler', 'Ayarlar'],
   icons = ['home', 'calendar-outline', 'add', 'people-outline', 'person-circle-outline'];
 const dates = (a: Row) =>
   a.due_date ? dayLabel(a.due_date) + (a.end_date ? ' – ' + dayLabel(a.end_date) : '') : 'Tarihsiz';
@@ -678,11 +678,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           'Görev ekle',
         )}
       </Line>
-      <Line wrap>
-        {['Gün', 'Hafta', 'Ay', 'Ajanda'].map((p) => (
-          <Btn key={p} label={p} selected={period === p} on={() => view(p)} />
-        ))}
-      </Line>
+      <Segmented values={['Gün','Hafta','Ay','Ajanda']} value={period} onChange={view}/>
       {!kind&&schoolButton}
       {!!kind && <Line wrap>{['Bekleyen','Tamamlanan'].map(k=><Btn key={k} selected={filter===k} label={k} on={()=>{status(k);view('Ajanda')}}/>)}</Line>}
       {period === 'Ay' ? (
