@@ -142,3 +142,18 @@ export function Archive({ owner }: { owner: string }) {
     </Box>
   );
 }
+
+import type { Book } from './school';
+export async function loadBook(owner:string):Promise<Book|undefined>{
+  const file=new File(Paths.document,'school-'+owner+'.enc');
+  if(!file.exists)return;
+  const data=await file.bytes();
+  const plain=xchacha20poly1305(await keyFor('school-'+owner),data.slice(0,24),utf8ToBytes(file.name)).decrypt(data.slice(24));
+  return JSON.parse(bytesToUtf8(plain));
+}
+export async function saveBook(owner:string,book:Book){
+  const file=new File(Paths.document,'school-'+owner+'.enc');
+  const nonce=await Crypto.getRandomBytesAsync(24);
+  const cipher=xchacha20poly1305(await keyFor('school-'+owner,true),nonce,utf8ToBytes(file.name));
+  file.write(concatBytes(nonce,cipher.encrypt(utf8ToBytes(JSON.stringify(book)))));
+}

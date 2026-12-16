@@ -2,6 +2,7 @@ import { generate } from './model.ts';
 import { z } from 'zod';
 
 const input = z.object({
+  calendarMode:z.enum(['weekly','academic']).optional(),
   consent:z.literal('parent-text-v1'), text:z.string().trim().min(3).max(20000)
 }).strict();
 const respond = (data:unknown,status=200) => Response.json(data,{
@@ -34,6 +35,6 @@ Deno.serve(async (req) => {
     const count=usage.get(account.id)??0;
     if(count>=5)return fail(429);
     usage.set(account.id,count+1);
-    return respond(await generate(parsed.data.text,key));
+    return respond(await generate(parsed.data.text,key,fetch,undefined,parsed.data.calendarMode));
   } catch {return fail(502);}
 });

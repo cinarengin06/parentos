@@ -1,8 +1,52 @@
 import React,{useState} from 'react';
-import {Linking} from 'react-native';
+import {Linking, Pressable, View} from 'react-native';
+import {Glyph} from './Glyph';
 import {radar} from '../../../packages/contracts/radar';
 import {dayLabel} from '../../../packages/contracts/calendar';
-import {Box,Btn,Line,State,T} from './Design';
+import {Box,Btn,Line,State,T,useColors} from './Design';
+
+export function RadarPreview({today, grade}: {today: string; grade?: number}) {
+  const c=useColors();
+  const [error, fail] = useState(false);
+  const picks = radar(today, grade).slice(0, 3);
+  if (!picks.length) return <State text="Bu sınıf için şu an güncel fırsat yok." />;
+  return (
+    <View style={{gap:10}}>
+      {picks.map(item => {
+        const science = item.topic === 'Bilim';
+        const contest = item.topic === 'Yarışma';
+        const source = item.url.split('/')[2].replace(/^www\./, '');
+        return (
+          <Pressable key={item.url} accessibilityRole="link"
+            accessibilityHint="Kurumun web sitesini açar"
+            onPress={() => {
+              fail(false);
+              Linking.openURL(item.url).catch(() => fail(true));
+            }}
+            style={({pressed}) => ({
+              flexDirection: 'row', alignItems: 'center', gap: 12,
+              borderRadius:20,backgroundColor:c.surface,borderWidth:1,borderColor:c.border,padding:14, opacity: pressed ? 0.65 : 1,
+            })}>
+            <View style={{
+              width: 52, height: 64, borderRadius: 16, alignItems: 'center',
+              justifyContent: 'center', backgroundColor: science ? c.sage : contest ? c.sand : c.sunshine,
+            }}>
+              <Glyph name={science ? 'flask-outline' : contest ? 'trophy-outline' : 'hardware-chip-outline'} color={!science&&!contest?c.onAccent:c.ink} size={28} />
+            </View>
+            <View style={{flex: 1, gap: 3}}>
+              <T kind="tiny" bold color={c.gold}>{item.topic} · {source}</T>
+              <T bold>{item.title}</T>
+              <T kind="small" color={c.muted}>{item.note}</T>
+              <T kind="tiny" color={c.muted}>{item.until ? 'Son başvuru · ' + dayLabel(item.until) : 'Resmî kaynağı incele →'}</T>
+            </View>
+            <Glyph name="open-outline" size={18} color={c.muted} />
+          </Pressable>
+        );
+      })}
+      {error && <State error text="Bağlantı açılamadı. Lütfen tekrar dene." />}
+    </View>
+  );
+}
 export function Radar({today,grade,add}:{today:string;grade?:number;add:(title:string,date:string|null)=>void}){
  const [topic,pick]=useState(''),[error,fail]=useState(false);
  const results=radar(today,grade,topic);

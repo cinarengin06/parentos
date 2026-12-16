@@ -7,22 +7,48 @@ import {
   TextInput,
   Modal,
   ScrollView,
-  ActivityIndicator,
+  ActivityIndicator, StatusBar, Platform, useColorScheme,
   type TextInputProps,
 } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import tokens from './design-tokens.json';
 import { Glyph } from './Glyph';
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 },
   radius = { control: 14, card: 20, pill: 40 };
 const colors = tokens.colors;
 export const light = {
-  bg:colors.background, surface:colors.surface, ink:colors.primary, green:colors.primary,
+  night:false, onAccent:'#0F2B4C', holiday:'#FFE2DB', bg:colors.background, surface:colors.surface, ink:colors.primary, green:colors.primary,
   muted:'#52647A', sage:colors.muted, border:'#E7DBD0', accent:colors.accent,
   gold:'#91421F', sand:'#FFE6CF', danger:'#A12827', hero:colors.primary,
   white:'#FFFFFF', inverse:'#FFF4E6', secondary:colors.peach, sunshine:colors.sunshine
 };
-export const dark = light;
-export const useColors = () => light;
+export const dark:typeof light = {
+  ...light, night:true, bg:'#0C192B', surface:'#152940', ink:'#FFF6E9', green:'#FFF6E9',
+  muted:'#B9C9DC', sage:'#233D58', border:'#354C65', gold:'#FFC291', sand:'#503427',
+  danger:'#FFABA2', hero:'#315784', holiday:'#572F3A',
+};
+export type Mode='Sistem'|'Açık'|'Koyu';
+const Theme=React.createContext({colors:light,mode:'Sistem' as Mode,setMode:(_mode:Mode)=>{}});
+export const useTheme=()=>React.useContext(Theme);
+export const useColors=()=>useTheme().colors;
+export function ThemeProvider({children}:{children:ReactNode}){
+  const system=useColorScheme();
+  const [mode,change]=React.useState<Mode>('Sistem');
+  const key='parentos-theme';
+  React.useEffect(()=>{
+    if(Platform.OS!=='web') SecureStore.getItemAsync(key).then(m=>{
+      if(m==='Koyu'||m==='Açık')change(m);
+    }).catch(()=>{});
+  },[]);
+  function setMode(m:Mode){
+    change(m);
+    if(Platform.OS!=='web')void SecureStore.setItemAsync(key,m).catch(()=>{});
+  }
+  const colors=mode==='Koyu'||(mode==='Sistem'&&system==='dark')?dark:light;
+  return <Theme.Provider value={{colors,mode,setMode}}>
+    <StatusBar barStyle={colors.night?'light-content':'dark-content'}/>{children}
+  </Theme.Provider>;
+}
 export const glyphs: Record<string, string> = {
   Sınav: 'school-outline',
   Ödev: 'clipboard-outline',
@@ -101,7 +127,7 @@ export function Btn({
 }) {
   const c = useColors(),
 
-    color = selected && !primary ? c.white : c.green;
+    color = primary ? c.onAccent : selected ? c.white : c.green;
   return (
     <Pressable
       accessibilityRole="button"
@@ -178,11 +204,13 @@ export function State({
   );
 }
 export function Sheet({
+  scrollEnabled=true,
   title,
   close,
   children,
 }: {
   title: string;
+  scrollEnabled?:boolean;
   close: () => void;
   children: ReactNode;
 }) {
@@ -208,7 +236,7 @@ export function Sheet({
             </View>
             <Btn compact label="Kapat" on={close} />
           </Line>
-          <ScrollView contentContainerStyle={{ gap: 10 }}>{children}</ScrollView>
+          <ScrollView scrollEnabled={scrollEnabled} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>{children}</ScrollView>
         </View>
       </View>
     </Modal>

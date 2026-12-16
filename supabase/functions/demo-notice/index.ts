@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { generate } from '../analyze-notice/model.ts';
 
 const input = z.object({
+  calendarMode:z.enum(['weekly','academic']).optional(),
   consent: z.literal('demo-text-v1'),
   text: z.string().trim().min(3).max(20000),
 }).strict();
@@ -36,7 +37,7 @@ Deno.serve(async (req) => {
           body?.error?.details?.[0]?.violations?.[0]?.quotaId);
       }
       return response;
-    }, 'gemini-3.1-flash-lite'));
+    }, 'gemini-3.1-flash-lite',parsed.data.calendarMode));
   } catch (error) {
     const reason = error instanceof z.ZodError
       ? error.issues.map(issue => [issue.path, issue.code])

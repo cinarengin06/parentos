@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Animated,AccessibilityInfo,Image,ScrollView,View,Text} from 'react-native';
-import {Btn,Line,T,light as c} from './Design';
-import {Glyph} from './Glyph';
+import {Btn,Line,T,useColors} from './Design';
+
 
 const pages=[
  ['school','Okul hayatı tek yerde','Ödevleri, sınavları ve ödemeleri günün planında gör.'],
@@ -10,6 +10,7 @@ const pages=[
  ['people','Her çocuğa kendi planı','Kardeşlerin programını ayrı incele, gelişim notlarını kendine sakla.']
 ];
 export function Welcome({finish,demo}:{finish:()=>void;demo:()=>void}){
+ const c=useColors();
  const [step,set]=useState(0);
  const opacity=useRef(new Animated.Value(1)).current;
  useEffect(()=>{
@@ -28,13 +29,9 @@ export function Welcome({finish,demo}:{finish:()=>void;demo:()=>void}){
      <Text style={{fontFamily:'Inter',textAlign:'center',color:c.ink,fontSize:21}}>Family life,{'\n'}<Text style={{fontStyle:'italic'}}>beautifully organized.</Text></Text>
      <View style={{width:'100%',aspectRatio:1.5,overflow:'hidden'}}><Image source={require('../assets/family.jpg')} style={{width:'100%',height:'100%'}}/></View>
     </> : <>
-     <View style={{width:'87%',aspectRatio:1.24,backgroundColor:c.sand,borderRadius:60,alignItems:'center',justifyContent:'center'}}>
-      <View style={{padding:34,backgroundColor:c.surface,borderRadius:44,transform:[{rotate:'-9deg'}]}}>
-       <Glyph name={page[0]} size={90} color={c.hero}/>
-      </View>
-      <View style={{position:'absolute',bottom:22,right:'20%',padding:12,borderRadius:40,backgroundColor:c.sunshine}}>
-       <Glyph name="checkmark" size={32} color={c.hero}/>
-      </View>
+     <View style={{width:'76%',maxWidth:320,aspectRatio:1,borderRadius:48,overflow:'hidden'}}>
+       <Image accessible={false} source={require('../assets/intro.png')}
+         style={{position:'absolute',width:'200%',height:'200%',left:step%2===0?'-100%':0,top:step>2?'-100%':0}}/>
      </View>
      <View style={{paddingHorizontal:28,gap:12,alignItems:'center'}}>
       <T kind="title">{page[1]}</T><T>{page[2]}</T>

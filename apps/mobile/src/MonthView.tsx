@@ -1,3 +1,4 @@
+import {holiday,type School} from './school';
 import { useColors } from './Design';
 import React, { useState } from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
@@ -5,11 +6,13 @@ import { monthGrid, offset, dayLabel } from '../../../packages/contracts/calenda
 import type { Entry } from './Planner';
 const months = 'Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık'.split(' ');
 export function MonthView({
+  schools,
   rows,
   today,
   picked,
   select,
 }: {
+  schools: School[];
   rows: Entry[];
   today: string;
   picked: string;
@@ -67,14 +70,18 @@ export function MonthView({
           <View key={i} style={css.bar}>
             {grid.slice(i, i + 7).map((day) => {
               const chosen = picked === day,
-                mark = dates.get(day);
+                mark = dates.get(day),
+                official = holiday(day),
+                events = schools.flatMap(s=>s.events.filter(e=>e.from<=day&&day<=e.to)),
+                closed = official || events.some(e=>e.kind==='Tatil'),
+                exam = events.some(e=>e.kind==='Sınav');
               return (
                 <Pressable
                   key={day}
                   accessibilityRole="button"
                   accessibilityState={{ selected: chosen }}
-                  accessibilityLabel={dayLabel(day) + (mark === 2 ? ' sınav' : mark ? ' görev' : '')}
-                  style={[css.day, day === today && css.current, chosen && css.active]}
+                  accessibilityLabel={dayLabel(day) + ' '+official+' '+events.map(e=>e.kind).join(' ') + (mark === 2 ? ' sınav' : mark ? ' görev' : '')}
+                  style={[css.day, closed ? {backgroundColor:c.holiday} : events.length ? {backgroundColor:c.sage} : null, day === today && css.current, chosen && css.active]}
                   onPress={() => {
                     setMonth(day.slice(0, 7));
                     select(chosen ? '' : day);
@@ -84,7 +91,7 @@ export function MonthView({
                     style={{
                       fontSize: 15,
                       fontFamily: 'InterBold',
-                      color: chosen ? 'white' : day.startsWith(month) ? c.ink : c.muted,
+                      color: chosen ? 'white' : closed ? c.danger : day.startsWith(month) ? c.ink : c.muted,
                     }}
                   >
                     {Number(day.slice(8))}
@@ -94,7 +101,7 @@ export function MonthView({
                       css.dot,
                       {
                         backgroundColor:
-                          mark === 2 ? '#D06928' : mark ? (chosen ? 'white' : '#0F2B4C') : 'transparent',
+                          mark === 2 || exam ? '#D06928' : mark || events.length ? (chosen ? 'white' : c.ink) : 'transparent',
                       },
                     ]}
                   />
@@ -103,6 +110,7 @@ export function MonthView({
             })}
           </View>
         ))}
+      <Text style={css.key}><Text style={{color:c.danger}}>■ Tatil</Text>   ■ Akademik takvim</Text>
       <View style={css.bar}>
         <Text style={css.key}>
           <Text style={{ color: c.gold }}>● Sınav</Text> ● Görev

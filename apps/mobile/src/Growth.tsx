@@ -172,7 +172,7 @@ export function Growth({
   }
   const feedback = (
     <>
-      {busy && <ActivityIndicator color="#0F2B4C" />}
+      {busy && <ActivityIndicator color={c.ink} />}
       {!!message && (
         <Text accessibilityRole="alert" style={s.note}>
           {message}
@@ -350,8 +350,8 @@ export function Growth({
             style={[
               s.tile,
               {
-                backgroundColor: c.bg === '#111D1A' ? c.sage : areas[a].color,
-                borderColor: domain === a ? '#0F2B4C' : 'transparent',
+                backgroundColor: c.night ? c.sage : areas[a].color,
+                borderColor: domain === a ? c.ink : 'transparent',
               },
             ]}
           >

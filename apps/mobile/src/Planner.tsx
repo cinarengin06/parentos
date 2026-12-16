@@ -1,11 +1,15 @@
-import { Archive } from './Archive';
+import {Avatar,avatar,MenuRow,MoveDate,Completion,symbols,tints,tintNames} from './Personal';
+import {useTheme} from './Design';
+import {SchoolEditor, SchoolDays, Tomorrow} from './SchoolPlan';
+import {emptyBook, schoolDay, type Book} from './school';
+import { Archive, loadBook, saveBook } from './Archive';
 import React, { useEffect, useState, useRef } from 'react';
 import { Image, View, Text, ScrollView, Pressable, AppState, Platform, RefreshControl } from 'react-native';
 import { Btn, T, Box, State, Sheet, Line, Field, useColors, glyphs } from './Design';
 import { Glyph } from './Glyph';
 import { Growth, sampleJournal, type Journal } from './Growth';
 import { Inbox } from './Inbox';
-import { Radar } from './Radar';
+import { Radar, RadarPreview } from './Radar';
 import { requireOptionalNativeModule } from 'expo';
 import { sharedText } from '../../../packages/contracts/incoming';
 const receiver = Platform.OS === 'web' ? null :
@@ -35,7 +39,7 @@ export type Store = {
   add?: (name: string, grade: number) => Promise<void>;
 };
 const tabs = ['Bugün', 'Plan', 'Inbox', 'Aile', 'Profil'],
-  icons = ['home', 'calendar-outline', 'scan-outline', 'people-outline', 'person-circle-outline'];
+  icons = ['home', 'calendar-outline', 'add', 'people-outline', 'person-circle-outline'];
 const dates = (a: Row) =>
   a.due_date ? dayLabel(a.due_date) + (a.end_date ? ' – ' + dayLabel(a.end_date) : '') : 'Tarihsiz';
 const onDay = (a: Row, d: string) => !!a.due_date && a.due_date <= d && (a.end_date || a.due_date) >= d;
@@ -179,6 +183,41 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
   const name = (id?: string | null) => profiles.find((p) => p.id === id)?.display_name;
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const [incoming, pending] = useState<string>();
+  const {mode,setMode}=useTheme();
+  const [canScroll,allowScroll]=useState(true);
+  const [avatarId,editAvatar]=useState('');
+  const [showPrivacy,privacy]=useState(false);
+  const [book,setBook]=useState(emptyBook);
+  const [bookReady,setBookReady]=useState(demo);
+  const [bookError,bookWarning]=useState('');
+  const writing=useRef(false);
+  const students=profiles.filter(p=>!active||p.id===active);
+  useEffect(()=>{
+    if(demo||!owner)return;
+    let current=true;
+    loadBook(owner).then(data=>{
+      if(current){setBook(data||emptyBook());setBookReady(true);}
+    }).catch(()=>{if(current)bookWarning('Okul programı açılamadı. Mevcut kayıtlar korunuyor.');});
+    return ()=>{current=false};
+  },[owner,demo]);
+  async function persist(next:Book){
+    if(!bookReady||writing.current)return false;
+    writing.current=true;
+    try{
+      if(!demo){
+        if(!owner)return false;
+        await saveBook(owner,next);
+      }
+      setBook(next);bookWarning('');return true;
+    }catch{bookWarning('Okul bilgileri bu cihaza kaydedilemedi.');return false;}
+    finally{writing.current=false;}
+  }
+  const sections=['Kategori sayaçları','Yarın için hazırlık','Haftalık takvim','Yaklaşanlar','Diğer kayıtlar','Fırsat radarı'];
+  const hidden=book.hidden||[];
+  const enabled=(index:number)=>!hidden.includes(sections[index]);
+  const currentAvatar=avatar(book,avatarId);
+  const updateAvatar=(value:typeof currentAvatar)=>void persist({...book,avatars:{...book.avatars,[avatarId]:value}});
+  const schoolButton=<Btn label="Okul ve ders programı" icon="school-outline" disabled={!bookReady} on={()=>dialog('Okul ve ders programı')}/>;
   const [morning, setMorning] = useState(false);
   const reading = useRef(false);
   useEffect(() => {
@@ -295,8 +334,9 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
       if (!done) remember(r);
     });
   }
-  async function save(items: Selection[]) {
+  async function save(items: Selection[], moving=false) {
     const n = await store.save(items);
+    if(moving&&!n){say('Bu kayıt zaten var.');return;}
     let warning = '';
     for (const item of items)
       if (item.target && alarms.includes(item.target)) {
@@ -312,8 +352,12 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           warning = ' Bildirim saatini kontrol et.';
         }
       }
-    select(null);
-    calendar();
+    if(moving){
+      calendar(items[0].date!);
+    }else{
+      select(null);
+      calendar();
+    }
     say((n ? n + ' kayıt işlendi.' : 'Bu kayıtlar zaten planında.') + warning);
     try {
       await load();
@@ -321,6 +365,19 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
       error(true);
       say('Kaydedildi. Planı yenile.');
     }
+  }
+  function moveItem(row:Row,date:string){
+    const previous=row.due_date;
+    if(!previous||!row.child_id)return;
+    if(rows.some(r=>r.id!==row.id&&r.status==='confirmed'&&r.child_id===row.child_id&&r.due_date===date&&r.sanitized_text===row.sanitized_text)){
+      detail(undefined);say('Bu kayıt o tarihte zaten var.');top();return;
+    }
+    const end=row.end_date?offset(date,(Date.parse(row.end_date)-Date.parse(previous))/86400000):undefined;
+    const item:Selection={...row.details,title:row.sanitized_text,category:row.category as Selection['category'],
+      child_id:row.child_id,target:row.id,previous,previousEnd:row.end_date||null,
+      previousTitle:row.sanitized_text,date,end,cancel:false};
+    detail(undefined);
+    void run(()=>save([item],true));
   }
   function prep(items: ReturnType<typeof preparation>, child: string | null, more = 0) {
     edit(items.map((i) => ({ ...i, category: 'Ödev', child_id: child })));
@@ -385,7 +442,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <T bold>{r.sanitized_text}</T>
+                  <T bold>{r.child_id&&!active?symbols[avatar(book,r.child_id).symbol]+' ':''}{r.sanitized_text}</T>
                   <T kind="small" color={overdue(r) && r.status === 'confirmed' ? c.danger : c.muted}>
                     {[
                       overdue(r) && r.status === 'confirmed' ? 'Gecikti' : null,
@@ -419,12 +476,14 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
         {Array.from({ length: 7 }, (_, i) => {
           const d = offset(start, i),
             selected = (tab === 0 ? today : day) === d,
-            mark = open.some((r) => onDay(r, d));
+            school = schoolDay(book,students,d),
+            closed = school.h || school.items.some(x=>x.events.some(e=>e.kind==='Tatil')),
+            mark = open.some((r) => onDay(r, d)) || school.items.some(x=>x.events.length);
           return (
             <Pressable
               key={d}
               accessibilityRole="button"
-              accessibilityLabel={dayLabel(d) + (mark ? ' · Kayıt var' : '')}
+              accessibilityLabel={dayLabel(d) + (school.h || (closed?' Tatil':'')) + (mark ? ' · Kayıt var' : '')}
               accessibilityState={{ selected }}
               onPress={() => (tab === 0 ? calendar(d) : setDay(d))}
               style={{
@@ -433,7 +492,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
                 paddingVertical: 7,
                 borderRadius: 13,
                 alignItems: 'center',
-                backgroundColor: selected ? c.hero : c.surface,
+                backgroundColor: selected ? c.hero : closed ? c.holiday : c.surface,
               }}
             >
               <T kind="tiny" color={selected ? c.inverse : c.muted}>
@@ -447,7 +506,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
                   width: 6,
                   height: 6,
                   borderRadius: 3,
-                  backgroundColor: mark ? (selected ? c.accent : c.gold) : 'transparent',
+                  backgroundColor: closed ? (selected?c.accent:c.danger) : mark ? (selected ? c.accent : c.gold) : 'transparent',
                 }}
               />
             </Pressable>
@@ -466,6 +525,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           <T kind="title">{new Date(now+10800000).getUTCHours()<12?'Günaydın':'Merhaba'}{familyName && familyName!=='Ailem'?', '+familyName:''}</T>
           <T color={c.muted} kind="small">{count?count+' iş seni bekliyor.':'Bugün için bekleyen iş yok.'}</T>
         </View>
+        {bookReady&&icon('options-outline',()=>dialog('Ana sayfam'),'Ana sayfayı düzenle')}
         {icon('notifications-outline',()=>dialog('Hatırlatmalar'),'Bildirimler')}
       </Line>
       <View style={{width:'100%',aspectRatio:3.1,borderRadius:24,overflow:'hidden'}}><Image source={require('../assets/school.jpg')} style={{width:'100%',height:'100%'}}/></View>
@@ -475,18 +535,20 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           {studentButton}
         </Line>
       </View>
-      <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>
+      {enabled(0)&&<View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>
         {['Ödev','Sınav','Etkinlik','Ödeme'].map((k,i)=>{
           const total=open.filter(r=>r.category===k).length;
           return <Pressable key={k} accessibilityRole="button" accessibilityLabel={total+' bekleyen '+k}
             onPress={()=>{calendar();category(k)}} style={{flex:1,minWidth:65,backgroundColor:c.surface,borderRadius:17,paddingVertical:12,alignItems:'center',gap:3}}>
-            <Glyph name={glyphs[k]} size={23} color={['#4459A9','#985008','#B44032','#94511E'][i]}/>
+            <Glyph name={glyphs[k]} size={23} color={c.night?c.secondary:['#4459A9','#985008','#B44032','#94511E'][i]}/>
             <T kind="section">{total}</T><T kind="tiny" bold>{k}</T>
           </Pressable>
         })}
-      </View>
+      </View>}
       {heading('Bugünün planı', 'Tümü →', () => calendar())}
       {list([...urgent].sort((a,b)=>(a.due_date||'').localeCompare(b.due_date||'')||(a.details?.time||'99').localeCompare(b.details?.time||'99')).slice(0, 4), 'Bugün tamamlaman gereken bir iş yok.')}
+      {enabled(1)&&bookReady&&<Tomorrow book={book} students={students} date={offset(today,1)} rows={open} save={persist}/>}
+      {enabled(2)&&<>
       {heading('Önümüzdeki 7 gün', 'Takvime git', () => {
         go(1);
         view('Ay');
@@ -495,12 +557,13 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
         status('Bekleyen');
       })}
       {strip(today)}
+      </>}
+      {enabled(3)&&<>
       {heading('Yaklaşanlar', 'Haftalık özet', () => {
         go(1);
         report(true);
       })}
       {list(soon.slice(0, 3), 'Önümüzdeki altı günde tarihli iş yok.')}
-      <Btn label="Fırsat radarı" icon="compass-outline" on={()=>dialog('Fırsat radarı')} />
       {open.some((r) => !r.due_date) && (
         <Btn
           label={open.filter((r) => !r.due_date).length + ' tarihsiz kayıt'}
@@ -510,21 +573,8 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           }}
         />
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Duyuru ekle"
-        onPress={() => go(2)}
-        style={{ backgroundColor: c.sage, padding: 14, borderRadius: 18 }}
-      >
-        <Line>
-          <Glyph name="sparkles-outline" color={c.green} />
-          <View style={{ flex: 1 }}>
-            <T bold>Smart Inbox</T>
-            <T kind="small">Bir duyuru ekle, birlikte inceleyelim.</T>
-          </View>
-          <Glyph name="add-circle" color={c.green} size={34} />
-        </Line>
-      </Pressable>
+      </>}
+      {enabled(4)&&<>
       {['Sınav', 'Ödeme', 'Etkinlik'].map((k) => {
         const items = open.filter(
           (r) => r.category === k && !urgent.includes(r) && !soon.slice(0, 3).includes(r),
@@ -539,6 +589,11 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           </View>
         ) : null;
       })}
+      </>}
+      {enabled(5)&&<>
+      {heading('Fırsat radarı', 'Tümünü gör →', () => dialog('Fırsat radarı'))}
+      <RadarPreview today={today} grade={profiles.find(p => p.id === active)?.grade_level} />
+      </>}
     </>
   );
   const start = offset(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7));
@@ -615,12 +670,14 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           <Btn key={p} label={p} selected={period === p} on={() => view(p)} />
         ))}
       </Line>
+      {!kind&&schoolButton}
       {!!kind && <Line wrap>{['Bekleyen','Tamamlanan'].map(k=><Btn key={k} selected={filter===k} label={k} on={()=>{status(k);view('Ajanda')}}/>)}</Line>}
       {period === 'Ay' ? (
         <MonthView
           key={active || 'family'}
           today={today}
           rows={visible}
+          schools={kind ? [] : students.flatMap(p=>book.schools[p.id]?[book.schools[p.id]]:[])}
           picked={day}
           select={(d) => {
             if (d) setDay(d);
@@ -659,7 +716,12 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           }}
         />
       )}
-      {list(byDate)}
+      {!kind&&filter==='Bekleyen'&&<>
+        {period==='Ajanda'&&<T kind="small">Okul takvimi · Önümüzdeki 30 gün</T>}
+        <SchoolDays book={book} students={students} start={period==='Hafta'?start:period==='Ajanda'?today:day}
+          count={period==='Hafta'?7:period==='Ajanda'?30:1} agenda={period==='Ajanda'}/>
+      </>}
+      {list(byDate,'Bu seçimde başka plan kaydı yok.')}
       <Btn
         label="Haftalık özet ve gelecek hafta"
         on={() => {
@@ -693,20 +755,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
               style={{ minHeight: 54, justifyContent: 'center' }}
             >
               <Line>
-                <View
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 22,
-                    backgroundColor: c.sage,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <T bold color={c.green}>
-                    {p.display_name[0]}
-                  </T>
-                </View>
+                <Avatar {...avatar(book,p.id)}/>
                 <View style={{ flex: 1 }}>
                   <T bold>{p.display_name}</T>
                   <T kind="small" color={c.muted}>
@@ -718,6 +767,8 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
             </Pressable>
           ))}
         </Box>
+        {active&&bookReady&&<Btn label="Avatar ve renk seç" icon="color-palette-outline" on={()=>{editAvatar(active);dialog('Avatar ve renk')}}/>}
+        {schoolButton}
         {store.add && members.some((m) => m.self && m.owner) && (
           <Btn label="Öğrenci ekle" on={() => dialog('Öğrenci ekle')} />
         )}
@@ -742,25 +793,25 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
     );
   const profileView = (
     <>
-      <Line><Glyph name="person-circle" size={42} color={c.accent}/><T kind="title">Profil ve ayarlar</T></Line>
-      {demo && <T color={c.gold}>Deneme kayıtları bu oturumda saklanır.</T>}
-      <Btn label="Fırsat radarı" icon="compass-outline" on={()=>dialog('Fırsat radarı')}/>
+      <Line><Glyph name="person-circle" size={44} color={c.accent}/>
+        <View style={{flex:1}}><T kind="title">Profil</T><T kind="small">{demo?'Deneme modu · Bu oturum':familyName||'Aile hesabı'}</T></View>
+      </Line>
+      <T kind="section">Tercihler</T>
       <Box>
-        <T bold>{demo ? 'Deneme modu' : familyName || 'Aile hesabı'}</T>
-        <T>
-          {demo
-            ? 'Yalnızca örnek veri kullan. Yenilediğinde deneme verileri sıfırlanır.'
-            : 'Aile planı üyelerle paylaşılır. Gözlem notlarını yalnızca sen görürsün.'}
-        </T>
-        <T>Cihazda analiz · Türkçe{Platform.OS !== 'web' ? ' · İsteğe bağlı Gemini' : ''}</T>
-        <T>
-          Ayrıca saklamadığın orijinaller inceleme bitince kaldırılır. Harici AI servisine gönderilmez.
-        </T>
+        <MenuRow icon="moon-outline" title="Görünüm" value={mode} on={()=>dialog('Görünüm')}/>
+        {bookReady&&<MenuRow icon="options-outline" title="Ana sayfam" on={()=>dialog('Ana sayfam')}/>}
+        <MenuRow icon="notifications-outline" title="Hatırlatmalar" on={()=>dialog('Hatırlatmalar')}/>
       </Box>
-      <Btn label="Hatırlatmalar" on={() => dialog('Hatırlatmalar')} />
-      <Btn label="Planı yenile" on={() => run(load)} />
-      {owner && <Archive owner={owner} />}
-      {exit && <Btn label={demo ? 'Girişe dön' : 'Çıkış yap'} on={exit} />}
+      <T kind="section">Ailem ve kayıtlarım</T>
+      <Box>
+        <MenuRow icon="people-outline" title="Öğrenci profilleri" on={()=>go(3)}/>
+        <MenuRow icon="compass-outline" title="Fırsat radarı" on={()=>dialog('Fırsat radarı')}/>
+        <MenuRow icon="refresh-outline" title="Planı yenile" on={()=>run(load)}/>
+        {owner&&<Archive owner={owner}/>}
+        <MenuRow icon="lock-closed-outline" title="Gizlilik ve veriler" on={()=>privacy(!showPrivacy)}/>
+        {showPrivacy&&<T kind="small">{demo?'Deneme kayıtları oturum kapanınca silinir.':'Aile planı üyelerle paylaşılır. Gözlemlerin sana özeldir. Okul programı bu cihazda saklanır.'} Gemini analizinde belgenin metni gönderilir. Ayrıca saklamadığın orijinaller inceleme sonunda kaldırılır.</T>}
+      </Box>
+      {exit&&<Btn label={demo?'Girişe dön':'Çıkış yap'} on={exit}/>}
     </>
   );
   const review = (
@@ -846,9 +897,10 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
             alignSelf: 'center',
           }}
         >
-          {!!notice && <State text={notice} error={failed} />}
+          {!!bookError&&<State error text={bookError}/>}
+          {notice!=="Tamamlandı." && !!notice && <State text={notice} error={failed} />}
           {failed && <Btn label="Yeniden dene" on={() => run(load)} />}
-          {undo && <Btn label="Geri al" on={() => toggle({ ...undo, status: 'completed' })} />}
+
           {!loaded && !failed && <State busy text="Aile planı yükleniyor…" />}
           {!!drafts.length
             ? review
@@ -863,6 +915,10 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
                   : null}
         </ScrollView>
       )}
+      <View style={{zIndex:2}}>
+        {undo&&tab!==2&&<Completion key={undo.id} category={undo.category} title={undo.sanitized_text}
+          onUndo={()=>toggle({...undo,status:'completed'})}
+          onClose={()=>{remember(undefined);say('')}}/>}
       <View
         style={{
           flexDirection: 'row',
@@ -874,28 +930,66 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           borderColor: c.border,
         }}
       >
-        {[0,2,1,3,4].map(i => (
+        {tabs.map((label, i) => (
           <Pressable
             key={i}
             accessibilityRole="tab"
             accessibilityState={{ selected: i === tab }}
-            accessibilityLabel={i === 2 ? 'Smart Inbox' : tabs[i]}
+            accessibilityLabel={i === 2 ? 'Inbox, duyuru ekle' : label}
             onPress={() => {
               if (tab !== i) go(i);
               else top();
             }}
-            style={{ flex:1,marginHorizontal:4,borderRadius:19,backgroundColor:tab===i?c.accent:'transparent',gap:3,alignItems:'center',justifyContent:'center',minHeight:54 }}
+            style={({ pressed }) => ({
+              flex: 1, marginHorizontal: 3, borderRadius: 19, minHeight: 54,
+              alignItems: 'center', justifyContent: 'center', gap: 3,
+              backgroundColor: tab === i && i !== 2 ? c.sage : 'transparent',
+              opacity: pressed ? 0.7 : 1,
+            })}
           >
-            <Glyph name={icons[i]} color={tab === i ? c.green : c.muted} size={23} />
-            <T kind="tiny" bold={tab === i} color={tab === i ? c.green : c.muted}>
-              {tabs[i]}
+            {i === 2 ? (
+              <View style={{
+                width: 46, height: 46, borderRadius: 23, marginTop: -12,
+                alignItems: 'center', justifyContent: 'center',
+                backgroundColor: tab === i ? c.hero : c.accent,
+                borderWidth: 3, borderColor: c.surface,
+              }}>
+                <Glyph name={icons[i]} color={tab === i ? c.white : c.onAccent} size={30} />
+              </View>
+            ) : (
+              <Glyph name={icons[i]} color={tab === i ? c.ink : c.muted} size={23} />
+            )}
+            <T kind="tiny" bold={i === 2 || tab === i} color={i === 2 || tab === i ? c.ink : c.muted}>
+              {label}
             </T>
           </Pressable>
         ))}
       </View>
+      </View>
       {!!sheet && (
         <Sheet title={sheet} close={() => dialog('')}>
-          {sheet === 'Fırsat radarı' ? (
+          {sheet==='Görünüm'?<>
+            {(['Sistem','Açık','Koyu'] as const).map(m=><Btn key={m} label={m} selected={mode===m} on={()=>setMode(m)}/>)}
+          </>:sheet==='Ana sayfam'?<>
+            <T kind="small">Bugünün planı her zaman görünür. Diğer bölümleri seç.</T>
+            {sections.map((label,i)=><Btn key={label} selected={enabled(i)} label={label}
+              icon={enabled(i)?'checkmark-circle':'ellipse-outline'}
+              on={()=>void persist({...book,hidden:enabled(i)?[...hidden,label]:hidden.filter(v=>v!==label)})}/>)}
+            <Btn compact label="Tümünü göster" on={()=>void persist({...book,hidden:[]})}/>
+          </>:sheet==='Avatar ve renk'?<>
+            <Line><Avatar {...currentAvatar}/><T kind="section">{name(avatarId)}</T></Line>
+            <Line wrap>{symbols.map((label,symbol)=><Btn key={label} label={label} selected={symbol===currentAvatar.symbol} on={()=>updateAvatar({...currentAvatar,symbol})}/>)}</Line>
+            <Line wrap>{tints.map((color,tint)=><Pressable key={color} accessibilityRole="button" accessibilityLabel={tintNames[tint]} accessibilityState={{selected:tint===currentAvatar.tint}} onPress={()=>updateAvatar({...currentAvatar,tint})}
+              style={{backgroundColor:color,width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center'}}>
+              {tint===currentAvatar.tint&&<Glyph name="checkmark" color={c.onAccent}/>}
+            </Pressable>)}</Line>
+          </>:sheet === 'Okul ve ders programı' ? (
+            <SchoolEditor book={book} students={profiles} initial={active} today={today} demo={demo}
+              save={async next=>{
+                if(!await persist(next))return false;
+                dialog('');say('Okul bilgileri takvime kaydedildi.');top();return true;
+              }}/>
+          ) : sheet === 'Fırsat radarı' ? (
             <Radar today={today} grade={profiles.find(p=>p.id===active)?.grade_level}
               add={(title,date)=>{go(1);create(true);edit([{title,date:date||today,category:'Hatırlatma',child_id:active}]);}}/>
           ) : sheet === 'Öğrenci seç' ? (
@@ -993,7 +1087,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
         </Sheet>
       )}
       {focus && (
-        <Sheet title={focus.sanitized_text} close={() => detail(undefined)}>
+        <Sheet scrollEnabled={canScroll} title={focus.sanitized_text} close={() => {allowScroll(true);detail(undefined)}}>
           <T>{[name(focus.child_id), focus.category, dates(focus)].filter(Boolean).join(' · ')}</T>
           {[
             focus.details?.description,
@@ -1004,6 +1098,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           ].map((t, i) => (t ? <T key={i}>{t}</T> : null))}
           {focus.status === 'confirmed' && (
             <>
+              {focus.child_id&&focus.due_date&&<MoveDate date={focus.due_date} scroll={allowScroll} onMove={d=>moveItem(focus,d)}/>}
               {focus.category === 'Sınav' && focus.due_date && focus.due_date > today && (
                 <Btn
                   label="Çalışma planı öner"

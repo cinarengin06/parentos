@@ -75,7 +75,7 @@ function useRequest() {
     setError,
     feedback: (
       <>
-        {busy && <ActivityIndicator color="#0F2B4C" />}
+        {busy && <ActivityIndicator color={c.ink} />}
         {!!error && (
           <Text accessibilityRole="alert" style={s.error}>
             {error}
@@ -312,7 +312,7 @@ function Household({ owner }: { owner: string }) {
                     onPress={() => setGrade(n)}
                     style={[s.choice, n === grade && s.selected]}
                   >
-                    <Text style={n === grade ? s.cta : s.label}>{n}</Text>
+                    <Text style={n === grade ? [s.cta,{color:c.white}] : s.label}>{n}</Text>
                   </Pressable>
                 );
               })}
@@ -370,8 +370,8 @@ const styles = (c: ReturnType<typeof useColors>) =>
     },
     button: { backgroundColor: c.accent, padding: 16, borderRadius: 16, alignItems: 'center' },
     quiet: { backgroundColor: 'transparent' },
-    cta: { color: c.ink, fontFamily:'InterBold', fontSize: 17 },
-    link: { color: c.hero },
+    cta: { color: c.onAccent, fontFamily:'InterBold', fontSize: 17 },
+    link: { color: c.ink },
     dim: { opacity: 0.55 },
     row: { flexDirection: 'row', gap: 10 },
     choice: {

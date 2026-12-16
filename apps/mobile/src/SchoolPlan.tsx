@@ -1,0 +1,147 @@
+import React, {useState} from 'react';
+import {View} from 'react-native';
+import {Box, Btn, Field, Line, State, T, useColors} from './Design';
+import {readOriginal, canReadNotice, type InputMode} from './readNotice';
+import {requestGemini,supportsCloud} from './cloud';
+import {redactNotice} from '../../../packages/contracts/gemini';
+import {dayLabel,offset} from '../../../packages/contracts/calendar';
+import type {Row} from '../../../packages/contracts/semantic';
+import {blank,iso,localDraft,parseLines,schoolDay,types,weekdays,type Book,type Student} from './school';
+
+export function SchoolEditor({book,students,initial,today,demo,save}:{
+  book:Book;students:Student[];initial:string|null;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
+}){
+  const [id,pick]=useState(initial||students[0]?.id);
+  const p=students.find(x=>x.id===id);
+  if(!p)return <State text="Önce Aile bölümünden bir öğrenci ekle." />;
+  return <>
+    <Line wrap>{students.map(x=><Btn key={x.id} selected={x.id===id} label={x.display_name} on={()=>pick(x.id)}/>)}</Line>
+    <Editor key={id} {...{book,students,p,today,demo,save}}/>
+  </>;
+}
+function Editor({book,students,p,today,demo,save}:{
+  book:Book;students:Student[];p:Student;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
+}){
+  const s=book.schools[p.id]||blank(today);
+  const [school,setSchool]=useState(s.school),[teacher,setTeacher]=useState(s.teacher),[section,setSection]=useState(s.section);
+  const [from,setFrom]=useState(dayLabel(s.from)),[to,setTo]=useState(dayLabel(s.to));
+  const [weekly,choose]=useState(true),[busy,work]=useState(false),[error,fail]=useState('');
+  const [lessons,setLessons]=useState(s.lessons.map(l=>[weekdays[l.day],l.time,l.title,l.prep].join(' | ')).join('\n'));
+  const [events,setEvents]=useState(s.events.map(e=>[dayLabel(e.from),e.to===e.from?'':dayLabel(e.to),e.kind,e.title].join(' | ')).join('\n'));
+  const [raw,source]=useState(''),[status,message]=useState('');
+  const update=weekly?setLessons:setEvents;
+  async function load(mode:InputMode){
+    work(true);fail('');message('');
+    try{
+      const original=await readOriginal(mode,message);
+      try{if(original)source(original.text);}finally{original?.release?.();}
+    }catch{fail('Belge okunamadı. Daha net bir görsel veya metin kullan.');}
+    finally{work(false);message('');}
+  }
+  async function extract(){
+    work(true);fail('');message('Gemini takvimi düzenliyor…');
+    try{
+      const result=await requestGemini(redactNotice(raw,students.map(x=>x.display_name)),demo,weekly?'weekly':'academic');
+      if(!Array.isArray(result?.lines)||!result.lines.length)throw Error();
+      if(!result.lines.every((line:unknown)=>typeof line==='string'))throw Error();
+      update(result.lines.join('\n'));
+      source('');
+    }catch{fail('Gemini takvimi düzenleyemedi. Metni aşağıdaki biçimde elle düzenleyebilirsin.');}
+    finally{work(false);message('');}
+  }
+  async function commit(){
+    work(true);fail('');
+    try{
+      const start=iso(from),end=iso(to);
+      if(end<start)throw Error('Derslerin bitiş tarihi başlangıçtan önce olamaz.');
+      const data={school,section,teacher,from:start,to:end,lessons:parseLines(lessons,true).lessons,events:parseLines(events,false).events};
+      if(!await save({...book,schools:{...book.schools,[p.id]:data}}))throw Error('Program kaydedilemedi.');
+    }catch(e){fail(e instanceof Error?e.message:'Bilgileri kontrol et.');}
+    finally{work(false);}
+  }
+  const preview=React.useMemo(()=>{
+    try{
+      const parsed=parseLines(weekly?lessons:events,weekly);
+      return weekly ? parsed.lessons.map(l=>weekdays[l.day]+' · '+l.time+' · '+l.title+(l.prep?' — '+l.prep:''))
+        :parsed.events.map(e=>dayLabel(e.from)+(e.to!==e.from?' – '+dayLabel(e.to):'')+' · '+e.kind+' · '+e.title);
+    }catch(e){return e instanceof Error?e.message:'Satırları kontrol et.'}
+  },[weekly,lessons,events]);
+  const [expanded,expand]=useState(false);
+  return <>
+    <T kind="small">{p.display_name} · {p.grade_level}. sınıf · {demo?'Yalnızca bu oturumda saklanır.':'Bu cihazda şifreli saklanır.'}</T>
+    <Field label="Okul" value={school} onChangeText={setSchool}/>
+    <Field label="Şube" value={section} onChangeText={setSection}/>
+    <Field label="Sınıf öğretmeni" value={teacher} onChangeText={setTeacher}/>
+    <Line wrap>{['Ders programı','Akademik takvim'].map((label,i)=><Btn key={label} label={label} disabled={busy} selected={weekly===(i===0)} on={()=>{choose(i===0);fail('')}}/>)}</Line>
+    {weekly&&<>
+      <Field label="Ders başlangıcı · GG.AA.YYYY" value={from} onChangeText={setFrom}/>
+      <Field label="Ders bitişi · GG.AA.YYYY" value={to} onChangeText={setTo}/>
+    </>}
+    {canReadNotice()&&<Line wrap>{(['file','gallery','camera'] as const).map((mode,i)=><Btn key={mode} disabled={busy} label={['PDF / Dosya','Galeri','Kamera'][i]} on={()=>void load(mode)}/>)}</Line>}
+    <Field multiline label="Belgeden okunan metin veya yapıştır" value={raw} maxLength={20000} onChangeText={source}/>
+    {raw.trim().length>0?<>
+      <T kind="small">Aktarım seçili sekmedeki taslağı değiştirir. Kaydetmeden önce satırları kontrol et.</T>
+      {supportsCloud&&<>
+        <T kind="small">Gemini için kişisel bilgileri metinden çıkar. Yalnızca metin gönderilir.</T>
+        <Btn disabled={busy} label="Gemini ile düzenle" on={()=>void extract()}/>
+      </>}
+      <Btn disabled={busy} label="Cihazda düzenle" on={()=>{update(localDraft(raw,weekly));source('');fail('')}}/>
+    </>:null}
+    {!!status&&<State busy text={status}/>}
+    <T kind="small">{weekly?'Gün | Saat | Ders | İsteğe bağlı hazırlık. Son alan boşsa hazırlık listesine eklenmez.':'Başlangıç | Bitiş | Tür | Başlık. Tek günse bitişi boş bırak. Türler · '+types.join(', ')}</T>
+    <Field multiline autoCorrect={false} label={weekly?'Haftalık dersler':'Akademik tarihler'} value={weekly?lessons:events} onChangeText={update}
+      placeholder={weekly?'Pazartesi | 09:00 | Beden eğitimi | Spor çantasını hazırla':'12.01.2027 | | Toplantı | Veli toplantısı'}/>
+    {typeof preview==='string'?<State error text={preview}/>:preview.length>0&&<Box>
+      <T bold>Önizleme · {preview.length} {weekly?'ders':'kayıt'}</T>
+      {preview.slice(0,expanded?preview.length:4).map((line,i)=><T key={i} kind="small">{line}</T>)}
+      {preview.length>4&&<Btn compact label={expanded?'Daralt':'Tümünü göster'} on={()=>expand(!expanded)}/>}
+    </Box>}
+    <T kind="small">İki sekme birlikte kaydedilir. Silmek istediğin satırı kaldır. Öğrenci değiştirmeden önce kaydet.</T>
+    {!!error&&<State error text={error}/>}
+    {!!raw.trim()&&<Btn label="Okunan metni temizle" disabled={busy} on={()=>source('')}/>}
+    <Btn primary label="Onayla ve takvime kaydet" disabled={busy||!!raw.trim()} on={()=>void commit()}/>
+  </>;
+}
+
+export function SchoolDays({book,students,start,count,agenda=false}:{book:Book;students:Student[];start:string;count:number;agenda?:boolean}){
+  const c=useColors();
+  return <>{Array.from({length:count},(_,i)=>{
+    const date=offset(start,i), {h,items}=schoolDay(book,students,date);
+    if(agenda&&!h&&!items.some(x=>x.events.some(e=>e.from===date||date===start)))return null;
+    if(!h&&!items.some(x=>x.events.length||(!agenda&&x.lessons.length)))return null;
+    return <Box key={date}>
+      <T bold>{weekdays[(new Date(date).getUTCDay()+6)%7]} · {dayLabel(date)}</T>
+      {!!h&&<T color={c.danger} bold>{h}</T>}
+      {items.map(({p,events,lessons})=><React.Fragment key={p.id}>
+        {events.filter(e=>!agenda||date===start||e.from===date).map((e,j)=><T key={j} color={e.kind==='Tatil'?c.danger:c.ink}>{p.display_name} · {e.kind} · {e.title}{agenda&&e.to>date?' · '+dayLabel(e.to)+' sonuna kadar':''}</T>)}
+        {!agenda&&lessons.length>0&&<><T bold>{p.display_name} · Ders programı</T>
+          {lessons.map(l=><T key={l.time} kind="small">{l.time}   {l.title}</T>)}</>}
+      </React.Fragment>)}
+    </Box>;
+  })}</>;
+}
+
+export function Tomorrow({book,students,date,rows,save}:{book:Book;students:Student[];date:string;rows:Row[];save:(b:Book)=>Promise<boolean>}){
+  const {items}=schoolDay(book,students,date);
+  const tasks=new Map<string,string>();
+  for(const {p,lessons,events} of items){
+    for(const l of lessons)if(l.prep)tasks.set(p.id+'|'+l.prep,p.display_name+' · '+l.prep);
+    for(const e of events)if(e.from===date&&['Sınav','Gezi'].includes(e.kind))
+      tasks.set(p.id+'|'+e.title,p.display_name+' · '+e.title+' için hazırlan');
+  }
+  for(const r of rows)if(r.due_date===date&&['Sınav','Ödev','Ödeme','İzin','İzin ve onay','Malzeme','Proje'].includes(r.category)){
+    const child=students.find(p=>p.id===r.child_id);
+    tasks.set((r.child_id||'')+'|'+r.sanitized_text,(child?child.display_name+' · ':'')+r.sanitized_text);
+  }
+  const done=book.date===date?book.done:[];
+  if(!tasks.size)return null;
+  return <Box>
+    <T kind="section">Yarın için hazır mıyız?</T>
+    <T kind="small">{dayLabel(date)} · {[...tasks.keys()].filter(k=>done.includes(k)).length}/{tasks.size} hazır</T>
+    {[...tasks].map(([k,label])=>{
+      const checked=done.includes(k);
+      return <Btn key={k} selected={checked} icon={checked?'checkmark-circle':'ellipse-outline'} label={label}
+        on={()=>void save({...book,date,done:checked?done.filter(v=>v!==k):[...done,k]})}/>;
+    })}
+  </Box>;
+}
