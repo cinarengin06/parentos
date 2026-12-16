@@ -1,11 +1,18 @@
 import { Archive } from './Archive';
 import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, ScrollView, Pressable, AppState, Platform, RefreshControl } from 'react-native';
+import { Image, View, Text, ScrollView, Pressable, AppState, Platform, RefreshControl } from 'react-native';
 import { Btn, T, Box, State, Sheet, Line, Field, useColors, glyphs } from './Design';
 import { Glyph } from './Glyph';
 import { Growth, sampleJournal, type Journal } from './Growth';
 import { Inbox } from './Inbox';
+import { Radar } from './Radar';
+import { requireOptionalNativeModule } from 'expo';
+import { sharedText } from '../../../packages/contracts/incoming';
+const receiver = Platform.OS === 'web' ? null :
+  requireOptionalNativeModule<{incoming?: () => Promise<string|null>}>('NoticeReader');
 import { MonthView } from './MonthView';
+import { briefEnabled, syncBrief } from './reminders';
+import { briefs } from '../../../packages/contracts/brief';
 import { cancelReminder, scheduleReminder, scheduled, clearReminders } from './reminders';
 import {
   familyWeek,
@@ -171,6 +178,30 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
     [deferred, defer] = useState(0);
   const name = (id?: string | null) => profiles.find((p) => p.id === id)?.display_name;
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
+  const [incoming, pending] = useState<string>();
+  const [morning, setMorning] = useState(false);
+  const reading = useRef(false);
+  useEffect(() => {
+    if (!loaded || incoming || !receiver?.incoming) return;
+    const receive = async () => {
+      if (reading.current) return;
+      reading.current = true;
+      try {
+        const raw = await receiver?.incoming?.();
+        if (raw != null) {
+          pending(sharedText(raw).text);
+          setTab(2);
+        }
+      } catch {
+        say('Paylaşım okunamadı. Tek bir metin, görsel veya PDF paylaş.');
+      } finally { reading.current = false; }
+    };
+    void receive();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') void receive();
+    });
+    return () => sub.remove();
+  }, [loaded,incoming]);
   function go(n: number) {
     setTab(n);
     dialog('');
@@ -208,6 +239,8 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           stale = ids.filter((id) => !list.some((r) => r.id === id && r.status === 'confirmed'));
         await Promise.all(stale.map(cancelReminder));
         setAlarms(ids.filter((id) => !stale.includes(id)));
+        setMorning(briefEnabled());
+        if (briefEnabled()) await syncBrief(list);
       } catch {
         say('Bildirim ayarları okunamadı.');
       }
@@ -429,59 +462,31 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
   const todayView = (
     <>
       <Line>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 26, fontWeight: '800', letterSpacing: -1, color: c.green }}>
-            parentOS<Text style={{ color: c.gold }}>.</Text>
-          </Text>
+        <View style={{flex:1}}>
+          <T kind="title">{new Date(now+10800000).getUTCHours()<12?'Günaydın':'Merhaba'}{familyName && familyName!=='Ailem'?', '+familyName:''}</T>
+          <T color={c.muted} kind="small">{count?count+' iş seni bekliyor.':'Bugün için bekleyen iş yok.'}</T>
         </View>
-        {icon('notifications-outline', () => dialog('Hatırlatmalar'), 'Bildirimler')}
-        {icon('person-circle-outline', () => go(4), 'Profil ayarları')}
+        {icon('notifications-outline',()=>dialog('Hatırlatmalar'),'Bildirimler')}
       </Line>
-      <View style={{ gap: 4 }}>
-        <T kind="small" bold color={c.muted}>
-          {tr(today, { weekday: 'long', day: 'numeric', month: 'long' }).toLocaleUpperCase('tr')}
-        </T>
-        <T kind="title">
-          {new Date(now + 10800000).getUTCHours() < 12 ? 'Günaydın' : 'Merhaba'}
-          {familyName && familyName !== 'Ailem' ? ', ' + familyName : ''}.
-        </T>
-        <T color={c.muted}>
-          {name(active) ? name(active) + ' için bugüne bakalım.' : 'Ailenin haftasına birlikte bakalım.'}
-        </T>
-      </View>
-      <Line>
-        {studentButton}
-        {demo && (
-          <T kind="small" color={c.gold}>
-            Deneme · Kalıcı değil
-          </T>
-        )}
-      </Line>
-      <Box tone="hero">
+      <View style={{width:'100%',aspectRatio:3.1,borderRadius:24,overflow:'hidden'}}><Image source={require('../assets/school.jpg')} style={{width:'100%',height:'100%'}}/></View>
+      <View style={{marginTop:-42,marginHorizontal:8,backgroundColor:c.surface,borderRadius:20,padding:12}}>
         <Line>
-          <Glyph name={count ? 'time-outline' : 'checkmark-circle'} size={36} color={c.inverse} />
-          <View style={{ flex: 1 }}>
-            <T bold color={c.white}>
-              {count ? count + ' kayıt bekliyor' : 'Her şey kontrol altında.'}
-            </T>
-            <T kind="small" color={c.inverse}>
-              {count
-                ? [
-                    urgent.filter(overdue).length ? urgent.filter(overdue).length + ' geciken' : '',
-                    urgent.filter((r) => onDay(r, today)).length
-                      ? urgent.filter((r) => onDay(r, today)).length + ' bugün'
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') + '.'
-                : 'Bugün için bekleyen iş yok.'}{' '}
-              {week.upcoming ? 'Gelecek hafta ' + week.upcoming + ' kayıt var.' : ''}
-            </T>
-          </View>
+          <View style={{flex:1}}><T kind="section">Bugün</T><T kind="small">{tr(today,{day:'numeric',month:'long',weekday:'short'})}</T></View>
+          {studentButton}
         </Line>
-      </Box>
-      {heading('Öncelikli görevler', 'Tümü →', () => calendar())}
-      {list(urgent.slice(0, 3), 'Bugün tamamlaman gereken bir iş yok.')}
+      </View>
+      <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>
+        {['Ödev','Sınav','Etkinlik','Ödeme'].map((k,i)=>{
+          const total=open.filter(r=>r.category===k).length;
+          return <Pressable key={k} accessibilityRole="button" accessibilityLabel={total+' bekleyen '+k}
+            onPress={()=>{calendar();category(k)}} style={{flex:1,minWidth:65,backgroundColor:c.surface,borderRadius:17,paddingVertical:12,alignItems:'center',gap:3}}>
+            <Glyph name={glyphs[k]} size={23} color={['#4459A9','#985008','#B44032','#94511E'][i]}/>
+            <T kind="section">{total}</T><T kind="tiny" bold>{k}</T>
+          </Pressable>
+        })}
+      </View>
+      {heading('Bugünün planı', 'Tümü →', () => calendar())}
+      {list([...urgent].sort((a,b)=>(a.due_date||'').localeCompare(b.due_date||'')||(a.details?.time||'99').localeCompare(b.details?.time||'99')).slice(0, 4), 'Bugün tamamlaman gereken bir iş yok.')}
       {heading('Önümüzdeki 7 gün', 'Takvime git', () => {
         go(1);
         view('Ay');
@@ -495,6 +500,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
         report(true);
       })}
       {list(soon.slice(0, 3), 'Önümüzdeki altı günde tarihli iş yok.')}
+      <Btn label="Fırsat radarı" icon="compass-outline" on={()=>dialog('Fırsat radarı')} />
       {open.some((r) => !r.due_date) && (
         <Btn
           label={open.filter((r) => !r.due_date).length + ' tarihsiz kayıt'}
@@ -591,14 +597,14 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
     <>
       <Line>
         <View style={{ flex: 1 }}>
-          <T kind="title">Takvim</T>
+          <T kind="title">{kind==='Ödeme'?'Ödemeler':kind==='Ödev'?'Ödevler':'Aile takvimi'}</T>
         </View>
         {studentButton}
         {icon(
           'add-circle',
           () => {
             create(true);
-            edit([{ title: '', date: day, category: 'Hatırlatma', child_id: active }]);
+            edit([{ title: '', date: day, category: categories.find(k=>k===kind) || 'Hatırlatma', child_id: active }]);
             top();
           },
           'Görev ekle',
@@ -609,6 +615,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           <Btn key={p} label={p} selected={period === p} on={() => view(p)} />
         ))}
       </Line>
+      {!!kind && <Line wrap>{['Bekleyen','Tamamlanan'].map(k=><Btn key={k} selected={filter===k} label={k} on={()=>{status(k);view('Ajanda')}}/>)}</Line>}
       {period === 'Ay' ? (
         <MonthView
           key={active || 'family'}
@@ -671,7 +678,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
       </>
     ) : (
       <>
-        <T kind="title">Aile</T>
+        <Line><Glyph name="people-outline" color={c.accent} size={30}/><T kind="title">Aile</T></Line>
         <T>
           {familyName || 'Ailem'} · {profiles.length} öğrenci
         </T>
@@ -735,7 +742,9 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
     );
   const profileView = (
     <>
-      <T kind="title">Profil</T>
+      <Line><Glyph name="person-circle" size={42} color={c.accent}/><T kind="title">Profil ve ayarlar</T></Line>
+      {demo && <T color={c.gold}>Deneme kayıtları bu oturumda saklanır.</T>}
+      <Btn label="Fırsat radarı" icon="compass-outline" on={()=>dialog('Fırsat radarı')}/>
       <Box>
         <T bold>{demo ? 'Deneme modu' : familyName || 'Aile hesabı'}</T>
         <T>
@@ -811,6 +820,8 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {tab === 2 && loaded ? (
         <Inbox
+          incoming={incoming}
+          clearIncoming={() => pending(undefined)}
           owner={owner}
           profiles={profiles}
           active={active}
@@ -863,28 +874,31 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           borderColor: c.border,
         }}
       >
-        {tabs.map((t, i) => (
+        {[0,2,1,3,4].map(i => (
           <Pressable
-            key={t}
+            key={i}
             accessibilityRole="tab"
             accessibilityState={{ selected: i === tab }}
-            accessibilityLabel={i === 2 ? 'Smart Inbox' : t}
+            accessibilityLabel={i === 2 ? 'Smart Inbox' : tabs[i]}
             onPress={() => {
               if (tab !== i) go(i);
               else top();
             }}
-            style={{ flex: 1, gap: 3, alignItems: 'center', justifyContent: 'center', minHeight: 52 }}
+            style={{ flex:1,marginHorizontal:4,borderRadius:19,backgroundColor:tab===i?c.accent:'transparent',gap:3,alignItems:'center',justifyContent:'center',minHeight:54 }}
           >
             <Glyph name={icons[i]} color={tab === i ? c.green : c.muted} size={23} />
             <T kind="tiny" bold={tab === i} color={tab === i ? c.green : c.muted}>
-              {t}
+              {tabs[i]}
             </T>
           </Pressable>
         ))}
       </View>
       {!!sheet && (
         <Sheet title={sheet} close={() => dialog('')}>
-          {sheet === 'Öğrenci seç' ? (
+          {sheet === 'Fırsat radarı' ? (
+            <Radar today={today} grade={profiles.find(p=>p.id===active)?.grade_level}
+              add={(title,date)=>{go(1);create(true);edit([{title,date:date||today,category:'Hatırlatma',child_id:active}]);}}/>
+          ) : sheet === 'Öğrenci seç' ? (
             <>
               {[{ id: null, display_name: 'Aile geneli' }, ...profiles].map((p) => (
                 <Btn
@@ -949,6 +963,15 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
                   ? 'Deneme modunda bildirim gönderilmez.'
                   : 'Her kayıt için kendi cihazında hatırlatma açabilirsin.'}
               </T>
+              <Box>
+                <T bold>Sabah özeti · 08.00</T>
+                <T>Bugünün işleri ve yarının hazırlıkları. İstanbul saatine göre önümüzdeki 14 gün için planlanır. Plan yenilendikçe güncellenir.</T>
+                {briefs(rows,now).slice(0,2).map(b=><T key={b.day}>{dayLabel(b.day)} · {b.due} iş, {b.next} hazırlık</T>)}
+                {!demo && Platform.OS!=='web' && <Btn disabled={busy} label={morning?'Sabah özetini kapat':'Sabah özetini aç'} on={()=>run(async()=>{
+                  if(await syncBrief(rows,!morning)) setMorning(!morning);
+                  else {dialog('');say('Bildirim izni gerekiyor. Cihaz ayarlarından açabilirsin.');}
+                })}/>}
+              </Box>
               {list(
                 rows.filter((r) => alarms.includes(r.id)),
                 'Planlanmış hatırlatma yok.',
@@ -959,6 +982,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
                   on={() =>
                     run(async () => {
                       if (!demo) await clearReminders();
+                      setMorning(false);
                       setAlarms([]);
                     })
                   }

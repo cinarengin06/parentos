@@ -83,7 +83,7 @@ export function MonthView({
                   <Text
                     style={{
                       fontSize: 15,
-                      fontWeight: '600',
+                      fontFamily: 'InterBold',
                       color: chosen ? 'white' : day.startsWith(month) ? c.ink : c.muted,
                     }}
                   >
@@ -94,7 +94,7 @@ export function MonthView({
                       css.dot,
                       {
                         backgroundColor:
-                          mark === 2 ? '#D06928' : mark ? (chosen ? 'white' : '#147766') : 'transparent',
+                          mark === 2 ? '#D06928' : mark ? (chosen ? 'white' : '#0F2B4C') : 'transparent',
                       },
                     ]}
                   />
@@ -136,7 +136,7 @@ const styles = (c: ReturnType<typeof useColors>) =>
     bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     arrow: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
     big: { fontSize: 30, color: c.green },
-    title: { fontSize: 19, fontWeight: '700', color: c.ink },
+    title: { fontSize: 19, fontFamily: 'Nunito', color: c.ink },
     week: { flex: 1, textAlign: 'center', fontSize: 12, color: c.muted, paddingVertical: 7 },
     day: {
       flex: 1,
@@ -150,5 +150,5 @@ const styles = (c: ReturnType<typeof useColors>) =>
     active: { backgroundColor: c.hero },
     dot: { height: 5, width: 5, borderRadius: 3 },
     jump: { paddingVertical: 13, paddingHorizontal: 3 },
-    key: { fontSize: 13, color: c.green, fontWeight: '600' },
+    key: { fontSize: 13, color: c.green, fontFamily: 'InterBold' },
   });

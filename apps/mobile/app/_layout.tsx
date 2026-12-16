@@ -1,8 +1,16 @@
 import { Stack } from 'expo-router';
+import { useFonts } from 'expo-font';
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '../src/supabase';
 export default function Layout() {
+  const [loaded, error] = useFonts({
+    ...Ionicons.font,
+    Nunito: require('@expo-google-fonts/nunito/800ExtraBold/Nunito_800ExtraBold.ttf'),
+    Inter: require('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf'),
+    InterBold: require('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
+  });
   useEffect(() => { const update = (state: string) => { if(state === 'active') supabase.auth.startAutoRefresh(); else supabase.auth.stopAutoRefresh(); }; update(AppState.currentState); const sub=AppState.addEventListener('change',update); return ()=>{sub.remove();supabase.auth.stopAutoRefresh();}; }, []);
-  return <Stack screenOptions={{headerShown:false}}/>;
+  return loaded || error ? <Stack screenOptions={{headerShown:false}}/> : null;
 }

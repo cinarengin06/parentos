@@ -1,4 +1,6 @@
 import { useColors } from '../src/Design';
+import { Welcome } from '../src/Welcome';
+import * as SecureStore from 'expo-secure-store';
 import { clearReminders } from '../src/reminders';
 import { Planner, demoStore } from '../src/Planner';
 import { FamilyPlanner } from '../src/FamilyPlanner';
@@ -73,7 +75,7 @@ function useRequest() {
     setError,
     feedback: (
       <>
-        {busy && <ActivityIndicator color="#186553" />}
+        {busy && <ActivityIndicator color="#0F2B4C" />}
         {!!error && (
           <Text accessibilityRole="alert" style={s.error}>
             {error}
@@ -87,6 +89,14 @@ function Login() {
   const c = useColors(),
     s = styles(c);
   const [demo, setDemo] = useState(false);
+  const [intro, setIntro] = useState(()=>{
+    try {return Platform.OS==='web' ? !globalThis.localStorage?.getItem('intro.v1') : !SecureStore.getItem('intro.v1');}
+    catch {return true;}
+  });
+  function finish(){
+    setIntro(false);
+    try {if(Platform.OS==='web')globalThis.localStorage?.setItem('intro.v1','done');else SecureStore.setItem('intro.v1','done');}catch{}
+  }
   const [store] = useState(demoStore);
   const [email, setEmail] = useState(''),
     [code, setCode] = useState(''),
@@ -116,15 +126,16 @@ function Login() {
       if (error || !data.session) throw error;
     }, 'Kod doğrulanamadı. Bağlantını kontrol et ve en son gelen kodu kullan.');
   if (demo) return <Planner demo store={store} exit={() => setDemo(false)} />;
+  if (intro && !sent) return <Welcome finish={finish} demo={()=>{finish();setDemo(true)}}/>;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
-      <Text style={s.brand}>parentOS.</Text>
+      <Text style={s.brand}>Parent<Text style={{color:c.accent}}>OS</Text></Text>
       <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'ParentOS’a hoş geldin'}</Text>
       <Text style={s.body}>
         {sent
           ? sent +
             ' adresine gelen bağlantıyı bu telefonda aç. E-postada kod varsa aşağıya girebilirsin.'
-          : 'Ailene özel alanı açmak için e-posta adresini doğrula.'}
+          : 'Giriş yapmak veya yeni hesap oluşturmak için e-posta adresini doğrula.'}
       </Text>
       {sent ? (
         <>
@@ -343,11 +354,11 @@ const styles = (c: ReturnType<typeof useColors>) =>
   StyleSheet.create({
     page: { flex: 1, backgroundColor: c.bg },
     content: { padding: 24, gap: 14, width: '100%', maxWidth: 520, alignSelf: 'center' },
-    brand: { fontWeight: '800', fontSize: 23, color: c.green, marginBottom: 24 },
+    brand: { fontFamily: 'Nunito', fontSize: 23, color: c.green, marginBottom: 24 },
     accent: { color: c.gold },
-    title: { fontSize: 32, fontWeight: '700', letterSpacing: -1, color: c.ink },
+    title: { fontSize: 32, fontFamily: 'Nunito', letterSpacing: -1, color: c.ink },
     body: { fontSize: 17, lineHeight: 25, color: c.muted },
-    label: { fontSize: 16, fontWeight: '600', color: c.ink },
+    label: { fontSize: 16, fontFamily: 'InterBold', color: c.ink },
     input: {
       backgroundColor: c.surface,
       borderWidth: 1,
@@ -357,9 +368,9 @@ const styles = (c: ReturnType<typeof useColors>) =>
       padding: 16,
       fontSize: 18,
     },
-    button: { backgroundColor: c.hero, padding: 16, borderRadius: 16, alignItems: 'center' },
+    button: { backgroundColor: c.accent, padding: 16, borderRadius: 16, alignItems: 'center' },
     quiet: { backgroundColor: 'transparent' },
-    cta: { color: 'white', fontWeight: '700', fontSize: 17 },
+    cta: { color: c.ink, fontFamily:'InterBold', fontSize: 17 },
     link: { color: c.hero },
     dim: { opacity: 0.55 },
     row: { flexDirection: 'row', gap: 10 },
@@ -374,6 +385,6 @@ const styles = (c: ReturnType<typeof useColors>) =>
     selected: { backgroundColor: c.hero },
     group: { gap: 14 },
     card: { padding: 22, borderRadius: 22, gap: 6, backgroundColor: c.sage },
-    person: { fontSize: 23, fontWeight: '700', color: c.ink },
+    person: { fontSize: 23, fontFamily: 'Nunito', color: c.ink },
     error: { color: c.danger, fontSize: 16 },
   });

@@ -1,6 +1,6 @@
 import React, { type ReactNode } from 'react';
 import {
-  useColorScheme,
+
   View,
   Text,
   Pressable,
@@ -10,41 +10,19 @@ import {
   ActivityIndicator,
   type TextInputProps,
 } from 'react-native';
+import tokens from './design-tokens.json';
 import { Glyph } from './Glyph';
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 },
   radius = { control: 14, card: 20, pill: 40 };
+const colors = tokens.colors;
 export const light = {
-  bg: '#F6F5EF',
-  surface: '#FFFFFF',
-  ink: '#25312D',
-  green: '#284D46',
-  muted: '#586860',
-  sage: '#DEEBE1',
-  border: '#D8E2D9',
-  accent: '#E9B875',
-  gold: '#865313',
-  sand: '#FFF0D8',
-  danger: '#973723',
-  hero: '#204E41',
-  white: '#FFFFFF',
-  inverse: '#E0EEE5',
-  secondary: '#A8C4B5',
+  bg:colors.background, surface:colors.surface, ink:colors.primary, green:colors.primary,
+  muted:'#52647A', sage:colors.muted, border:'#E7DBD0', accent:colors.accent,
+  gold:'#91421F', sand:'#FFE6CF', danger:'#A12827', hero:colors.primary,
+  white:'#FFFFFF', inverse:'#FFF4E6', secondary:colors.peach, sunshine:colors.sunshine
 };
-export const dark = {
-  ...light,
-  bg: '#111D1A',
-  surface: '#1C2B26',
-  ink: '#F5F6F0',
-  green: '#AFDCC4',
-  muted: '#B7C9BF',
-  sage: '#2A463C',
-  border: '#40544B',
-  gold: '#F7C783',
-  sand: '#49371E',
-  danger: '#FFB8A5',
-  hero: '#234E42',
-};
-export const useColors = () => (useColorScheme() === 'dark' ? dark : light);
+export const dark = light;
+export const useColors = () => light;
 export const glyphs: Record<string, string> = {
   Sınav: 'school-outline',
   Ödev: 'clipboard-outline',
@@ -78,7 +56,7 @@ export function T({
         fontSize: scale[kind],
         lineHeight: Math.round(scale[kind] * 1.35),
         color: color || c.ink,
-        fontWeight: heading ? '800' : bold ? '600' : '400',
+        fontFamily: heading ? 'Nunito' : bold ? 'InterBold' : 'Inter',
         letterSpacing: heading ? -0.45 : 0,
         flexShrink: 1,
       }}
@@ -90,7 +68,7 @@ export function T({
 export function Box({ children, tone = 'surface' }: { children: ReactNode; tone?: keyof typeof light }) {
   const c = useColors();
   return (
-    <View style={{ backgroundColor: c[tone], gap: 10, padding: space.lg, borderRadius: radius.card }}>
+    <View style={{ backgroundColor: c[tone], gap: 10, padding: space.lg, borderRadius: radius.card, borderWidth:1, borderColor:tone==='surface'?c.border:'transparent' }}>
       {children}
     </View>
   );
@@ -122,8 +100,8 @@ export function Btn({
   compact?: boolean;
 }) {
   const c = useColors(),
-    active = primary || selected,
-    color = active ? c.white : c.green;
+
+    color = selected && !primary ? c.white : c.green;
   return (
     <Pressable
       accessibilityRole="button"
@@ -132,9 +110,9 @@ export function Btn({
       disabled={disabled}
       onPress={on}
       style={({ pressed }) => ({
-        backgroundColor: active ? c.hero : compact ? 'transparent' : c.sage,
+        backgroundColor: primary ? c.accent : selected ? c.hero : compact ? 'transparent' : c.sage,
         opacity: disabled ? 0.5 : pressed ? 0.72 : 1,
-        borderRadius: radius.control,
+        borderRadius: tokens.radius.button,
         minHeight: 48,
         paddingVertical: 9,
         paddingHorizontal: compact ? 6 : 13,
@@ -172,7 +150,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
           minHeight: props.multiline ? 108 : 48,
           textAlignVertical: props.multiline ? 'top' : 'center',
           color: c.ink,
-          fontSize: 16,
+          fontSize: 16, fontFamily:'Inter',
         }}
       />
     </View>

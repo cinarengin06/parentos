@@ -172,7 +172,7 @@ export function Growth({
   }
   const feedback = (
     <>
-      {busy && <ActivityIndicator color="#166456" />}
+      {busy && <ActivityIndicator color="#0F2B4C" />}
       {!!message && (
         <Text accessibilityRole="alert" style={s.note}>
           {message}
@@ -351,7 +351,7 @@ export function Growth({
               s.tile,
               {
                 backgroundColor: c.bg === '#111D1A' ? c.sage : areas[a].color,
-                borderColor: domain === a ? '#186856' : 'transparent',
+                borderColor: domain === a ? '#0F2B4C' : 'transparent',
               },
             ]}
           >
@@ -448,9 +448,9 @@ const styles = (c: ReturnType<typeof useColors>) =>
       maxWidth: '100%',
     },
     chosen: { backgroundColor: c.hero },
-    chipText: { color: c.green, fontWeight: '600', fontSize: 15, lineHeight: 21 },
-    title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.9, color: c.ink },
-    label: { fontSize: 17, fontWeight: '700', color: c.ink },
+    chipText: { color: c.green, fontFamily: 'InterBold', fontSize: 15, lineHeight: 21 },
+    title: { fontSize: 28, fontFamily: 'Nunito', letterSpacing: -0.9, color: c.ink },
+    label: { fontSize: 17, fontFamily: 'Nunito', color: c.ink },
     body: { fontSize: 15, lineHeight: 22, color: c.muted },
     field: {
       backgroundColor: c.surface,
@@ -462,8 +462,8 @@ const styles = (c: ReturnType<typeof useColors>) =>
       padding: 15,
     },
     idea: { backgroundColor: c.hero, gap: 8, padding: 20, borderRadius: 20 },
-    question: { fontSize: 20, lineHeight: 27, fontWeight: '600', color: 'white' },
-    kicker: { fontSize: 14, color: c.green, fontWeight: '700' },
+    question: { fontSize: 20, lineHeight: 27, fontFamily: 'InterBold', color: 'white' },
+    kicker: { fontSize: 14, color: c.green, fontFamily: 'Nunito' },
     text: { fontSize: 17, lineHeight: 24, color: c.ink },
     card: {
       backgroundColor: c.surface,
@@ -473,5 +473,5 @@ const styles = (c: ReturnType<typeof useColors>) =>
       gap: 8,
       borderLeftWidth: 7,
     },
-    note: { color: c.danger, fontSize: 14, fontWeight: '600' },
+    note: { color: c.danger, fontSize: 14, fontFamily: 'InterBold' },
   });

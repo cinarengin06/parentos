@@ -1,0 +1,32 @@
+{
+  "colors": {
+    "primary": "#0F2B4C",
+    "accent": "#FF6F61",
+    "peach": "#FFB27D",
+    "sunshine": "#FFD166",
+    "background": "#FFF4E6",
+    "muted": "#E9EEF6",
+    "surface": "#FFFFFF",
+    "text": "#0F2B4C",
+    "actionText": "#0F2B4C"
+  },
+  "fonts": {
+    "heading": "Nunito",
+    "body": "Inter"
+  },
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    32,
+    40
+  ],
+  "radius": {
+    "card": 20,
+    "button": 16
+  },
+  "minTouchTarget": 48
+}

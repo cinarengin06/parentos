@@ -8,24 +8,56 @@
 
 /* Begin PBXBuildFile section */
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		14087129C0BD70BF8E584847 /* NoticeReaderModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C515D27E5BB47DCA6FAA2FD /* NoticeReaderModule.swift */; };
 		35F4545AE23131DACD640A31 /* libPods-ParentOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7166DA033FAC6175E01C8783 /* libPods-ParentOS.a */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
 		9EA1AF5230A813BC27842E23 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F1C3BE3BCEBEF4C62F89A982 /* PrivacyInfo.xcprivacy */; };
+		AD011E574893E36051D85733 /* ParentOSShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 05EA72F8BE3C70671F8FF905 /* ParentOSShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
+		E694B0F56AF71F5058EDAE13 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 917BE8EB994661A350B55F02 /* Foundation.framework */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
+		F1F0C60C3490DA447D074602 /* ShareController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EADCCE884EBDA5884065E750 /* ShareController.swift */; };
 		FECACE86BF242E31B7A0BF7A /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B21B3094CB3C5A5D475C336 /* ExpoModulesProvider.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		73CEC61C68060AAFB6D5AA7A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 178619EA57D240F4AD43DE4A;
+			remoteInfo = ParentOSShare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		DD919CECC5CEC5124A889B26 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AD011E574893E36051D85733 /* ParentOSShare.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		05EA72F8BE3C70671F8FF905 /* ParentOSShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ParentOSShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07F961A680F5B00A75B9A /* ParentOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ParentOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = ParentOS/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = ParentOS/Info.plist; sourceTree = "<group>"; };
 		1B21B3094CB3C5A5D475C336 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-ParentOS/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		3C515D27E5BB47DCA6FAA2FD /* NoticeReaderModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NoticeReaderModule.swift; path = "../../modules/notice-reader/ios/NoticeReaderModule.swift"; sourceTree = "<group>"; };
 		5E15AD9CCE266D0E72F066A2 /* Pods-ParentOS.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ParentOS.debug.xcconfig"; path = "Target Support Files/Pods-ParentOS/Pods-ParentOS.debug.xcconfig"; sourceTree = "<group>"; };
 		7166DA033FAC6175E01C8783 /* libPods-ParentOS.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ParentOS.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		917BE8EB994661A350B55F02 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		9B8B74140D5AB5B7B209DFB4 /* Pods-ParentOS.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ParentOS.release.xcconfig"; path = "Target Support Files/Pods-ParentOS/Pods-ParentOS.release.xcconfig"; sourceTree = "<group>"; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = ParentOS/SplashScreen.storyboard; sourceTree = "<group>"; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
+		EADCCE884EBDA5884065E750 /* ShareController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareController.swift; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = ParentOS/AppDelegate.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* ParentOS-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "ParentOS-Bridging-Header.h"; path = "ParentOS/ParentOS-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -38,6 +70,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				35F4545AE23131DACD640A31 /* libPods-ParentOS.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5CDBF2158F0E341111406E6B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E694B0F56AF71F5058EDAE13 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -80,6 +120,7 @@
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
 				7166DA033FAC6175E01C8783 /* libPods-ParentOS.a */,
+				859406009A74681CD68E6384 /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -90,6 +131,16 @@
 				238B88C3CCB7C44FB354B98F /* ParentOS */,
 			);
 			name = ExpoModulesProviders;
+			sourceTree = "<group>";
+		};
+		73B79C1A388284B5EA63D936 /* Share */ = {
+			isa = PBXGroup;
+			children = (
+				EADCCE884EBDA5884065E750 /* ShareController.swift */,
+				3C515D27E5BB47DCA6FAA2FD /* NoticeReaderModule.swift */,
+			);
+			name = Share;
+			path = Share;
 			sourceTree = "<group>";
 		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
@@ -108,6 +159,7 @@
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				192E9761EA3C27132351D054 /* Pods */,
 				3FB6A7FDA0AE7277CC13313D /* ExpoModulesProviders */,
+				73B79C1A388284B5EA63D936 /* Share */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -118,8 +170,17 @@
 			isa = PBXGroup;
 			children = (
 				13B07F961A680F5B00A75B9A /* ParentOS.app */,
+				05EA72F8BE3C70671F8FF905 /* ParentOSShare.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		859406009A74681CD68E6384 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				917BE8EB994661A350B55F02 /* Foundation.framework */,
+			);
+			name = iOS;
 			sourceTree = "<group>";
 		};
 		BB2F792B24A3F905000567C9 /* Supporting */ = {
@@ -140,6 +201,7 @@
 			buildPhases = (
 				08A4A3CD28434E44B6B9DE2E /* [CP] Check Pods Manifest.lock */,
 				5D249EC921A7F9242AF6D67B /* [Expo] Configure project */,
+				DD919CECC5CEC5124A889B26 /* Embed App Extensions */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
@@ -150,11 +212,29 @@
 			buildRules = (
 			);
 			dependencies = (
+				E85B84D7296BD3EA8B60DA8E /* PBXTargetDependency */,
 			);
 			name = ParentOS;
 			productName = ParentOS;
 			productReference = 13B07F961A680F5B00A75B9A /* ParentOS.app */;
 			productType = "com.apple.product-type.application";
+		};
+		178619EA57D240F4AD43DE4A /* ParentOSShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7747A8DD694BAEF529EA21ED /* Build configuration list for PBXNativeTarget "ParentOSShare" */;
+			buildPhases = (
+				F148CF1D1714D15538F46BC1 /* Sources */,
+				5CDBF2158F0E341111406E6B /* Frameworks */,
+				9CC9F243AEBE1E20BD43463F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ParentOSShare;
+			productName = ParentOSShare;
+			productReference = 05EA72F8BE3C70671F8FF905 /* ParentOSShare.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -184,6 +264,7 @@
 			projectRoot = "";
 			targets = (
 				13B07F861A680F5B00A75B9A /* ParentOS */,
+				178619EA57D240F4AD43DE4A /* ParentOSShare */,
 			);
 		};
 /* End PBXProject section */
@@ -197,6 +278,13 @@
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
 				9EA1AF5230A813BC27842E23 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9CC9F243AEBE1E20BD43463F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -336,7 +424,25 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F148CF1D1714D15538F46BC1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F1F0C60C3490DA447D074602 /* ShareController.swift in Sources */,
+				14087129C0BD70BF8E584847 /* NoticeReaderModule.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E85B84D7296BD3EA8B60DA8E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = ParentOSShare;
+			target = 178619EA57D240F4AD43DE4A /* ParentOSShare */;
+			targetProxy = 73CEC61C68060AAFB6D5AA7A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
@@ -412,6 +518,47 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
+		24C83BC606D0430795FFE8DC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Share/Share.entitlements;
+				DEVELOPMENT_TEAM = 97XD4532D2;
+				INFOPLIST_FILE = Share/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
+				PRODUCT_BUNDLE_IDENTIFIER = com.muratengin.parentos.dev.share;
+				PRODUCT_NAME = ParentOSShare;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SHARE_EXTENSION";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		27E974C91AD656AD7A5933A3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = Share/Share.entitlements;
+				DEVELOPMENT_TEAM = 97XD4532D2;
+				INFOPLIST_FILE = Share/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
+				PRODUCT_BUNDLE_IDENTIFIER = com.muratengin.parentos.dev.share;
+				PRODUCT_NAME = ParentOSShare;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SHARE_EXTENSION";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
@@ -548,6 +695,15 @@
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
 				13B07F951A680F5B00A75B9A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7747A8DD694BAEF529EA21ED /* Build configuration list for PBXNativeTarget "ParentOSShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				27E974C91AD656AD7A5933A3 /* Release */,
+				24C83BC606D0430795FFE8DC /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

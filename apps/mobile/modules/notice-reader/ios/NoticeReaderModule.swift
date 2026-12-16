@@ -1,4 +1,7 @@
+#if !SHARE_EXTENSION
 import ExpoModulesCore
+#endif
+import Security
 import PDFKit
 import Vision
 import ImageIO
@@ -15,14 +18,48 @@ private func recognize(_ image: CGImage) throws -> String {
   return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
 }
 
+func shareQuery() throws -> [String:Any] {
+  guard let group = Bundle.main.object(forInfoDictionaryKey: "ParentOSShareGroup") as? String else { throw ReaderError.invalid }
+  return [kSecClass as String:kSecClassGenericPassword, kSecAttrService as String:"ParentOS.incoming",
+          kSecAttrAccessGroup as String:group]
+}
+
+#if !SHARE_EXTENSION
 public class NoticeReaderModule: Module {
   public func definition() -> ModuleDefinition {
     Name("NoticeReader")
+    AsyncFunction("incoming") { () throws -> String? in
+      var query = try shareQuery()
+      query[kSecReturnAttributes as String] = true
+      query[kSecReturnData as String] = true
+      query[kSecMatchLimit as String] = kSecMatchLimitAll
+      var raw: CFTypeRef?
+      let status = SecItemCopyMatching(query as CFDictionary, &raw)
+      if status == errSecItemNotFound { return nil }
+      guard status == errSecSuccess, let items = raw as? [[String:Any]] else { throw ReaderError.invalid }
+      for item in items {
+        guard let id = item[kSecAttrAccount as String] as? String,
+              let data = item[kSecValueData as String] as? Data else { continue }
+        var key = try shareQuery()
+        key[kSecAttrAccount as String] = id
+        guard SecItemDelete(key as CFDictionary) == errSecSuccess else { continue }
+        if let created = item[kSecAttrCreationDate as String] as? Date, created.timeIntervalSinceNow < -86400 { continue }
+        return String(data:data,encoding:.utf8)
+      }
+      return nil
+    }
     AsyncFunction("read") { (uri: String, pdf: Bool) throws -> String in
       guard let url = URL(string: uri), url.isFileURL,
             let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
             url.resolvingSymlinksInPath().path.hasPrefix(cache.resolvingSymlinksInPath().path + "/")
       else { throw ReaderError.invalid }
+      return try readSharedFile(url, pdf)
+    }
+  }
+}
+#endif
+
+func readSharedFile(_ url: URL, _ pdf: Bool) throws -> String {
       if pdf {
         guard let doc = PDFDocument(url: url), !doc.isLocked, doc.pageCount > 0 else { throw ReaderError.invalid }
         guard doc.pageCount <= 6 else { throw ReaderError.tooLong }
@@ -43,6 +80,4 @@ public class NoticeReaderModule: Module {
       guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
             let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { throw ReaderError.invalid }
       return try recognize(image)
-    }
-  }
 }

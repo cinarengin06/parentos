@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.content.Intent
 import android.os.ParcelFileDescriptor
 import androidx.exifinterface.media.ExifInterface
 import com.google.android.gms.tasks.Tasks
@@ -19,17 +20,56 @@ import kotlin.math.max
 class NoticeReaderModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("NoticeReader")
+    AsyncFunction("incoming") {
+      val intent = appContext.currentActivity?.intent
+      if (intent == null || intent.action != Intent.ACTION_SEND) null
+      else {
+        intent.action = null
+        if (intent.type == "text/plain") {
+          requireNotNull(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)).toString()
+        } else {
+          val context = requireNotNull(appContext.reactContext)
+          val uri = requireNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+          require(uri.scheme == "content" && uri.authority?.startsWith(context.packageName) == false)
+          require(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+          val pdf = intent.type == "application/pdf"
+          require(pdf || intent.type?.startsWith("image/") == true)
+          val file = File.createTempFile("incoming-", if (pdf) ".pdf" else ".img", context.cacheDir)
+          try {
+            requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+              file.outputStream().use { output ->
+                val bytes = ByteArray(16384)
+                var total = 0L
+                while (true) {
+                  val count = input.read(bytes)
+                  if (count < 0) break
+                  total += count
+                  require(total <= 10485760)
+                  output.write(bytes,0,count)
+                }
+              }
+            }
+            readFile(file,pdf)
+          } finally { file.delete() }
+        }
+      }
+    }
     AsyncFunction("read") { uri: String, pdf: Boolean ->
       val cache = requireNotNull(appContext.reactContext).cacheDir.canonicalPath
       val file = File(requireNotNull(Uri.parse(uri).path)).canonicalFile
       require(file.path.startsWith(cache + File.separator) && file.length() in 1L..10485760L)
+      readFile(file,pdf)
+    }
+  }
+
+  private fun readFile(file: File, pdf: Boolean): String {
       val reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
       fun recognize(image: Bitmap, rotation: Int): String {
         try {
           return Tasks.await(reader.process(InputImage.fromBitmap(image, rotation))).text
         } finally { image.recycle() }
       }
-      try {
+      return try {
         if (pdf) {
           ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
             PdfRenderer(fd).use { doc ->
@@ -55,6 +95,5 @@ class NoticeReaderModule : Module() {
           recognize(requireNotNull(BitmapFactory.decodeFile(file.path, options)), rotation)
         }
       } finally { reader.close() }
-    }
   }
 }

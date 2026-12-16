@@ -1,11 +1,13 @@
 {
   "expo": {
     "name": "ParentOS",
+    "icon": "./assets/icon.png",
     "version": "1.2.0",
     "slug": "parentos",
     "scheme": "parentos",
     "plugins": [
       "expo-router",
+      ["expo-splash-screen", {"image":"./assets/splash-logo.png","imageWidth":160,"backgroundColor":"#0F2B4C"}],
       "expo-secure-store",
       "expo-notifications",
       [
@@ -21,6 +23,7 @@
       "bundleIdentifier": "com.parentos.app"
     },
     "android": {
+      "adaptiveIcon": {"foregroundImage":"./assets/adaptive-icon.png","backgroundColor":"#0F2B4C"},
       "versionCode": 3,
       "package": "com.parentos.app"
     },
@@ -29,6 +32,6 @@
       "android",
       "web"
     ],
-    "userInterfaceStyle": "automatic"
+    "userInterfaceStyle": "light"
   }
 }

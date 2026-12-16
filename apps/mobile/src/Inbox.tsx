@@ -1,5 +1,7 @@
 import { GeminiProvider, redactNotice } from '../../../packages/contracts/gemini';
 import { autoNotice } from '../../../packages/contracts/autoNotice';
+import { Glyph } from './Glyph';
+import { sharedText } from '../../../packages/contracts/incoming';
 import { overlaps, repeated, reviewNotice, weekdayOptions } from '../../../packages/contracts/review';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
@@ -45,6 +47,8 @@ type Draft = {
   idea: boolean;
 };
 type Props = {
+  incoming?: string;
+  clearIncoming: () => void;
   owner?: string;
   profiles: ChildProfile[];
   active: string | null;
@@ -88,7 +92,7 @@ function check(d: Draft, rows: Row[]) {
   };
   return { error, value, old };
 }
-export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: Props) {
+export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, demo, save, back, top }: Props) {
   const [preview, setPreview] = useState<string>();
   const [cloud, setCloud] = useState(false);
   const canAsk = supportsCloud && (demo || !!owner);
@@ -296,8 +300,21 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
     return (
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, gap: 14 }}>
         {header}
+        {incoming && <Box>
+          <T bold>Paylaşılan duyuru</T>
+          <T>{incoming.slice(0,180)}{incoming.length > 180 ? '…' : ''}</T>
+          {sharedText(incoming).linkOnly && <T>Yalnızca bağlantı geldi. Sayfa içeriği indirilmez. Duyuru metnini de ekleyebilirsin.</T>}
+          <Btn primary disabled={busy} label={input ? 'Taslağın yerine kullan' : 'Metni incelemeye al'} on={() => {
+            file.current?.release?.();
+            file.current = null;
+            setInput(incoming);
+            clearIncoming();
+          }} />
+          <Btn compact disabled={busy} label="Paylaşımı kaldır" on={clearIncoming} />
+        </Box>}
         <Box>
-          <View style={{ alignSelf: 'center' }}>
+          <View style={{ alignItems:'center',gap:10,padding:16,backgroundColor:c.bg,borderStyle:'dashed',borderColor:c.accent,borderWidth:1,borderRadius:18 }}>
+            <Glyph name="cloud-upload-outline" size={42} color={c.accent}/>
             <T kind="section">Okul duyurusu ekle</T>
           </View>
           <T color={c.muted}>
@@ -343,7 +360,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
         </Box>
         {status}
         {file.current && error && <Btn label="Yeniden dene" on={() => start()} />}
-        <T bold>Kim için?</T>
+        <T kind="section">Kim için?</T>
         {students(student, pick)}
         <Field
           label="Duyuru metni"
@@ -363,6 +380,10 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
           disabled={busy || !input.trim()}
           on={() => start()}
         />
+        <T kind="section">Son analizlerden</T>
+        {rows.some(r=>r.details?.sourceKey) ? rows.filter(r=>r.details?.sourceKey).slice(0,4).map(r=>
+          <Box key={r.id}><T bold>{r.sanitized_text}</T><T kind="small">{r.category} · {label(r.due_date)||'Tarihsiz'}</T></Box>
+        ) : <State text="Onayladığın duyuru kayıtları burada görünecek."/>}
         {demo && (
           <Btn
             compact
@@ -539,6 +560,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
         contentContainerStyle={{ padding: 18, gap: 12 }}
       >
         {header}
+        {!!incoming && <T>Yeni paylaşım bekliyor. Bu incelemeyi bitirince Yeni duyuru’ya dokun.</T>}
         <State
           text={cloud ? 'Gemini analizi · Onayını bekliyor' : 'Cihazda incelendi · Onayını bekliyor'}
         />
@@ -627,7 +649,7 @@ export function Inbox({ owner, profiles, active, rows, demo, save, back, top }: 
             ))}
           </>
         )}
-        <T kind="section">Aile planına eklenecekler</T>
+        <Line><Glyph name="checkmark-circle" color={c.accent} size={26}/><T kind="section">Plana eklenecekler · {items.length}</T></Line>
         {profiles.length > 1 && <>
           <T bold>Hangi çocuk için?</T>
           <Line wrap>{[...profiles,{id:null,display_name:'Aile geneli'}].map(p => <Btn key={p.id || 'family'} label={p.display_name}
