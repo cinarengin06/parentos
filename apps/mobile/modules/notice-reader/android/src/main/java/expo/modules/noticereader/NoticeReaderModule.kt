@@ -25,11 +25,16 @@ class NoticeReaderModule : Module() {
       if (intent == null || intent.action != Intent.ACTION_SEND) null
       else {
         intent.action = null
-        if (intent.type == "text/plain") {
-          requireNotNull(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)).toString()
+        val clip = intent.clipData
+        val sharedText = (intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+          ?: if (clip != null && clip.itemCount > 0) clip.getItemAt(0).text?.toString() else null)
+          ?.trim()?.takeIf { it.isNotEmpty() }
+        if (intent.type?.startsWith("text/") == true) {
+          requireNotNull(sharedText).take(20000)
         } else {
           val context = requireNotNull(appContext.reactContext)
-          val uri = requireNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+          val uri = requireNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            ?: if (clip != null && clip.itemCount > 0) clip.getItemAt(0).uri else null)
           require(uri.scheme == "content" && uri.authority?.startsWith(context.packageName) == false)
           require(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
           val pdf = intent.type == "application/pdf"

@@ -21,24 +21,43 @@ final class ShareController: UIViewController {
     view.addSubview(stack)
     NSLayoutConstraint.activate([stack.centerYAnchor.constraint(equalTo:view.centerYAnchor),
       stack.centerXAnchor.constraint(equalTo:view.centerXAnchor),stack.widthAnchor.constraint(equalTo:view.widthAnchor,multiplier:0.85)])
-    guard let item = extensionContext?.inputItems.first as? NSExtensionItem,
-          let provider = item.attachments?.first else { return complete(nil) }
+    let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
+    let providers = items.flatMap { $0.attachments ?? [] }
+    Task {
+      var parts = items.compactMap { $0.attributedContentText?.string }
+      for provider in providers.prefix(6) {
+        if let text = await read(provider), !parts.contains(text) { parts.append(text) }
+      }
+      complete(String(parts.joined(separator: "\n\n").prefix(10000)))
+    }
+  }
+  private func read(_ provider: NSItemProvider) async -> String? {
+    for type in [UTType.url, .plainText] where provider.hasItemConformingToTypeIdentifier(type.identifier) {
+      let text: String? = await withCheckedContinuation { continuation in
+        provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { value, _ in
+          if let url = value as? URL {
+            continuation.resume(returning: ["https", "http"].contains(url.scheme?.lowercased() ?? "") ? url.absoluteString : nil)
+          } else {
+            continuation.resume(returning: value as? String ?? (value as? NSAttributedString)?.string)
+          }
+        }
+      }
+      if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return text }
+    }
     for type in [UTType.pdf, .image] where provider.hasItemConformingToTypeIdentifier(type.identifier) {
-      provider.loadFileRepresentation(forTypeIdentifier:type.identifier) { url,_ in
-        guard let url, let size = try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize,
-              (1...10485760).contains(size) else { return self.complete(nil) }
-        self.complete(try? readSharedFile(url,type == .pdf))
+      let text: String? = await withCheckedContinuation { continuation in
+        provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, _ in
+          guard let url, let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                (1...10485760).contains(size) else {
+            continuation.resume(returning: nil)
+            return
+          }
+          continuation.resume(returning: try? readSharedFile(url, type == .pdf))
+        }
       }
-      return
+      if let text { return text }
     }
-    let type = provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) ? UTType.url : .plainText
-    provider.loadItem(forTypeIdentifier:type.identifier,options:nil) { value,_ in
-      if let url = value as? URL {
-        self.complete(["https","http"].contains(url.scheme ?? "") ? url.absoluteString : nil)
-      } else {
-        self.complete(value as? String ?? (value as? NSAttributedString)?.string)
-      }
-    }
+    return nil
   }
   private func complete(_ raw: String?) {
     var saved = false
