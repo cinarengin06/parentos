@@ -3,11 +3,18 @@
     "name": "Planimo",
     "icon": "./assets/icon.png",
     "version": "1.2.0",
-    "slug": "planimo",
+    "slug": "parentos",
     "scheme": "parentos",
     "plugins": [
       "expo-router",
-      ["expo-splash-screen", {"image":"./assets/splash-logo.png","imageWidth":160,"backgroundColor":"#0F2B4C"}],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 160,
+          "backgroundColor": "#0F2B4C"
+        }
+      ],
       "expo-secure-store",
       "expo-notifications",
       [
@@ -17,13 +24,22 @@
           "cameraPermission": "Okul duyurusunun fotoğrafını çekmek için kamera erişimine izin ver.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Okula çıkmadan yerel hava durumunu göstermek için yaklaşık konumunu kullanabiliriz."
+        }
       ]
     ],
     "ios": {
       "bundleIdentifier": "com.parentos.app"
     },
     "android": {
-      "adaptiveIcon": {"foregroundImage":"./assets/adaptive-icon.png","backgroundColor":"#0F2B4C"},
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0F2B4C"
+      },
       "versionCode": 3,
       "package": "com.parentos.app"
     },
@@ -32,6 +48,12 @@
       "android",
       "web"
     ],
-    "userInterfaceStyle": "light"
+    "userInterfaceStyle": "light",
+    "extra": {
+      "eas": {
+        "projectId": "fc3300bf-f532-4773-ab60-aeab7d8d8c0c"
+      }
+    },
+    "owner": "shibashi-new"
   }
 }
