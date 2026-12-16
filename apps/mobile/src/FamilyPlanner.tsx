@@ -93,6 +93,11 @@ export function FamilyPlanner({
         if (error) throw error;
         return data;
       },
+      async invite(email){
+        const {data,error}=await supabase.rpc('invite_parent',{p_family:family,p_email:email});
+        if(error)throw error;
+        return data as string;
+      },
       async members() {
         const {
           data: { session },

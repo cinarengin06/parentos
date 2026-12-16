@@ -8,40 +8,41 @@ import {dayLabel,offset} from '../../../packages/contracts/calendar';
 import type {Row} from '../../../packages/contracts/semantic';
 import {blank,iso,localDraft,parseLines,schoolDay,types,weekdays,type Book,type Student} from './school';
 
-export function SchoolEditor({book,students,initial,today,demo,save}:{
-  book:Book;students:Student[];initial:string|null;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
+export function SchoolEditor({book,students,initial,today,demo,save,mode='weekly'}:{
+  mode?:'weekly'|'academic';book:Book;students:Student[];initial:string|null;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
 }){
   const [id,pick]=useState(initial||students[0]?.id);
   const p=students.find(x=>x.id===id);
   if(!p)return <State text="Önce Aile bölümünden bir öğrenci ekle." />;
   return <>
     <Line wrap>{students.map(x=><Btn key={x.id} selected={x.id===id} label={x.display_name} on={()=>pick(x.id)}/>)}</Line>
-    <Editor key={id} {...{book,students,p,today,demo,save}}/>
+    <Editor key={id} {...{book,students,p,today,demo,save,mode}}/>
   </>;
 }
-function Editor({book,students,p,today,demo,save}:{
-  book:Book;students:Student[];p:Student;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
+function Editor({book,students,p,today,demo,save,mode}:{
+  mode:'weekly'|'academic';book:Book;students:Student[];p:Student;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
 }){
   const s=book.schools[p.id]||blank(today);
   const [school,setSchool]=useState(s.school),[teacher,setTeacher]=useState(s.teacher),[section,setSection]=useState(s.section);
   const [from,setFrom]=useState(dayLabel(s.from)),[to,setTo]=useState(dayLabel(s.to));
-  const [weekly,choose]=useState(true),[busy,work]=useState(false),[error,fail]=useState('');
+  const [weekly,choose]=useState(mode==='weekly'),[busy,work]=useState(false),[error,fail]=useState('');
   const [lessons,setLessons]=useState(s.lessons.map(l=>[weekdays[l.day],l.time,l.title,l.prep].join(' | ')).join('\n'));
   const [events,setEvents]=useState(s.events.map(e=>[dayLabel(e.from),e.to===e.from?'':dayLabel(e.to),e.kind,e.title].join(' | ')).join('\n'));
   const [raw,source]=useState(''),[status,message]=useState('');
+  const [writing,setWriting]=useState(false);
   const update=weekly?setLessons:setEvents;
   async function load(mode:InputMode){
     work(true);fail('');message('');
     try{
       const original=await readOriginal(mode,message);
-      try{if(original)source(original.text);}finally{original?.release?.();}
+      try{if(original){source(original.text);await extract(original.text);}}finally{original?.release?.();}
     }catch{fail('Belge okunamadı. Daha net bir görsel veya metin kullan.');}
     finally{work(false);message('');}
   }
-  async function extract(){
+  async function extract(text=raw){
     work(true);fail('');message('Gemini takvimi düzenliyor…');
     try{
-      const result=await requestGemini(redactNotice(raw,students.map(x=>x.display_name)),demo,weekly?'weekly':'academic');
+      const result=await requestGemini(redactNotice(text,students.map(x=>x.display_name)),demo,weekly?'weekly':'academic');
       if(!Array.isArray(result?.lines)||!result.lines.length)throw Error();
       if(!result.lines.every((line:unknown)=>typeof line==='string'))throw Error();
       update(result.lines.join('\n'));
@@ -77,8 +78,8 @@ function Editor({book,students,p,today,demo,save}:{
       <Field label="Ders başlangıcı · GG.AA.YYYY" value={from} onChangeText={setFrom}/>
       <Field label="Ders bitişi · GG.AA.YYYY" value={to} onChangeText={setTo}/>
     </>}
-    {canReadNotice()&&<Line wrap>{(['file','gallery','camera'] as const).map((mode,i)=><Btn key={mode} disabled={busy} label={['PDF / Dosya','Galeri','Kamera'][i]} on={()=>void load(mode)}/>)}</Line>}
-    <Field multiline label="Belgeden okunan metin veya yapıştır" value={raw} maxLength={20000} onChangeText={source}/>
+    <Line wrap>{canReadNotice()&&<>{(['file','gallery','camera'] as const).map((mode,i)=><Btn key={mode} disabled={busy} label={['PDF / Dosya','Galeri','Kamera'][i]} on={()=>void load(mode)}/>)}</>}<Btn disabled={busy} label="Yaz" on={()=>setWriting(true)}/></Line>
+    {(writing||!!raw)&&<Field multiline label="Belgeden okunan metin veya yapıştır" value={raw} maxLength={20000} onChangeText={source}/>}
     {raw.trim().length>0?<>
       <T kind="small">Aktarım seçili sekmedeki taslağı değiştirir. Kaydetmeden önce satırları kontrol et.</T>
       {supportsCloud&&<>

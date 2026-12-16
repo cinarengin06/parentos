@@ -194,6 +194,7 @@ function Login() {
   );
 }
 function Household({ owner }: { owner: string }) {
+  const [inviteCode,setInviteCode]=useState('');
   const c = useColors(),
     s = styles(c);
   const [first, setFirst] = useState(false);
@@ -268,6 +269,14 @@ function Household({ owner }: { owner: string }) {
   }
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+      <Text style={s.title}>Bir aileye katıl</Text>
+      <TextInput style={s.input} accessibilityLabel="Ebeveyn davet kodu" placeholder="Davet kodu" value={inviteCode} onChangeText={setInviteCode} autoCapitalize="none"/>
+      <Action label="Davetle katıl" disabled={busy||!inviteCode.trim()} onPress={()=>run(async()=>{
+        const {error}=await supabase.rpc('accept_parent_invite',{p_token:inviteCode.trim()});
+        if(error)throw error;
+        reload();
+      },'Davet kabul edilemedi. Kodu, süreyi ve giriş yaptığın e-posta adresini kontrol et.')}/>
+
       {failed ? (
         <>
           <Text style={s.body}>Aile bilgilerine ulaşamadık.</Text>

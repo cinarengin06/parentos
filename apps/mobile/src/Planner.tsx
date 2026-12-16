@@ -34,11 +34,12 @@ export type Store = {
   list: () => Promise<Row[]>;
   save: (items: Selection[]) => Promise<number>;
   change: (id: string, state: string) => Promise<void>;
+  invite?:(email:string)=>Promise<string>;
   members?: () => Promise<Member[]>;
   assign?: (id: string, user: string | null) => Promise<void>;
   add?: (name: string, grade: number) => Promise<void>;
 };
-const tabs = ['Bugün', 'Plan', 'Inbox', 'Aile', 'Profil'],
+const tabs = ['Bugün', 'Plan', 'Inbox', 'Üyeler', 'Ayarlar'],
   icons = ['home', 'calendar-outline', 'add', 'people-outline', 'person-circle-outline'];
 const dates = (a: Row) =>
   a.due_date ? dayLabel(a.due_date) + (a.end_date ? ' – ' + dayLabel(a.end_date) : '') : 'Tarihsiz';
@@ -184,6 +185,9 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const [incoming, pending] = useState<string>();
   const {mode,setMode}=useTheme();
+  const [schoolMode,setSchoolMode]=useState<'weekly'|'academic'>('weekly');
+  const [inviteEmail,setInviteEmail]=useState('');
+  const [inviteCode,setInviteCode]=useState('');
   const [canScroll,allowScroll]=useState(true);
   const [avatarId,editAvatar]=useState('');
   const [showPrivacy,privacy]=useState(false);
@@ -259,7 +263,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
     category('');
     status('Bekleyen');
     setDay(date || today);
-    view(date ? 'Gün' : 'Ajanda');
+    view(date ? 'Gün' : 'Hafta');
   }
   async function load() {
     const list = await store.list();
@@ -740,7 +744,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
       </>
     ) : (
       <>
-        <Line><Glyph name="people-outline" color={c.accent} size={30}/><T kind="title">Aile</T></Line>
+        <Line><Glyph name="people-outline" color={c.accent} size={30}/><T kind="title">Üyeler</T></Line>
         <T>
           {familyName || 'Ailem'} · {profiles.length} öğrenci
         </T>
@@ -767,6 +771,8 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
             </Pressable>
           ))}
         </Box>
+        <Box><T kind="section">Ebeveynler</T>{members.map(m=><T key={m.id}>{m.label} · {m.owner?'Aile yöneticisi':'Ebeveyn'}</T>)}
+        {store.invite&&members.some(m=>m.self&&m.owner)&&<Btn label="İkinci ebeveyni davet et" on={()=>dialog('Ebeveyn daveti')}/>}</Box>
         {active&&bookReady&&<Btn label="Avatar ve renk seç" icon="color-palette-outline" on={()=>{editAvatar(active);dialog('Avatar ve renk')}}/>}
         {schoolButton}
         {store.add && members.some((m) => m.self && m.owner) && (
@@ -794,7 +800,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
   const profileView = (
     <>
       <Line><Glyph name="person-circle" size={44} color={c.accent}/>
-        <View style={{flex:1}}><T kind="title">Profil</T><T kind="small">{demo?'Deneme modu · Bu oturum':familyName||'Aile hesabı'}</T></View>
+        <View style={{flex:1}}><T kind="title">Ayarlar</T><T kind="small">{demo?'Deneme modu · Bu oturum':familyName||'Aile hesabı'}</T></View>
       </Line>
       <T kind="section">Tercihler</T>
       <Box>
@@ -871,6 +877,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {tab === 2 && loaded ? (
         <Inbox
+          schoolImport={mode=>{setSchoolMode(mode);dialog('Okul ve ders programı')}}
           incoming={incoming}
           clearIncoming={() => pending(undefined)}
           owner={owner}
@@ -916,6 +923,11 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
         </ScrollView>
       )}
       <View style={{zIndex:2}}>
+        {!rows.some(r=>r.details?.sourceKey)&&tab===0&&<Box>
+          <T bold>İlk adımını birlikte atalım</T>
+          <T kind="small">Akademik takvim, ders programı veya bir okul duyurusu ekle.</T>
+          <Btn primary label="↓ Inbox + ile başla" icon="add-circle-outline" on={()=>go(2)}/>
+        </Box>}
         {undo&&tab!==2&&<Completion key={undo.id} category={undo.category} title={undo.sanitized_text}
           onUndo={()=>toggle({...undo,status:'completed'})}
           onClose={()=>{remember(undefined);say('')}}/>}
@@ -937,7 +949,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
             accessibilityState={{ selected: i === tab }}
             accessibilityLabel={i === 2 ? 'Inbox, duyuru ekle' : label}
             onPress={() => {
-              if (tab !== i) go(i);
+              if (tab !== i) {go(i);if(i===1){view('Hafta');setDay(today);}}
               else top();
             }}
             style={({ pressed }) => ({
@@ -968,7 +980,12 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
       </View>
       {!!sheet && (
         <Sheet title={sheet} close={() => dialog('')}>
-          {sheet==='Görünüm'?<>
+          {sheet==='Ebeveyn daveti'?<>
+            <T>Davet edeceğin ebeveynin giriş yapacağı e-posta adresini yaz.</T>
+            <Field label="E-posta" value={inviteEmail} onChangeText={setInviteEmail} autoCapitalize="none" keyboardType="email-address"/>
+            <Btn label="Davet kodu oluştur" disabled={busy} on={()=>run(async()=>{if(store.invite)setInviteCode(await store.invite(inviteEmail.trim()))})}/>
+            {!!inviteCode&&<><T>Davet kodu 7 gün geçerli. Diğer ebeveyn hesabına giriş yaptıktan sonra Aileye katıl alanına bu kodu girebilir.</T><Text selectable style={{color:c.ink}}>{inviteCode}</Text></>}
+          </>:sheet==='Görünüm'?<>
             {(['Sistem','Açık','Koyu'] as const).map(m=><Btn key={m} label={m} selected={mode===m} on={()=>setMode(m)}/>)}
           </>:sheet==='Ana sayfam'?<>
             <T kind="small">Bugünün planı her zaman görünür. Diğer bölümleri seç.</T>
@@ -984,7 +1001,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
               {tint===currentAvatar.tint&&<Glyph name="checkmark" color={c.onAccent}/>}
             </Pressable>)}</Line>
           </>:sheet === 'Okul ve ders programı' ? (
-            <SchoolEditor book={book} students={profiles} initial={active} today={today} demo={demo}
+            <SchoolEditor mode={schoolMode} book={book} students={profiles} initial={active} today={today} demo={demo}
               save={async next=>{
                 if(!await persist(next))return false;
                 dialog('');say('Okul bilgileri takvime kaydedildi.');top();return true;

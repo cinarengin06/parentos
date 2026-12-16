@@ -47,6 +47,7 @@ type Draft = {
   idea: boolean;
 };
 type Props = {
+  schoolImport?:(mode:'weekly'|'academic')=>void;
   incoming?: string;
   clearIncoming: () => void;
   owner?: string;
@@ -92,7 +93,7 @@ function check(d: Draft, rows: Row[]) {
   };
   return { error, value, old };
 }
-export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, demo, save, back, top }: Props) {
+export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, active, rows, demo, save, back, top }: Props) {
   const [preview, setPreview] = useState<string>();
   const [cloud, setCloud] = useState(false);
   const canAsk = supportsCloud && (demo || !!owner);
@@ -120,6 +121,8 @@ export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, 
   const reviewScroll = useRef<ScrollView>(null);
   const c = useColors(),
     file = useRef<Original | null>(null);
+  const [contentType,setContentType]=useState('');
+  const [writing,setWriting]=useState(false);
   const [input, setInput] = useState(''),
     [report, setReport] = useState<Analysis>(),
     [drafts, setDrafts] = useState<Draft[]>([]);
@@ -187,12 +190,8 @@ export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, 
       const text = sample || file.current?.text || input;
       if (sample) setInput(sample);
       if (!text.trim()) throw new NoticeError('Önce bir duyuru ekle.');
-      if (canAsk && !setting && approved === undefined) {
-        ask('pending');
-        return;
-      }
-      const automatic = canAsk && setting === 'auto';
-      setProgress(automatic || approved !== undefined ? 'Gemini metni inceliyor…' : 'Cihazda inceleniyor…');
+      const automatic = canAsk;
+      setProgress(automatic || approved !== undefined ? 'Duyurunuz analiz ediliyor…' : 'Cihazda inceleniyor…');
       let doc: Analysis;
       let remote = approved !== undefined;
       if (approved !== undefined) {
@@ -207,7 +206,7 @@ export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, 
           });
       } else {
         const result = await autoNotice(text, profiles.map(p => p.display_name), automatic,
-          value => requestGemini(value, demo));
+          value => requestGemini(contentType==='Sınav konuları'?'Bu belge sınav konularıdır. Yalnızca belgede bulunan sınav tarihini ve konularını çıkar. Tarih yoksa uydurma.\n'+value:value, demo));
         if (!live.current) return;
         doc = result.doc;
         remote = result.remote;
@@ -277,7 +276,7 @@ export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, 
   const busy = !!progress;
   const status = (
     <>
-      {busy && <State busy text={progress} />}
+      {busy && <Sheet title="Duyurunuz analiz ediliyor" close={()=>{}}><State busy text={progress}/><T>Metin okunuyor, tarihler ve yapılacaklar hazırlanıyor…</T></Sheet>}
       {!!error && <State error text={error} />}
     </>
   );
@@ -300,6 +299,8 @@ export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, 
     return (
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, gap: 14 }}>
         {header}
+        <T kind="section">Ne eklemek istersin?</T>
+        <Line wrap>{['Ders programı','Akademik takvim','Duyuru / Not','Sınav konuları'].map(label=><Btn key={label} selected={contentType===label} label={label} on={()=>{if(label==='Ders programı'||label==='Akademik takvim'){schoolImport?.(label==='Ders programı'?'weekly':'academic');return;}setContentType(label);setWriting(false)}}/>)}</Line>
         {incoming && <Box>
           <T bold>Paylaşılan duyuru</T>
           <T>{incoming.slice(0,180)}{incoming.length > 180 ? '…' : ''}</T>
@@ -314,55 +315,41 @@ export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, 
         </Box>}
         <Box>
           <View style={{ alignItems:'center',gap:10,padding:16,backgroundColor:c.bg,borderStyle:'dashed',borderColor:c.accent,borderWidth:1,borderRadius:18 }}>
-            <Glyph name="cloud-upload-outline" size={42} color={c.accent}/>
-            <T kind="section">Okul duyurusu ekle</T>
+            <View style={{width:180,height:150,overflow:'hidden',borderRadius:24}}><Image source={require('../assets/intro.png')} style={{position:'absolute',width:360,height:300,top:-150,left:0}}/></View>
+            <T kind="section">Okuldan gelenleri plana dönüştür</T><T>Duyuru, sınav, etkinlik veya malzeme listesi ekle. ParentOS önemli tarihleri ve yapılacakları senin için hazırlasın.</T>
           </View>
           <T color={c.muted}>
             Yalnızca onayladığın kayıtlar{' '}
             {demo ? 'deneme planına' : 'aile planına'} eklenir.
           </T>
-          {canAsk && <Btn compact disabled={busy} on={() => ask('settings')}
-            label={choice === 'auto' ? 'Otomatik Gemini açık · Değiştir' :
-              choice === 'local' ? 'Cihazda analiz · Değiştir' : 'Analiz tercihini seç'} />}
-          {prompt && <Sheet title="Duyurular nasıl incelensin?" close={() => {
-            ask(undefined);
-            if (prompt === 'pending') start(undefined, undefined, undefined, 'local');
-          }}>
-            <T>Otomatik analiz açıldığında bu ve sonraki duyuruların metni önizleme olmadan Supabase üzerinden Google Gemini’ye gönderilir. Fotoğraf ve PDF cihazda kalır.</T>
-            <T>Maskeleme tüm kişisel bilgileri gizlemeyebilir. Hassas belgelerde cihazda analizi seç. Tercihini Inbox üzerinden değiştirebilirsin.</T>
-            {demo && <T>Yalnızca örnek veri kullan. Günlük 20 istek tüm denemeler arasında paylaşılır.</T>}
-            <Btn primary label="Otomatik Gemini’ye izin ver" on={() => decide('auto')} />
-            <Btn label="Cihazda incele" on={() => decide('local')} />
-          </Sheet>}
           {canReadNotice() ? (
             <>
-              <Btn
-                primary
+              <Line wrap><Btn
                 label="Dosya seç"
                 icon="document-attach-outline"
                 disabled={busy}
                 on={() => start('file')}
               />
-              <Line wrap>
                 <Btn icon="camera-outline" label="Kamera" disabled={busy} on={() => start('camera')} />
                 <Btn icon="images-outline" label="Galeri" disabled={busy} on={() => start('gallery')} />
+                <Btn icon="create-outline" label="Yaz" disabled={busy} on={()=>setWriting(true)}/>
               </Line>
               <T kind="small" color={c.muted}>
                 PDF, PNG veya JPEG · En fazla 6 sayfa ve 10 MB
               </T>
             </>
           ) : (
-            <T color={c.muted}>
+            <><Btn label="Yaz" icon="create-outline" on={()=>setWriting(true)}/><T color={c.muted}>
               Bu sürümde metin yapıştırabilirsin. Kamera ve dosya okuma için özel uygulama derlemesi
               gerekir.
-            </T>
+            </T></>
           )}
         </Box>
         {status}
         {file.current && error && <Btn label="Yeniden dene" on={() => start()} />}
         <T kind="section">Kim için?</T>
         {students(student, pick)}
-        <Field
+        {(writing||!!input)&&<Field
           label="Duyuru metni"
           multiline
           editable={!busy}
@@ -373,13 +360,13 @@ export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, 
             file.current = null;
             setInput(t);
           }}
-        />
-        <Btn
-          label="Duyuruyu incele"
+        />}
+        {(writing||!!input)&&<Btn
+          label="Duyuruyu analiz et"
           primary={!canReadNotice() || !!input}
           disabled={busy || !input.trim()}
           on={() => start()}
-        />
+        />}
         <T kind="section">Son analizlerden</T>
         {rows.some(r=>r.details?.sourceKey) ? rows.filter(r=>r.details?.sourceKey).slice(0,4).map(r=>
           <Box key={r.id}><T bold>{r.sanitized_text}</T><T kind="small">{r.category} · {label(r.due_date)||'Tarihsiz'}</T></Box>
@@ -573,26 +560,12 @@ export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, 
             {report.tags.join('  ·  ')}
           </T>
           <T>{report.summary}</T>
-          <Btn compact label="Orijinali görüntüle" icon="document-text-outline" on={() => show(true)} />
+
         </Box>
         {cloud && (
           <T kind="small" color={c.muted}>
             Tarihleri, tutarları ve öğrenci seçimini kaydetmeden önce kontrol et.
           </T>
-        )}
-        {!cloud && canAsk && (
-          <Btn
-            label="Gemini ile yeniden incele"
-            disabled={busy}
-            on={() =>
-              setPreview(
-                redactNotice(
-                  file.current?.text || input,
-                  profiles.map((p) => p.display_name),
-                ),
-              )
-            }
-          />
         )}
         {preview !== undefined && (
           <Sheet title="Gemini’ye gönderilecek metin" close={() => setPreview(undefined)}>
@@ -676,26 +649,10 @@ export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, 
           </Box>
         )}
         {unique.size !== items.length && <State error text="Aynı kayıt iki kez seçildi." />}
-        {owner && (
-          <Btn
-            disabled={busy || kept}
-            label={kept ? 'Profilde şifreli olarak saklandı' : 'Orijinali bu cihazda şifreli sakla'}
-            on={() =>
-              run(async () => {
-                await retain(owner, file.current || { text: input });
-                keep(true);
-              })
-            }
-          />
-        )}
-        {!kept && (
-          <T kind="small" color={c.muted}>
-            Orijinal bu inceleme boyunca cihazında tutulur.
-          </T>
-        )}
-        <Btn label="Yeni duyuru" on={reset} disabled={busy} />
+
       </ScrollView>
-      <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
+      <View style={{ paddingHorizontal: 16, paddingVertical: 8, gap:10 }}>
+        <View style={{alignSelf:'flex-end',borderRadius:28,elevation:5,shadowOpacity:0.15,shadowRadius:8,shadowOffset:{width:0,height:3}}}><Btn primary icon="add" label="Yeni ekle" on={()=>{reset();setContentType('');setWriting(false)}} disabled={busy}/></View>
         {status}
         {drafts.length > 0 && (
           <View>
@@ -708,7 +665,7 @@ export function Inbox({ incoming, clearIncoming, owner, profiles, active, rows, 
             label={
               items.some((a) => a.target)
                 ? items.length + ' değişikliği onayla'
-                : items.length + (demo ? ' kaydı deneme planına ekle' : ' kaydı aile planına ekle')
+                : items.length + ' Kaydı Aile Takvimine Ekle'
             }
             on={() =>
               run(async () => {
