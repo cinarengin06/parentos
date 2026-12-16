@@ -134,7 +134,7 @@ function Login() {
       <Text style={s.body}>
         {sent
           ? sent +
-            ' adresine gelen bağlantıyı bu telefonda aç. E-postada kod varsa aşağıya girebilirsin.'
+            ' adresine gelen son 6 haneli kodu gir.'
           : 'Giriş yapmak veya yeni hesap oluşturmak için e-posta adresini doğrula.'}
       </Text>
       {sent ? (
@@ -146,7 +146,7 @@ function Login() {
             keyboardType="number-pad"
             editable={!busy}
             style={s.input}
-            maxLength={10}
+            maxLength={6}
             value={code}
             onChangeText={(v) => setCode(v.replace(/\D/g, ''))}
           />
@@ -186,7 +186,7 @@ function Login() {
             onChangeText={setEmail}
           />
           {feedback}
-          <Action label="Giriş e-postası gönder" onPress={send} disabled={busy || !validEmail(email)} />
+          <Action label="Doğrulama kodu gönder" onPress={send} disabled={busy || !validEmail(email)} />
         </>
       )}
       {!sent && <Action quiet disabled={busy} label="Hesapsız dene" onPress={() => setDemo(true)} />}
