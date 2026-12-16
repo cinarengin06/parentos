@@ -1,5 +1,5 @@
 {
-  "name": "@parentos/mobile",
+  "name": "@planimo/mobile",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {

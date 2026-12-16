@@ -1,4 +1,4 @@
-# ParentOS Sprint 0 starter
+# planimo Sprint 0 starter
 Prerequisites: Node 22, npm, Docker, Supabase CLI, Expo-compatible device/build.
 
 1. `npm ci` then `cd apps/mobile && npx expo install --fix` and return to root.

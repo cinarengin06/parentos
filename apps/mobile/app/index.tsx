@@ -129,8 +129,8 @@ function Login() {
   if (intro && !sent) return <Welcome finish={finish} demo={()=>{finish();setDemo(true)}}/>;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
-      <Text style={s.brand}>Parent<Text style={{color:c.accent}}>OS</Text></Text>
-      <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'ParentOS’a hoş geldin'}</Text>
+      <Text style={s.brand}>plan<Text style={{color:c.accent}}>imo</Text></Text>
+      <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'planimo’a hoş geldin'}</Text>
       <Text style={s.body}>
         {sent
           ? sent +

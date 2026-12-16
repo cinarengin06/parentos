@@ -5,7 +5,7 @@ import {
   Text,
   Pressable,
   TextInput,
-  Modal,
+  Modal, KeyboardAvoidingView,
   ScrollView,
   ActivityIndicator, StatusBar, Platform, useColorScheme,
   type TextInputProps,
@@ -217,7 +217,7 @@ export function Sheet({
   const c = useColors();
   return (
     <Modal visible animationType="slide" transparent onRequestClose={close}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' }}>
+      <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' }}>
         <View
           accessibilityViewIsModal
           style={{
@@ -238,7 +238,7 @@ export function Sheet({
           </Line>
           <ScrollView scrollEnabled={scrollEnabled} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>{children}</ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

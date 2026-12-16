@@ -316,7 +316,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
         <Box>
           <View style={{ alignItems:'center',gap:10,padding:16,backgroundColor:c.bg,borderStyle:'dashed',borderColor:c.accent,borderWidth:1,borderRadius:18 }}>
             <View style={{width:180,height:150,overflow:'hidden',borderRadius:24}}><Image source={require('../assets/intro.png')} style={{position:'absolute',width:360,height:300,top:-150,left:0}}/></View>
-            <T kind="section">Okuldan gelenleri plana dönüştür</T><T>Duyuru, sınav, etkinlik veya malzeme listesi ekle. ParentOS önemli tarihleri ve yapılacakları senin için hazırlasın.</T>
+            <T kind="section">Okuldan gelenleri plana dönüştür</T><T>Duyuru, sınav, etkinlik veya malzeme listesi ekle. planimo önemli tarihleri ve yapılacakları senin için hazırlasın.</T>
           </View>
           <T color={c.muted}>
             Yalnızca onayladığın kayıtlar{' '}
@@ -637,7 +637,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
         {drafts.map((d, i) => !d.idea && card(d, i))}
         {!!report.suggestions.length && (
           <>
-            <T kind="section">ParentOS önerileri</T>
+            <T kind="section">planimo önerileri</T>
             <T color={c.muted}>İsteğe bağlı · Okulun talebi değil.</T>
             {drafts.map((d, i) => d.idea && card(d, i))}
           </>

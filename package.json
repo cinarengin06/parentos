@@ -1,1 +1,1 @@
-{"name":"parentos","private":true,"workspaces":["apps/mobile","packages/contracts"],"scripts":{"typecheck":"npm run typecheck -w @parentos/mobile","test":"node --experimental-strip-types --test packages/contracts/*.test.ts"},"overrides":{"react":"19.1.0","react-dom":"19.1.0"}}
+{"name":"planimo","private":true,"workspaces":["apps/mobile","packages/contracts"],"scripts":{"typecheck":"npm run typecheck -w @planimo/mobile","test":"node --experimental-strip-types --test packages/contracts/*.test.ts"},"overrides":{"react":"19.1.0","react-dom":"19.1.0"}}

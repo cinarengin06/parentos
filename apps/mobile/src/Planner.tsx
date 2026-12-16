@@ -15,7 +15,7 @@ import { sharedText } from '../../../packages/contracts/incoming';
 const receiver = Platform.OS === 'web' ? null :
   requireOptionalNativeModule<{incoming?: () => Promise<string|null>}>('NoticeReader');
 import { MonthView } from './MonthView';
-import { briefEnabled, syncBrief } from './reminders';
+import { syncUpcoming, watchCalendar, briefEnabled, syncBrief } from './reminders';
 import { briefs } from '../../../packages/contracts/brief';
 import { cancelReminder, scheduleReminder, scheduled, clearReminders } from './reminders';
 import {
@@ -265,6 +265,11 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
     setDay(date || today);
     view(date ? 'Gün' : 'Hafta');
   }
+  useEffect(()=>{
+    if(demo)return;
+    return watchCalendar(d=>calendar(d));
+  },[demo]);
+  const near=rows.filter(r=>r.status==='confirmed'&&r.due_date&&r.due_date<=offset(today,1)&&(r.end_date||r.due_date)>=today);
   async function load() {
     const list = await store.list();
     show(list);
@@ -284,6 +289,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
         setAlarms(ids.filter((id) => !stale.includes(id)));
         setMorning(briefEnabled());
         if (briefEnabled()) await syncBrief(list);
+        await syncUpcoming(list);
       } catch {
         say('Bildirim ayarları okunamadı.');
       }
@@ -530,7 +536,10 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
           <T color={c.muted} kind="small">{count?count+' iş seni bekliyor.':'Bugün için bekleyen iş yok.'}</T>
         </View>
         {bookReady&&icon('options-outline',()=>dialog('Ana sayfam'),'Ana sayfayı düzenle')}
-        {icon('notifications-outline',()=>dialog('Hatırlatmalar'),'Bildirimler')}
+        <View>
+          {icon('notifications-outline',()=>dialog('Yaklaşan bildirimler'),'Bildirimler · '+near.length+' yaklaşan kayıt')}
+          {!!near.length&&<View pointerEvents="none" style={{position:'absolute',right:0,top:0,minWidth:19,borderRadius:12,paddingHorizontal:4,backgroundColor:c.accent,alignItems:'center'}}><T kind="tiny" bold color={c.onAccent}>{near.length}</T></View>}
+        </View>
       </Line>
       <View style={{width:'100%',aspectRatio:3.1,borderRadius:24,overflow:'hidden'}}><Image source={require('../assets/school.jpg')} style={{width:'100%',height:'100%'}}/></View>
       <View style={{marginTop:-42,marginHorizontal:8,backgroundColor:c.surface,borderRadius:20,padding:12}}>
@@ -980,7 +989,17 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
       </View>
       {!!sheet && (
         <Sheet title={sheet} close={() => dialog('')}>
-          {sheet==='Ebeveyn daveti'?<>
+          {sheet==='Yaklaşan bildirimler'?<>
+            <T>Bugün ve yarın</T>
+            {!near.length&&<State text="Bugün veya yarın için yaklaşan kayıt yok."/>}
+            {near.map(r=><MenuRow key={r.id} icon={glyphs[r.category]||'calendar-outline'} title={r.sanitized_text}
+              value={r.due_date===today?'Bugün':r.due_date===offset(today,1)?'Yarın':'Devam ediyor'} on={()=>calendar(r.due_date!)}/>)}
+            {!demo&&Platform.OS!=='web'&&<Btn label="Bildirimlere izin ver" on={()=>run(async()=>{
+              if(await syncUpcoming(rows,true))say('Yaklaşan kayıtlar için bildirimler açıldı.');
+              else say('Bildirim izni gerekiyor. Cihaz ayarlarından açabilirsin.');
+            })}/>}
+            <Btn compact label="Hatırlatma ayarları" on={()=>dialog('Hatırlatmalar')}/>
+          </>:sheet==='Ebeveyn daveti'?<>
             <T>Davet edeceğin ebeveynin giriş yapacağı e-posta adresini yaz.</T>
             <Field label="E-posta" value={inviteEmail} onChangeText={setInviteEmail} autoCapitalize="none" keyboardType="email-address"/>
             <Btn label="Davet kodu oluştur" disabled={busy} on={()=>run(async()=>{if(store.invite)setInviteCode(await store.invite(inviteEmail.trim()))})}/>

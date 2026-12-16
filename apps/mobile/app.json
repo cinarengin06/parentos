@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "ParentOS",
+    "name": "planimo",
     "icon": "./assets/icon.png",
     "version": "1.2.0",
-    "slug": "parentos",
+    "slug": "planimo",
     "scheme": "parentos",
     "plugins": [
       "expo-router",

@@ -1,4 +1,4 @@
-# Sprint 8 — ParentOS AI Intelligence Engine
+# Sprint 8 — planimo AI Intelligence Engine
 
 Serbest Türkçe notları inceleyen veli, cihazdaki sonucu koruyarak ikinci bir yorum alabilmeli. Başarı ölçütleri onaysız aktarım ve onaysız kayıt sayısının sıfır olması, belirsiz yılın uydurulmaması ve mükerrer işlerin reddedilmesidir. Gerçek cihaz gecikmesi ve farklı okul belgelerinde doğruluk henüz ölçülmedi.
 

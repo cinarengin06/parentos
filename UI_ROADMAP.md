@@ -1,4 +1,4 @@
-# ParentOS • Tasarım iş listesi
+# planimo • Tasarım iş listesi
 
 Bu liste kabul hedefleridir. Gerçekleşen sonuçları her sürümde cihaz ve ekran görüntüsüyle kaydet.
 

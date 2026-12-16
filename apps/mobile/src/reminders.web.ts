@@ -5,3 +5,6 @@ export async function scheduleReminder(_id:string,_at:number){return false}
 export async function clearReminders(){}
 export function briefEnabled(){return false}
 export async function syncBrief(_rows:unknown,_enable?:boolean){return false}
+
+export async function syncUpcoming(_rows:unknown,_request=false){return false}
+export function watchCalendar(_open:(day:string)=>void){return ()=>{}}
