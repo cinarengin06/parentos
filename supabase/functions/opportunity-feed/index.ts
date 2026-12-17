@@ -1,3 +1,4 @@
+import {guides} from './guides.ts';
 import {XMLParser} from 'fast-xml-parser';
 const headers={'Content-Type':'application/json','Cache-Control':'public, max-age=1800','Access-Control-Allow-Origin':'*'};
 let cache:{updated:string;items:unknown[]}|undefined;
@@ -26,11 +27,12 @@ Deno.serve(async req=>{
     const foundCities=cities.filter(city=>new RegExp('\\b'+city+'\\b','i').test(title));
     const ages=(title+' '+text).match(/(\d{1,2})\s*[-–]\s*(\d{1,2})\s*yaş/i);
     const topic=/yarışma/i.test(title)?'Yarışma':/teknoloji|robot|kodlama/i.test(title)?'Teknoloji':'Bilim';
-    const audience=/ortaokul/i.test(text+' '+title)?[5,8]:/ilkokul/i.test(text+' '+title)?[1,4]:/lise/i.test(text+' '+title)?[9,12]:[null,null];
+    const levels=[/ilkokul/i.test(text+' '+title)?[1,4]:null,/ortaokul/i.test(text+' '+title)?[5,8]:null,/lise/i.test(text+' '+title)?[9,12]:null].filter((v):v is number[]=>v!==null);
+    const audience=levels.length?[Math.min(...levels.map(v=>v[0])),Math.max(...levels.map(v=>v[1]))]:[null,null];
     return [{title,url:url.href,note:text.slice(0,240),topic,min:audience[0],max:audience[1],until:null,published:new Date(stamp).toISOString().slice(0,10),city:foundCities.length===1?foundCities[0]:null,minAge:ages?Number(ages[1]):null,maxAge:ages?Number(ages[2]):null}];
    }).slice(0,30);
-   cache={updated:new Date().toISOString(),items};until=Date.now()+1800000;
+   cache={updated:new Date().toISOString(),items:[...guides,...items]};until=Date.now()+1800000;
   }
   return new Response(JSON.stringify(cache),{headers});
- }catch{return new Response(JSON.stringify({error:'feed_unavailable'}),{status:503,headers:{...headers,'Cache-Control':'no-store'}})}
+ }catch{return new Response(JSON.stringify({updated:new Date().toISOString(),partial:true,items:guides}),{headers:{...headers,'Cache-Control':'no-store'}})}
 });

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { generate } from '../analyze-notice/model.ts';
 
 const input = z.object({
-  calendarMode:z.enum(['weekly','academic']).optional(),
+  calendarMode:z.enum(['weekly','academic','competition']).optional(),
   consent: z.literal('demo-text-v1'),
   text: z.string().trim().min(3).max(20000),
 }).strict();

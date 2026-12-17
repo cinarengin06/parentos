@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {supabase} from './supabase';
-export type Opportunity={title:string;url:string;note:string;topic:string;min:number|null;max:number|null;until:string|null;published?:string;city:string|null;minAge?:number|null;maxAge?:number|null};
+export type Opportunity={kind?:string;title:string;url:string;note:string;topic:string;min:number|null;max:number|null;until:string|null;published?:string;city:string|null;minAge?:number|null;maxAge?:number|null};
 export function useRadar(grade?:number,topic='',city='',age=''){
  const [items,setItems]=useState<Opportunity[]>([]),[error,fail]=useState(false),[busy,work]=useState(true),[version,refresh]=useState(0);
  useEffect(()=>{

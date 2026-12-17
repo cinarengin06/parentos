@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 export const supportsCloud = true;
-export async function requestGemini(text: string, demo = false, calendarMode?:'weekly'|'academic') {
+export async function requestGemini(text: string, demo = false, calendarMode?:'weekly'|'academic'|'competition') {
   if (demo) {
     const { data, error } = await supabase.functions.invoke('demo-notice', {
       body: { text, calendarMode, consent: 'demo-text-v1' },

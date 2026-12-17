@@ -1,3 +1,4 @@
+import {Competitions} from './Competitions';
 import {updateWidget} from './widget';
 import {Brand,useLaunchReady} from './Brand';
 import {enablePush} from './push';
@@ -146,6 +147,7 @@ export function demoStore(): Store {
   };
 }
 type Props = {
+  familyId?:string;
   owner?: string;
   store: Store;
   demo?: boolean;
@@ -154,7 +156,7 @@ type Props = {
   familyName?: string;
   first?: boolean;
 };
-export function Planner({ owner, store, demo = false, journal, exit, familyName, first }: Props) {
+export function Planner({ familyId, owner, store, demo = false, journal, exit, familyName, first }: Props) {
   const c = useColors(),
     scroll = useRef<ScrollView>(null),
     lock = useRef(false);
@@ -366,14 +368,30 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
   const count = urgent.length,
     soon = future.filter((r) => r.due_date! <= offset(today, 6));
   function toggle(r: Row) {
+    if(lock.current)return;
     detail(undefined);
     void run(async () => {
-      const done = r.status === 'completed';
-      await store.change(r.id, done ? 'confirmed' : 'completed');
-      if (demo) setAlarms((a) => a.filter((i) => i !== r.id));
-      await load();
-      say(done ? 'Bekleyenlere taşındı.' : 'Tamamlandı.');
-      if (!done) remember(r);
+      const done=r.status==='completed';
+      const next=done?'confirmed':'completed';
+      show(current=>current.map(item=>item.id===r.id?{...item,status:next}:item));
+      say(done?'Bekleyenlere taşındı.':'Tamamlandı.');
+      if(!done)remember(r);
+      try{
+        await store.change(r.id,next);
+      }catch(e){
+        show(current=>current.map(item=>item.id===r.id?{...item,status:r.status}:item));
+        remember(undefined);
+        throw e;
+      }
+      if(demo)setAlarms(ids=>ids.filter(id=>id!==r.id));
+      else{
+        void cancelReminder(r.id).catch(()=>{});
+        void store.list().then(updated=>{
+          show(updated);
+          void syncUpcoming(updated).catch(()=>{});
+          if(briefEnabled())void syncBrief(updated).catch(()=>{});
+        }).catch(()=>{});
+      }
     });
   }
   async function save(items: Selection[], moving=false) {
@@ -712,7 +730,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
         )}
       </Line>
       <Segmented values={['Gün','Hafta','Ay','Ajanda']} value={period} onChange={view}/>
-      {!kind&&schoolButton}
+      {!kind&&<Line wrap>{schoolButton}<Btn label="Yarışmalar" icon="trophy-outline" disabled={!demo&&!familyId} on={()=>dialog('Yarışmalar')}/></Line>}
       {!!kind && <Line wrap>{['Bekleyen','Tamamlanan'].map(k=><Btn key={k} selected={filter===k} label={k} on={()=>{status(k);view('Ajanda')}}/>)}</Line>}
       {period === 'Ay' ? (
         <MonthView
@@ -813,6 +831,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
         {store.invite&&members.some(m=>m.self&&m.owner)&&<Btn label="İkinci ebeveyni davet et" on={()=>dialog('Ebeveyn daveti')}/>}</Box>
         {active&&bookReady&&<Btn label="Avatar ve renk seç" icon="color-palette-outline" on={()=>{editAvatar(active);dialog('Avatar ve renk')}}/>}
         {schoolButton}
+        <Btn label="Yarışmalar" icon="trophy-outline" disabled={!demo&&!familyId} on={()=>dialog('Yarışmalar')}/>
         {store.add && members.some((m) => m.self && m.owner) && (
           <Btn label="Öğrenci ekle" on={() => dialog('Öğrenci ekle')} />
         )}
@@ -1020,7 +1039,9 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
       </View>
       {!!sheet && (
         <Sheet title={sheet} close={() => dialog('')}>
-          {sheet==='Yaklaşan bildirimler'?<>
+          {sheet==='Yarışmalar'?<Competitions familyId={familyId} profiles={profiles} initial={active} demo={demo}
+            addToCalendar={async items=>{await store.save(items);const next=await store.list();show(next);if(!demo)void syncUpcoming(next).catch(()=>{});}}/>
+          :sheet==='Yaklaşan bildirimler'?<>
             <T>Bugün ve yarın</T>
             {!near.length&&<State text="Bugün veya yarın için yaklaşan kayıt yok."/>}
             {near.map(r=><MenuRow key={r.id} icon={glyphs[r.category]||'calendar-outline'} title={r.sanitized_text}
@@ -1057,8 +1078,8 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
                 dialog('');say('Okul bilgileri takvime kaydedildi.');top();return true;
               }}/>
           ) : sheet === 'Fırsat radarı' ? (
-            <Radar today={today} grade={profiles.find(p=>p.id===active)?.grade_level}
-              add={(title,date)=>{go(1);create(true);edit([{title,date:date||today,category:'Hatırlatma',child_id:active}]);}}/>
+            <><Btn label="Katıldığımız yarışmalar" icon="trophy-outline" on={()=>dialog('Yarışmalar')}/><Radar today={today} grade={profiles.find(p=>p.id===active)?.grade_level}
+              add={(title,date)=>{go(1);create(true);edit([{title,date:date||today,category:'Hatırlatma',child_id:active}]);}}/></>
           ) : sheet === 'Öğrenci seç' ? (
             <>
               {[{ id: null, display_name: 'Aile geneli' }, ...profiles].map((p) => (

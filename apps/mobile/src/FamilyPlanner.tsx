@@ -153,6 +153,7 @@ export function FamilyPlanner({
   );
   return (
     <Planner
+      familyId={family}
       owner={owner}
       first={first}
       exit={exit}

@@ -2,7 +2,7 @@ import { generate } from './model.ts';
 import { z } from 'zod';
 
 const input = z.object({
-  calendarMode:z.enum(['weekly','academic']).optional(),
+  calendarMode:z.enum(['weekly','academic','competition']).optional(),
   consent:z.literal('parent-text-v1'), text:z.string().trim().min(3).max(20000)
 }).strict();
 const respond = (data:unknown,status=200) => Response.json(data,{
