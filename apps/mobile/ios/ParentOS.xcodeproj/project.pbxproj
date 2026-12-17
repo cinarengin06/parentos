@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		14087129C0BD70BF8E584847 /* NoticeReaderModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C515D27E5BB47DCA6FAA2FD /* NoticeReaderModule.swift */; };
-		1D39AE3FE00500FD9EF9C36A /* PlanimoWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 0A41C6114D72478B55FEA92D /* PlanimoWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		35F4545AE23131DACD640A31 /* libPods-ParentOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7166DA033FAC6175E01C8783 /* libPods-ParentOS.a */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
 		9EA1AF5230A813BC27842E23 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F1C3BE3BCEBEF4C62F89A982 /* PrivacyInfo.xcprivacy */; };
@@ -31,13 +30,6 @@
 			remoteGlobalIDString = 178619EA57D240F4AD43DE4A;
 			remoteInfo = ParentOSShare;
 		};
-		B291622B6BB377B7D841BE65 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 456999F6B7F1A00974D944F5;
-			remoteInfo = PlanimoWidget;
-		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -48,7 +40,6 @@
 			dstSubfolderSpec = 13;
 			files = (
 				AD011E574893E36051D85733 /* ParentOSShare.appex in Embed App Extensions */,
-				1D39AE3FE00500FD9EF9C36A /* PlanimoWidget.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -249,7 +240,6 @@
 			);
 			dependencies = (
 				E85B84D7296BD3EA8B60DA8E /* PBXTargetDependency */,
-				16997EF7A31997FEB6568CE9 /* PBXTargetDependency */,
 			);
 			name = ParentOS;
 			productName = ParentOS;
@@ -506,12 +496,6 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		16997EF7A31997FEB6568CE9 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = PlanimoWidget;
-			target = 456999F6B7F1A00974D944F5 /* PlanimoWidget */;
-			targetProxy = B291622B6BB377B7D841BE65 /* PBXContainerItemProxy */;
-		};
 		E85B84D7296BD3EA8B60DA8E /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = ParentOSShare;
