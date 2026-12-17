@@ -5,7 +5,7 @@ import {supabase} from './supabase';
 import * as SecureStore from 'expo-secure-store';
 const tokenKey='planimo.push.token';
 export async function enablePush(){
- if(Platform.OS==='web')return false;
+ if(Platform.OS==='web'||Constants.expoConfig?.extra?.remotePushEnabled!==true)return false;
  if(Platform.OS==='android')await N.setNotificationChannelAsync('family',{name:'Aile planı',importance:N.AndroidImportance.DEFAULT,sound:'default'});
  if(!(await N.requestPermissionsAsync()).granted)throw Error('Bildirim izni gerekiyor.');
  const projectId=Constants.easConfig?.projectId||Constants.expoConfig?.extra?.eas?.projectId||process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
@@ -22,7 +22,7 @@ export async function disablePush(){
  if(token){const {error}=await supabase.from('push_devices').delete().eq('token',token);if(error)throw error;}
  await SecureStore.deleteItemAsync(tokenKey);
 }
-export function pushRegistered(){return Platform.OS!=='web'&&!!SecureStore.getItem(tokenKey)}
+export function pushRegistered(){return Constants.expoConfig?.extra?.remotePushEnabled===true&&Platform.OS!=='web'&&!!SecureStore.getItem(tokenKey)}
 export async function categories(){
  await N.setNotificationCategoryAsync('PLANIMO_ITEM',[
   {identifier:'DONE',buttonTitle:'Tamamla',options:{opensAppToForeground:true}},

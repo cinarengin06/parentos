@@ -760,7 +760,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
       )}
       {!kind&&filter==='Bekleyen'&&<>
         {period==='Ajanda'&&<T kind="small">Okul takvimi · Önümüzdeki 30 gün</T>}
-        <SchoolDays book={book} students={students} start={period==='Hafta'?start:period==='Ajanda'?today:day}
+        <SchoolDays lessonDate={day||today} book={book} students={students} start={period==='Hafta'?start:period==='Ajanda'?today:day}
           count={period==='Hafta'?7:period==='Ajanda'?30:1} agenda={period==='Ajanda'}/>
       </>}
       {list(byDate,'Bu seçimde başka plan kaydı yok.')}
@@ -1026,7 +1026,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
             {near.map(r=><MenuRow key={r.id} icon={glyphs[r.category]||'calendar-outline'} title={r.sanitized_text}
               value={r.due_date===today?'Bugün':r.due_date===offset(today,1)?'Yarın':'Devam ediyor'} on={()=>calendar(r.due_date!)}/>)}
             {!demo&&Platform.OS!=='web'&&<Btn label="Bildirimlere izin ver" on={()=>run(async()=>{
-              try{if(await enablePush()){await syncUpcoming(rows);say('Sunucu bildirimleri açıldı.');}}catch(e){say(e instanceof Error?e.message:'Bildirimler açılamadı.');return;}
+              try{if(await enablePush()){await syncUpcoming(rows);say('Sunucu bildirimleri açıldı.');}else if(await syncUpcoming(rows,true)){say('Yerel hatırlatmalar açıldı.');}else{say('Bildirim izni gerekiyor. iPhone ayarlarından açabilirsin.');}}catch(e){say(e instanceof Error?e.message:'Bildirimler açılamadı.');return;}
 
             })}/>}
             <Btn compact label="Hatırlatma ayarları" on={()=>dialog('Hatırlatmalar')}/>

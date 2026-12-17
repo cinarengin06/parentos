@@ -52,7 +52,8 @@
     "extra": {
       "eas": {
         "projectId": "fc3300bf-f532-4773-ab60-aeab7d8d8c0c"
-      }
+      },
+      "remotePushEnabled": false
     },
     "owner": "shibashi-new"
   }
