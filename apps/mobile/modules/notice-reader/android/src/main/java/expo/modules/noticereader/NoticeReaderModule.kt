@@ -20,6 +20,12 @@ import kotlin.math.max
 class NoticeReaderModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("NoticeReader")
+    AsyncFunction("widgetSnapshot") { snapshot: String ->
+      val context = requireNotNull(appContext.reactContext)
+      require(snapshot.length < 8000)
+      context.getSharedPreferences("planimo.widget",android.content.Context.MODE_PRIVATE).edit().putString("snapshot",snapshot).apply()
+      PlanimoWidget.refresh(context)
+    }
     AsyncFunction("incoming") {
       val intent = appContext.currentActivity?.intent
       if (intent == null || intent.action != Intent.ACTION_SEND) null

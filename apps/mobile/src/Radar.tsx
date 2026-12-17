@@ -1,14 +1,17 @@
 import React,{useState} from 'react';
 import {Linking, Pressable, View} from 'react-native';
 import {Glyph} from './Glyph';
-import {radar} from '../../../packages/contracts/radar';
+import {useRadar} from './liveRadar';
 import {dayLabel} from '../../../packages/contracts/calendar';
-import {Box,Btn,Line,State,T,useColors} from './Design';
+import {Box,Btn,Line,State,T,Field,useColors} from './Design';
 
 export function RadarPreview({today, grade}: {today: string; grade?: number}) {
   const c=useColors();
   const [error, fail] = useState(false);
-  const picks = radar(today, grade).slice(0, 3);
+  const feed=useRadar(grade);
+  const picks=feed.items.slice(0,3);
+  if(feed.busy)return <State busy text="Güncel fırsatlar yükleniyor…"/>;
+  if(feed.error)return <Btn label="Fırsatları yenile" icon="refresh" on={feed.refresh}/>;
   if (!picks.length) return <State text="Bu sınıf için şu an güncel fırsat yok." />;
   return (
     <View style={{gap:10}}>
@@ -49,15 +52,22 @@ export function RadarPreview({today, grade}: {today: string; grade?: number}) {
 }
 export function Radar({today,grade,add}:{today:string;grade?:number;add:(title:string,date:string|null)=>void}){
  const [topic,pick]=useState(''),[error,fail]=useState(false);
- const results=radar(today,grade,topic);
+ const [city,setCity]=useState(''),[age,setAge]=useState('');
+ const feed=useRadar(grade,topic,city,age),results=feed.items;
  return <>
+   <Field label="Şehir" value={city} onChangeText={setCity} placeholder="Tümü"/>
+   <Field label="Yaş" value={age} onChangeText={setAge} keyboardType="number-pad" maxLength={2}/>
+   <T kind="tiny">Şehri ve yaş grubu belirtilmeyen fırsatlar da listelenir. Kaynakta belirtilen yaş ve sınıf bilgileri kullanılır.</T>
+   {feed.busy&&<State busy text="Güncel kaynaklar yükleniyor…"/>}
+   {feed.error&&<State error text="Kaynak akışı alınamadı."/>}
+   <Btn compact icon="refresh" label="Yenile" on={feed.refresh}/>
    <T>{grade?grade+'. sınıf · ':''}Başvuru ve kontenjan bilgilerini kurumun sitesinden doğrula.</T>
    <Line wrap>{['','Bilim','Yarışma','Teknoloji'].map(t=><Btn key={t} compact selected={t===topic} label={t||'Tümü'} on={()=>pick(t)}/>)}</Line>
    {error&&<State error text="Kaynak açılamadı."/>}
    {!results.length&&<State text="Bu seçim için güncel fırsat yok."/>}
    {results.map(o=><Box key={o.url}>
      <T kind="small" bold>{o.until?'Son başvuru · '+dayLabel(o.until):'Kurum rehberi · '+o.topic}</T>
-     <T kind="section">{o.title}</T><T>{o.note}</T>
+     <T kind="section">{o.title}</T>{o.published&&<T kind="tiny">Haber tarihi · {dayLabel(o.published)}</T>}<T>{o.note}</T>
      <Btn label="Resmî kaynağı aç" icon="open-outline" on={()=>{fail(false);Linking.openURL(o.url).catch(()=>fail(true))}}/>
      <Btn primary label="Hatırlatma hazırla" on={()=>add(o.title+' · Başvuruyu kontrol et',o.until)}/>
    </Box>)}

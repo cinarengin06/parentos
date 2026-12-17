@@ -1,3 +1,4 @@
+import {Brand,useLaunchReady} from '../src/Brand';
 import { useColors } from '../src/Design';
 import { Welcome } from '../src/Welcome';
 import * as SecureStore from 'expo-secure-store';
@@ -86,16 +87,17 @@ function useRequest() {
   };
 }
 function Login() {
+  useLaunchReady(true);
   const c = useColors(),
     s = styles(c);
   const [demo, setDemo] = useState(false);
   const [intro, setIntro] = useState(()=>{
-    try {return Platform.OS==='web' ? !globalThis.localStorage?.getItem('intro.v1') : !SecureStore.getItem('intro.v1');}
+    try {return Platform.OS==='web' ? !globalThis.localStorage?.getItem('intro.v2') : !SecureStore.getItem('intro.v2');}
     catch {return true;}
   });
   function finish(){
     setIntro(false);
-    try {if(Platform.OS==='web')globalThis.localStorage?.setItem('intro.v1','done');else SecureStore.setItem('intro.v1','done');}catch{}
+    try {if(Platform.OS==='web')globalThis.localStorage?.setItem('intro.v2','done');else SecureStore.setItem('intro.v2','done');}catch{}
   }
   const [store] = useState(demoStore);
   const [email, setEmail] = useState(''),
@@ -130,7 +132,7 @@ function Login() {
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
       <Text style={s.brand}>Plan<Text style={{color:c.accent}}>imo</Text></Text>
-      <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'Planimo’a hoş geldin'}</Text>
+      <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'Planimo’ya hoş geldin'}</Text>
       <Text style={s.body}>
         {sent
           ? sent +
@@ -195,6 +197,7 @@ function Login() {
 }
 function Household({ owner }: { owner: string }) {
   const [inviteCode,setInviteCode]=useState('');
+  const [setup,setSetup]=useState(false);
   const c = useColors(),
     s = styles(c);
   const [first, setFirst] = useState(false);
@@ -247,6 +250,9 @@ function Household({ owner }: { owner: string }) {
       const { error } = await supabase.auth.signOut({ scope: 'local' });
       if (error) throw error;
     }, 'Çıkış yapılamadı. Lütfen tekrar dene.');
+  useLaunchReady(failed||!!families&&!families.length);
+  if(!families&&!failed)return null;
+  if(!families&&failed)return <View style={s.content}><Text style={s.title}>Planimo</Text><Text style={s.body}>Aile bilgilerine ulaşılamadı.</Text><Action label="Tekrar dene" onPress={reload}/></View>;
   if (families?.length) {
     const f = families[0];
     return (
@@ -257,7 +263,7 @@ function Household({ owner }: { owner: string }) {
           family={f.id}
           familyName={f.name}
           profiles={f.children}
-          first={first}
+          first={false}
           exit={exit}
           reload={() => {
             setFirst(false);
@@ -267,8 +273,21 @@ function Household({ owner }: { owner: string }) {
       </>
     );
   }
+  if(families?.length===0&&!setup)return <ScrollView contentContainerStyle={[s.content,{gap:22}]}>
+    <Brand/>
+    <Text style={s.title}>Hoş geldin</Text>
+    <Text style={s.body}>İlk okul kaydını ekleyerek başlayabilirsin.</Text>
+    <View style={s.card}>
+      <Text style={s.person}>Bugünün planı</Text>
+      <Text style={s.body}>Henüz bir kayıt yok. Eklediğin işler burada görünecek.</Text>
+    </View>
+    <Action label="＋ İlk kaydını ekle" onPress={()=>setSetup(true)}/>
+    <Text style={s.body}>Ders programı, akademik takvim, okul duyurusu veya sınav konuları ekleyebilirsin. Önce kaydın hangi çocuğa ait olduğunu belirleyeceğiz.</Text>
+    <Action quiet label="Davet koduyla aileye katıl" onPress={()=>setSetup(true)}/>
+  </ScrollView>;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+      <Action quiet label="Ana sayfaya dön" onPress={()=>setSetup(false)}/>
       <Text style={s.title}>Bir aileye katıl</Text>
       <TextInput style={s.input} accessibilityLabel="Ebeveyn davet kodu" placeholder="Davet kodu" value={inviteCode} onChangeText={setInviteCode} autoCapitalize="none"/>
       <Action label="Davetle katıl" disabled={busy||!inviteCode.trim()} onPress={()=>run(async()=>{
@@ -349,7 +368,7 @@ export default function Home() {
     <SafeAreaView style={s.page}>
       <KeyboardAvoidingView style={s.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {uid === undefined ? (
-          <ActivityIndicator />
+          null
         ) : uid ? (
           <Household owner={uid} key={uid} />
         ) : (

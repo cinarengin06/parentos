@@ -1,3 +1,4 @@
+import {clearWidget} from './widget';
 import {categories,disablePush,pushRegistered,notificationAction} from './push';
 import * as N from 'expo-notifications';
 import {Platform} from 'react-native';
@@ -31,6 +32,7 @@ export async function cancelReminder(id:string){
  await N.cancelScheduledNotificationAsync(prefix+id);
 }
 export async function clearReminders(){
+ await clearWidget();
  await disablePush();
  await syncBrief([],false);
  const all=await N.getAllScheduledNotificationsAsync();

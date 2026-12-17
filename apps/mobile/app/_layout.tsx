@@ -1,3 +1,4 @@
+import * as SplashScreen from 'expo-splash-screen';
 import {ThemeProvider} from '../src/Design';
 import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
@@ -5,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '../src/supabase';
+void SplashScreen.preventAutoHideAsync().catch(()=>{});
 export default function Layout() {
   const [loaded, error] = useFonts({
     ...Ionicons.font,

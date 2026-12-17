@@ -6,6 +6,9 @@ import PDFKit
 import Vision
 import ImageIO
 import UIKit
+#if !SHARE_EXTENSION
+import WidgetKit
+#endif
 
 private enum ReaderError: Error { case invalid, tooLong }
 
@@ -28,6 +31,11 @@ func shareQuery() throws -> [String:Any] {
 public class NoticeReaderModule: Module {
   public func definition() -> ModuleDefinition {
     Name("NoticeReader")
+    AsyncFunction("widgetSnapshot") { (snapshot:String) throws in
+      guard snapshot.utf8.count < 8000, let defaults=UserDefaults(suiteName:"group.com.muratengin.planimo") else {throw ReaderError.invalid}
+      defaults.set(snapshot,forKey:"snapshot")
+      WidgetCenter.shared.reloadAllTimelines()
+    }
     AsyncFunction("incoming") { () throws -> String? in
       var query = try shareQuery()
       query[kSecReturnAttributes as String] = true

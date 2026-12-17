@@ -4,3 +4,7 @@ node_modules/
 .env.*
 !.env.example
 supabase/.temp/
+
+**/*firebase-adminsdk*.json
+**/AuthKey_*.p8
+**/service-account*.json

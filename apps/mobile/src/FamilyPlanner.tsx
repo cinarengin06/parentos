@@ -1,5 +1,6 @@
 import { pageSize, type Journal } from './Growth';
 import type { Observation } from '../../../packages/contracts/growth';
+import {AppState} from 'react-native';
 import { useMemo } from 'react';
 import { Planner, type Store } from './Planner';
 import { supabase } from './supabase';
@@ -74,6 +75,15 @@ export function FamilyPlanner({
   );
   const store = useMemo<Store>(
     () => ({
+      subscribe(refresh){
+        const channel=supabase.channel('family-plan-'+family)
+          .on('postgres_changes',{event:'*',schema:'public',table:'inbox_items',filter:'family_id=eq.'+family},refresh)
+          .on('postgres_changes',{event:'*',schema:'public',table:'family_members',filter:'family_id=eq.'+family},refresh)
+          .on('postgres_changes',{event:'*',schema:'public',table:'children',filter:'family_id=eq.'+family},()=>reload())
+          .subscribe(status=>{if(status==='SUBSCRIBED')refresh()});
+        const listener=AppState.addEventListener('change',state=>{if(state==='active')refresh()});
+        return ()=>{listener.remove();void supabase.removeChannel(channel)};
+      },
       async list() {
         const { data, error } = await supabase
           .from('inbox_items')

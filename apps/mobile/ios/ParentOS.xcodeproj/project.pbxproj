@@ -9,10 +9,13 @@
 /* Begin PBXBuildFile section */
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		14087129C0BD70BF8E584847 /* NoticeReaderModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C515D27E5BB47DCA6FAA2FD /* NoticeReaderModule.swift */; };
+		1D39AE3FE00500FD9EF9C36A /* PlanimoWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 0A41C6114D72478B55FEA92D /* PlanimoWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		35F4545AE23131DACD640A31 /* libPods-ParentOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7166DA033FAC6175E01C8783 /* libPods-ParentOS.a */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
 		9EA1AF5230A813BC27842E23 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F1C3BE3BCEBEF4C62F89A982 /* PrivacyInfo.xcprivacy */; };
+		A801189206EC84D5E8FAB652 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 917BE8EB994661A350B55F02 /* Foundation.framework */; };
 		AD011E574893E36051D85733 /* ParentOSShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 05EA72F8BE3C70671F8FF905 /* ParentOSShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AF86E5B02EE9F93A2B3352F3 /* PlanimoWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5AE60E807C391B017B3AF97 /* PlanimoWidget.swift */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
 		E694B0F56AF71F5058EDAE13 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 917BE8EB994661A350B55F02 /* Foundation.framework */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
@@ -28,6 +31,13 @@
 			remoteGlobalIDString = 178619EA57D240F4AD43DE4A;
 			remoteInfo = ParentOSShare;
 		};
+		B291622B6BB377B7D841BE65 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 456999F6B7F1A00974D944F5;
+			remoteInfo = PlanimoWidget;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -38,6 +48,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				AD011E574893E36051D85733 /* ParentOSShare.appex in Embed App Extensions */,
+				1D39AE3FE00500FD9EF9C36A /* PlanimoWidget.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -46,6 +57,7 @@
 
 /* Begin PBXFileReference section */
 		05EA72F8BE3C70671F8FF905 /* ParentOSShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ParentOSShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A41C6114D72478B55FEA92D /* PlanimoWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PlanimoWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07F961A680F5B00A75B9A /* ParentOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ParentOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = ParentOS/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = ParentOS/Info.plist; sourceTree = "<group>"; };
@@ -53,10 +65,13 @@
 		3C515D27E5BB47DCA6FAA2FD /* NoticeReaderModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NoticeReaderModule.swift; path = "../../modules/notice-reader/ios/NoticeReaderModule.swift"; sourceTree = "<group>"; };
 		5E15AD9CCE266D0E72F066A2 /* Pods-ParentOS.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ParentOS.debug.xcconfig"; path = "Target Support Files/Pods-ParentOS/Pods-ParentOS.debug.xcconfig"; sourceTree = "<group>"; };
 		7166DA033FAC6175E01C8783 /* libPods-ParentOS.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ParentOS.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		8217D8683B2AC38E1232C429 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		917BE8EB994661A350B55F02 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		99A506AB54A85C352DDA8248 /* Widget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Widget.entitlements; sourceTree = "<group>"; };
 		9B8B74140D5AB5B7B209DFB4 /* Pods-ParentOS.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ParentOS.release.xcconfig"; path = "Target Support Files/Pods-ParentOS/Pods-ParentOS.release.xcconfig"; sourceTree = "<group>"; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = ParentOS/SplashScreen.storyboard; sourceTree = "<group>"; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
+		D5AE60E807C391B017B3AF97 /* PlanimoWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlanimoWidget.swift; sourceTree = "<group>"; };
 		EADCCE884EBDA5884065E750 /* ShareController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareController.swift; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = ParentOS/AppDelegate.swift; sourceTree = "<group>"; };
@@ -70,6 +85,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				35F4545AE23131DACD640A31 /* libPods-ParentOS.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		474FFD5601EEE2103FD612BA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A801189206EC84D5E8FAB652 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -160,6 +183,7 @@
 				192E9761EA3C27132351D054 /* Pods */,
 				3FB6A7FDA0AE7277CC13313D /* ExpoModulesProviders */,
 				73B79C1A388284B5EA63D936 /* Share */,
+				AA9D016C5283EA6EF99C6FAF /* PlanimoWidget */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -171,6 +195,7 @@
 			children = (
 				13B07F961A680F5B00A75B9A /* ParentOS.app */,
 				05EA72F8BE3C70671F8FF905 /* ParentOSShare.appex */,
+				0A41C6114D72478B55FEA92D /* PlanimoWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -181,6 +206,17 @@
 				917BE8EB994661A350B55F02 /* Foundation.framework */,
 			);
 			name = iOS;
+			sourceTree = "<group>";
+		};
+		AA9D016C5283EA6EF99C6FAF /* PlanimoWidget */ = {
+			isa = PBXGroup;
+			children = (
+				D5AE60E807C391B017B3AF97 /* PlanimoWidget.swift */,
+				8217D8683B2AC38E1232C429 /* Info.plist */,
+				99A506AB54A85C352DDA8248 /* Widget.entitlements */,
+			);
+			name = PlanimoWidget;
+			path = PlanimoWidget;
 			sourceTree = "<group>";
 		};
 		BB2F792B24A3F905000567C9 /* Supporting */ = {
@@ -213,6 +249,7 @@
 			);
 			dependencies = (
 				E85B84D7296BD3EA8B60DA8E /* PBXTargetDependency */,
+				16997EF7A31997FEB6568CE9 /* PBXTargetDependency */,
 			);
 			name = ParentOS;
 			productName = ParentOS;
@@ -234,6 +271,23 @@
 			name = ParentOSShare;
 			productName = ParentOSShare;
 			productReference = 05EA72F8BE3C70671F8FF905 /* ParentOSShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		456999F6B7F1A00974D944F5 /* PlanimoWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1F49B82005C3337E78431C77 /* Build configuration list for PBXNativeTarget "PlanimoWidget" */;
+			buildPhases = (
+				455F3F06E59AF416BFBB1483 /* Sources */,
+				474FFD5601EEE2103FD612BA /* Frameworks */,
+				61D39E159DDEA8A64DDE25D9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PlanimoWidget;
+			productName = PlanimoWidget;
+			productReference = 0A41C6114D72478B55FEA92D /* PlanimoWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -265,6 +319,7 @@
 			targets = (
 				13B07F861A680F5B00A75B9A /* ParentOS */,
 				178619EA57D240F4AD43DE4A /* ParentOSShare */,
+				456999F6B7F1A00974D944F5 /* PlanimoWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -278,6 +333,13 @@
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
 				9EA1AF5230A813BC27842E23 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		61D39E159DDEA8A64DDE25D9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -424,6 +486,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		455F3F06E59AF416BFBB1483 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AF86E5B02EE9F93A2B3352F3 /* PlanimoWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F148CF1D1714D15538F46BC1 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -436,6 +506,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		16997EF7A31997FEB6568CE9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = PlanimoWidget;
+			target = 456999F6B7F1A00974D944F5 /* PlanimoWidget */;
+			targetProxy = B291622B6BB377B7D841BE65 /* PBXContainerItemProxy */;
+		};
 		E85B84D7296BD3EA8B60DA8E /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = ParentOSShare;
@@ -557,6 +633,25 @@
 				SKIP_INSTALL = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SHARE_EXTENSION";
 				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		2E63F2BE920F7F4442271C94 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = PlanimoWidget/Widget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 97XD4532D2;
+				INFOPLIST_FILE = PlanimoWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.muratengin.parentos.dev.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.9;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
 			};
@@ -687,6 +782,24 @@
 			};
 			name = Release;
 		};
+		86487179C5B22AD5AC8643A4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = PlanimoWidget/Widget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 97XD4532D2;
+				INFOPLIST_FILE = PlanimoWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.muratengin.parentos.dev.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -695,6 +808,15 @@
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
 				13B07F951A680F5B00A75B9A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1F49B82005C3337E78431C77 /* Build configuration list for PBXNativeTarget "PlanimoWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2E63F2BE920F7F4442271C94 /* Release */,
+				86487179C5B22AD5AC8643A4 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

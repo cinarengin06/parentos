@@ -1,3 +1,5 @@
+import {updateWidget} from './widget';
+import {Brand,useLaunchReady} from './Brand';
 import {enablePush} from './push';
 import {Weather} from './Weather';
 import {Avatar,avatar,MenuRow,MoveDate,Completion,symbols,tints,tintNames} from './Personal';
@@ -37,6 +39,7 @@ export type Store = {
   save: (items: Selection[]) => Promise<number>;
   change: (id: string, state: string) => Promise<void>;
   invite?:(email:string)=>Promise<string>;
+  subscribe?:(refresh:()=>void)=>()=>void;
   members?: () => Promise<Member[]>;
   assign?: (id: string, user: string | null) => Promise<void>;
   add?: (name: string, grade: number) => Promise<void>;
@@ -158,7 +161,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
   const [sample] = useState(() => (demo ? sampleJournal() : undefined)),
     source = journal || sample,
     profiles = source?.profiles || [];
-  const [tab, setTab] = useState(first ? 2 : 0),
+  const [tab, setTab] = useState(0),
     [active, select] = useState<string | null>(null),
     [rows, show] = useState<Row[]>([]);
   const [members, setMembers] = useState<Member[]>([]),
@@ -218,6 +221,10 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
     }catch{bookWarning('Okul bilgileri bu cihaza kaydedilemedi.');return false;}
     finally{writing.current=false;}
   }
+  useEffect(()=>{
+    if(!loaded||!bookReady)return;
+    void updateWidget(rows,today,book,profiles,demo).catch(()=>{});
+  },[rows,today,book,bookReady,loaded,demo,profiles]);
   const sections=['Kategori sayaçları','Yarın için hazırlık','Haftalık takvim','Yaklaşanlar','Diğer kayıtlar','Fırsat radarı'];
   const hidden=book.hidden||[];
   const enabled=(index:number)=>!hidden.includes(sections[index]);
@@ -272,6 +279,29 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
     return watchCalendar(d=>{calendar(d);void run(load);});
   },[demo]);
   const near=rows.filter(r=>r.status==='confirmed'&&r.due_date&&r.due_date<=offset(today,1)&&(r.end_date||r.due_date)>=today);
+  useEffect(()=>{
+    if(!store.subscribe)return;
+    let live=true,dirty=false,running=false;
+    let timer:ReturnType<typeof setTimeout>;
+    const refresh=()=>{
+      dirty=true;clearTimeout(timer);
+      timer=setTimeout(async()=>{
+        if(!live||running)return;
+        running=true;
+        try{
+          while(dirty&&live){
+            dirty=false;
+            const next=await store.list();
+            const nextMembers=await store.members?.();
+            if(live){show(next);if(nextMembers)setMembers(nextMembers);void syncUpcoming(next);}
+          }
+        }catch{if(live)say('Canlı bağlantı kesildi. Plan yenilendiğinde tekrar bağlanır.');}
+        finally{running=false;}
+      },250);
+    };
+    const stop=store.subscribe(refresh);
+    return ()=>{live=false;clearTimeout(timer);stop()};
+  },[store]);
   async function load() {
     const list = await store.list();
     show(list);
@@ -532,6 +562,7 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
   );
   const todayView = (
     <>
+      <Brand/>
       <Line>
         <View style={{flex:1}}>
           <T kind="title">{new Date(now+10800000).getUTCHours()<12?'Günaydın':'Merhaba'}{familyName && familyName!=='Ailem'?', '+familyName:''}</T>
@@ -880,6 +911,8 @@ export function Planner({ owner, store, demo = false, journal, exit, familyName,
     </>
   );
   const alarmTime = focus?.due_date ? reminderAt(focus.due_date, now) : undefined;
+  useLaunchReady(loaded||failed);
+  if(!loaded&&!failed)return null;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {tab === 2 && loaded ? (

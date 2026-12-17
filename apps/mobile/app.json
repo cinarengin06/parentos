@@ -11,7 +11,7 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-logo.png",
-          "imageWidth": 160,
+          "imageWidth": 220,
           "backgroundColor": "#0F2B4C"
         }
       ],
@@ -33,7 +33,7 @@
       ]
     ],
     "ios": {
-      "bundleIdentifier": "com.parentos.app"
+      "bundleIdentifier": "com.muratengin.parentos.dev"
     },
     "android": {
       "adaptiveIcon": {

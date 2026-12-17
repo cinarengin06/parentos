@@ -18,16 +18,34 @@
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
                         <subviews>
                             <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="SplashScreenLogo" translatesAutoresizingMaskIntoConstraints="NO" id="EXPO-SplashScreen">
-                              <rect key="frame" x="116.5" y="346" width="160" height="160"/>
+                              <rect key="frame" x="86.5" y="316" width="220" height="220"/>
                               <constraints>
-                                <constraint firstAttribute="width" constant="160" id="log-width-1"/>
-                                <constraint firstAttribute="height" constant="160" id="log-height-1"/>
+                                <constraint firstAttribute="width" constant="180" id="log-width-1"/>
+                                <constraint firstAttribute="height" constant="180" id="log-height-1"/>
                               </constraints>
                             </imageView>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Planimo" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="Planimo-Title">
+                              <rect key="frame" x="24" y="495" width="345" height="62"/>
+                              <fontDescription key="fontDescription" type="boldSystem" pointSize="48"/>
+                              <color key="textColor" red="1" green="0.9569" blue="0.902" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                              <nil key="highlightedColor"/>
+                            </label>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Less to remember. More to live." textAlignment="center" lineBreakMode="wordWrap" numberOfLines="2" translatesAutoresizingMaskIntoConstraints="NO" id="Planimo-Motto">
+                              <rect key="frame" x="24" y="565" width="345" height="48"/>
+                              <fontDescription key="fontDescription" type="system" pointSize="18"/>
+                              <color key="textColor" red="1" green="0.9569" blue="0.902" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                              <nil key="highlightedColor"/>
+                            </label>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="Rmq-lb-GrQ"/>
                         <constraints>
-                            <constraint firstItem="EXPO-SplashScreen" firstAttribute="centerY" secondItem="EXPO-ContainerView" secondAttribute="centerY" id="0VC-Wk-OaO"/>
+                            <constraint firstItem="Planimo-Title" firstAttribute="top" secondItem="EXPO-SplashScreen" secondAttribute="bottom" constant="12" id="title-top"/>
+                            <constraint firstItem="Planimo-Title" firstAttribute="leading" secondItem="EXPO-ContainerView" secondAttribute="leading" constant="24" id="title-left"/>
+                            <constraint firstItem="EXPO-ContainerView" firstAttribute="trailing" secondItem="Planimo-Title" secondAttribute="trailing" constant="24" id="title-right"/>
+                            <constraint firstItem="Planimo-Motto" firstAttribute="top" secondItem="Planimo-Title" secondAttribute="bottom" constant="8" id="motto-top"/>
+                            <constraint firstItem="Planimo-Motto" firstAttribute="leading" secondItem="Planimo-Title" secondAttribute="leading" id="motto-left"/>
+                            <constraint firstItem="Planimo-Motto" firstAttribute="trailing" secondItem="Planimo-Title" secondAttribute="trailing" id="motto-right"/>
+                            <constraint firstItem="EXPO-SplashScreen" firstAttribute="centerY" secondItem="EXPO-ContainerView" secondAttribute="centerY" constant="-60" id="0VC-Wk-OaO"/>
                             <constraint firstItem="EXPO-SplashScreen" firstAttribute="centerX" secondItem="EXPO-ContainerView" secondAttribute="centerX" id="zR4-NK-mVN"/>
                         </constraints>
                         <color key="backgroundColor" red="0.0588" green="0.1686" blue="0.2980" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>

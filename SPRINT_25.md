@@ -23,3 +23,10 @@ Yeni native build kurulduktan sonra çan üzerinden Bildirimleri aç seçilmeli.
 
 Gönderim kaydı Expo teslim makbuzu değildir. Bu sürümde teslim makbuzu takibi ve otomatik yeniden deneme bulunmuyor.
 Test ve test bildirimi çalıştırılmadı.
+
+## Native uygulama kimlikleri
+
+iOS gerçek Xcode bundle ID com.muratengin.parentos.dev. Expo config aynı kimliğe düzeltildi.
+Android applicationId com.parentos.app.
+Apple paneli giriş istiyor. Firebase hesabında proje yok, Planimo proje oluşturma formu hazır.
+Firebase şartlarını hesap sahibi kabul etmeli. APNs anahtarı ve FCM servis hesabı hesap sahibi tarafından Expo Credentials içine güvenli biçimde yüklenmeli.

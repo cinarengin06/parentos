@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/planimo_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="18dp" android:background="@drawable/planimo_widget_bg">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Planimo" android:textSize="20sp" android:textStyle="bold" android:textColor="#FFF4E6"/>
+<TextView android:id="@+id/planimo_date" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Günlük aile planı" android:textColor="#FFB27D" android:textSize="12sp"/>
+<TextView android:id="@+id/planimo_tasks" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Planı görmek için Planimo’yu aç." android:textColor="#FFF4E6" android:textSize="14sp" android:maxLines="6"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Takvimi aç →" android:textColor="#FFD166" android:textSize="12sp"/>
+</LinearLayout>
