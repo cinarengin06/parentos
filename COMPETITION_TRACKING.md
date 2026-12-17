@@ -17,3 +17,17 @@ Fırsat Radarı içindeki Katıldığımız yarışmalar düğmesi de aynı list
 
 Migration ve analyze-notice/demo-notice işlevleri yayımlandı.
 Test, build ve test bildirimi çalıştırılmadı.
+
+## Otomatik kaynak takibi
+
+Yarışma adı, sezon ve etkinlik girildikten sonra Kaydet ve takip et seçilir.
+URL girilmesi gerekmez. competition-watch, Google Search grounding ile kaynak arar.
+Yalnız FIRST, TÜBİTAK, TEKNOFEST, Fikret Yüksel Vakfı, Bilim Kahramanları ve FIRST LEGO League alanları kabul edilir.
+Modelin yazdığı URL tek başına yeterli değildir. Arama kaynaklarında doğrulanmış bir bağlantı olmalıdır.
+Belirsiz eşleşmede otomatik takip açılmaz. Bulunan tarih ve hazırlıklar kullanıcı incelemesine sunulur.
+Sonuç açıklanma durumu kullanıcı onayıyla değişir.
+
+Sunucu kaynakları en sık 12 saatte bir kontrol eder. Saatte iki, tüm proje genelinde günde en fazla 24 otomatik kontrol.
+Elle kaynak yenileme aynı takip için 15 dakikayla sınırlıdır.
+Bu aramalar Gemini ve Google Search kotası tüketir.
+Kaynak eşleştirme çağrısı ve zamanlanmış kontroller test amacıyla çalıştırılmadı.

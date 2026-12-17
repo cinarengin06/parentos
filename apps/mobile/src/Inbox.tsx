@@ -1,3 +1,5 @@
+import {AnalysisFlow,Reveal} from './AnalysisFlow';
+import {occurrences} from './recurrence';
 import { GeminiProvider, redactNotice } from '../../../packages/contracts/gemini';
 import { autoNotice } from '../../../packages/contracts/autoNotice';
 import { Glyph } from './Glyph';
@@ -47,6 +49,8 @@ type Draft = {
   idea: boolean;
 };
 type Props = {
+  autoSave?:(items:Selection[])=>Promise<Row[]>;
+  removeSaved?:(id:string)=>Promise<void>;
   schoolImport?:(mode:'weekly'|'academic')=>void;
   incoming?: string;
   clearIncoming: () => void;
@@ -93,7 +97,7 @@ function check(d: Draft, rows: Row[]) {
   };
   return { error, value, old };
 }
-export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, active, rows, demo, save, back, top }: Props) {
+export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearIncoming, owner, profiles, active, rows, demo, save, back, top }: Props) {
   const [preview, setPreview] = useState<string>();
   const [cloud, setCloud] = useState(false);
   const canAsk = supportsCloud && (demo || !!owner);
@@ -121,6 +125,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
   const reviewScroll = useRef<ScrollView>(null);
   const c = useColors(),
     file = useRef<Original | null>(null);
+  const [added,setAdded]=useState<Row[]>([]),[showDetails,setShowDetails]=useState(false),[stage,setStage]=useState(0);
   const [contentType,setContentType]=useState('');
   const [writing,setWriting]=useState(false);
   const [input, setInput] = useState(''),
@@ -142,6 +147,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
   }, []);
   const name = (id: string | null) => profiles.find((p) => p.id === id)?.display_name;
   function reset() {
+    setAdded([]);setShowDetails(false);setStage(0);
     setPreview(undefined);
     setCloud(false);
     keep(false);
@@ -177,6 +183,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
   }
   function start(mode?: InputMode, sample?: string, approved?: string, setting = choice) {
     return run(async () => {
+      setStage(0);
       if (mode) {
         const result = await readOriginal(mode, setProgress);
         if (!result) return;
@@ -190,6 +197,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
       const text = sample || file.current?.text || input;
       if (sample) setInput(sample);
       if (!text.trim()) throw new NoticeError('Önce bir duyuru ekle.');
+      setStage(1);
       const automatic = canAsk;
       setProgress(automatic || approved !== undefined ? 'Duyurunuz analiz ediliyor…' : 'Cihazda inceleniyor…');
       let doc: Analysis;
@@ -201,7 +209,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
               throw new NoticeError('Deneme kotası doldu. Cihazdaki sonuçla devam edebilirsin.');
             }
             throw new NoticeError(
-              'Gemini analizi tamamlanamadı. Cihazdaki sonuç korundu. Tekrar deneyebilirsin.',
+              'Duyuru analizi tamamlanamadı. Cihazdaki sonuç korundu. Tekrar deneyebilirsin.',
             );
           });
       } else {
@@ -210,7 +218,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
         if (!live.current) return;
         doc = result.doc;
         remote = result.remote;
-        if (result.warning) fail(result.warning);
+        if(result.warning)fail('Bazı bilgiler netleştirilemedi. Kayıtları kontrol edebilirsin.');
       }
       if (!live.current) return;
       const source = approved ?? text;
@@ -244,6 +252,28 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
       edit(-1);
       setReport(doc);
       setDrafts(list);
+      setShowDetails(false);setAdded([]);
+      if(autoSave){
+        const selected:Selection[]=[];
+        const accepted=new Set<Draft>();
+        for(const draft of list){
+          const checked=check(draft,rows);
+          if(!draft.selected||draft.idea||draft.change||checked.error||!checked.value.date||!draft.child||draft.a.uncertainty)continue;
+          const expanded=occurrences(checked.value);
+          if(selected.length+expanded.length>24)continue;
+          selected.push(...expanded);accepted.add(draft);
+        }
+        if(selected.length){
+          setStage(2);setProgress('Aile takvimine ekleniyor…');
+          try{
+            const saved=await autoSave(selected);
+            if(!live.current)return;
+            setAdded(saved);
+            setDrafts(list.filter(d=>!accepted.has(d)));
+          }catch{fail('Takvime ekleme tamamlanamadı. Kayıtları kontrol edip tekrar ekleyebilirsin.');}
+        }
+      }
+      setStage(3);
       top();
     });
   }
@@ -276,7 +306,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
   const busy = !!progress;
   const status = (
     <>
-      {busy && <Sheet title="Duyurunuz analiz ediliyor" close={()=>{}}><State busy text={progress}/><T>Metin okunuyor, tarihler ve yapılacaklar hazırlanıyor…</T></Sheet>}
+      {busy && <Sheet title="Planimo" close={()=>{}}><AnalysisFlow stage={stage}/></Sheet>}
       {!!error && <State error text={error} />}
     </>
   );
@@ -301,10 +331,10 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
         {header}
         <T kind="section">Ne eklemek istersin?</T>
         <ChoiceGrid items={[
-          {label:'Ders programı',icon:'book-outline'},{label:'Okul takvimi',icon:'calendar-outline'},
+          {label:'Ders programı',icon:'book-outline'},{label:'Akademik takvim',icon:'calendar-outline'},
           {label:'Duyuru',icon:'megaphone-outline'},{label:'Sınav konuları',icon:'school-outline'},
         ]} value={contentType} onChange={label=>{
-          if(label==='Ders programı'||label==='Okul takvimi'){schoolImport?.(label==='Ders programı'?'weekly':'academic');return;}
+          if(label==='Ders programı'||label==='Akademik takvim'){schoolImport?.(label==='Ders programı'?'weekly':'academic');return;}
           setContentType(label);setWriting(false);
         }}/>
         {incoming && <Box>
@@ -434,6 +464,7 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
             </View>
           </Line>
           {!!a.description && <T>{a.description}</T>}
+          {a.recurrence&&<T kind="small">Tekrarlayan · {a.recurrence==='weekly'?'Her hafta':a.recurrence==='daily'?'Her gün':'Her ay'} · İlk 8 tekrar</T>}
           {!!desc && <T kind="small">{desc}</T>}
         </Pressable>
         {change && (
@@ -507,6 +538,11 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
                   value={a.title}
                   onChangeText={(title) => patch(i, { a: { ...a, title } })}
                 />
+                <T kind="small" bold>Tekrar</T>
+                <Line wrap>{(['none','daily','weekly','monthly'] as const).map((repeat,n)=><Btn key={repeat} compact
+                  label={['Tek sefer','Her gün','Her hafta','Her ay'][n]} selected={(a.recurrence||'none')===repeat}
+                  on={()=>patch(i,{a:{...a,recurrence:repeat==='none'?undefined:repeat}})}/>)}</Line>
+                {a.recurrence&&<T kind="tiny">İlk 8 tekrar eklenir. Tarihleri kaydetmeden kontrol et.</T>}
                 <Field
                   label="Tarih · GG.AA.YYYY"
                   value={d.start}
@@ -545,6 +581,34 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
       </Box>
     );
   }
+  if(!showDetails)return <View style={{flex:1}}>
+    <ScrollView contentContainerStyle={{padding:18,gap:14}}>
+      {header}
+      <Box>
+        <Line><Glyph name="checkmark-circle" color={c.accent} size={32}/><View style={{flex:1}}><T kind="section">{added.length?'Aile planın hazır':'Duyurun hazır'}</T><T kind="small">{added.length?added.length+' kayıt takvimde. İstemediğini kaldırabilirsin.':'Eklenebilecek kayıtları aşağıdan kontrol et.'}</T></View></Line>
+        <T bold>{report.title}</T>
+      </Box>
+      {added.map((row,index)=><Reveal key={row.id} delay={index*65}><Box>
+        <Line><Glyph name={row.category==='Ödeme'?'wallet-outline':'calendar-outline'} color={c.ink} size={24}/>
+          <View style={{flex:1,gap:4}}><T bold>{row.category==='Ödeme'?'Ödeme hatırlatması eklendi':'Takvime eklendi'}</T><T kind="small">{row.sanitized_text}</T>
+          <T kind="tiny" color={c.muted}>{[label(row.due_date),row.details?.time,row.details?.amount,name(row.child_id||null)].filter(Boolean).join(' · ')}</T>
+          {row.details?.recurrence&&<T kind="tiny" color={c.gold}>Tekrarlayan · {row.details.recurrence==='weekly'?'Her hafta':row.details.recurrence==='daily'?'Her gün':'Her ay'} · İlk 8 tekrar</T>}</View>
+          {removeSaved&&<Pressable accessibilityRole="button" accessibilityLabel={row.sanitized_text+' kaydını sil'} disabled={busy} on={()=>run(async()=>{
+            await removeSaved(row.id);setAdded(list=>list.filter(r=>r.id!==row.id));
+          })} style={{width:48,minHeight:48,alignItems:'center',justifyContent:'center'}}><Glyph name="trash-outline" color={c.danger} size={20}/></Pressable>}
+        </Line>
+      </Box></Reveal>)}
+      {!!drafts.length&&<><T kind="section">Netleştirilecekler</T>
+        <T kind="small">Tarih, öğrenci veya değişiklik bilgisi gereken kayıtlar henüz eklenmedi.</T>
+        <Btn label="Kayıtları düzenle" on={()=>setShowDetails(true)}/>
+      </>}
+      {!added.length&&!drafts.length&&<State text="Yeni kayıt bulunamadı veya bu duyuru zaten planında."/>}
+      {!!error&&<State error text={error}/>}
+      <T kind="tiny">Takvime eklenen kayıtlar burada silmediğin sürece planında kalır.</T>
+    </ScrollView>
+    <View style={{alignSelf:'flex-end',padding:16}}><Btn primary icon="add" label="Yeni ekle" disabled={busy} on={reset}/></View>
+    {status}
+  </View>;
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
@@ -553,9 +617,10 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
         contentContainerStyle={{ padding: 18, gap: 12 }}
       >
         {header}
+        <Btn compact label="Eklenen kayıtlar" on={()=>setShowDetails(false)}/>
         {!!incoming && <T>Yeni paylaşım bekliyor. Bu incelemeyi bitirince Yeni duyuru’ya dokun.</T>}
         <State
-          text={cloud ? 'Gemini analizi · Onayını bekliyor' : 'Cihazda incelendi · Onayını bekliyor'}
+          text="Eklenmeden önce bilgileri netleştir"
         />
         <Box>
           <T color={c.muted} kind="small">
@@ -675,8 +740,11 @@ export function Inbox({ schoolImport, incoming, clearIncoming, owner, profiles, 
             }
             on={() =>
               run(async () => {
-                await save(items);
-                reset();
+                const expanded=items.flatMap(item=>occurrences(item));
+                if(expanded.length>24)throw new NoticeError('Bir seferde en fazla 24 kayıt eklenebilir. Daha az kayıt seç.');
+                if(autoSave){
+                  const saved=await autoSave(expanded);setAdded(list=>[...list,...saved]);setDrafts(ds=>ds.filter(d=>!d.selected));setShowDetails(false);
+                }else{await save(expanded);reset();}
               })
             }
           />

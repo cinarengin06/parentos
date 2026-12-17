@@ -1,12 +1,13 @@
+import {InputArt,CalendarArt} from './OnboardingArt';
 import React,{useEffect,useRef,useState} from 'react';
-import {Animated,AccessibilityInfo,Image,ScrollView,View,Pressable} from 'react-native';
+import {Animated,PanResponder,AccessibilityInfo,Image,ScrollView,View,Pressable} from 'react-native';
 import {Btn,Line,T,useColors} from './Design';
 import {Brand} from './Brand';
 import {Glyph} from './Glyph';
 
 const pages=[
- {title:'Okuldan gelenleri ekle',text:'Duyuruyu fotoğrafla, dosya yükle veya mesajı yapıştır. Planimo tarihleri ve yapılacakları çıkarsın.',hint:'Duyuru · Sınav konuları · Malzeme listesi',art:2},
- {title:'Okul takvimini yanında taşı',text:'Ders programını ve akademik takvimi yükle. Dersleri, sınavları ve tatilleri aynı takvimde gör.',hint:'Dersler takvimde kalır. Görev listeni doldurmaz.',art:1},
+ {title:'Okuldan gelenleri ekle',text:'WhatsApp’taki okul duyurusunu Paylaş → Planimo ile gönder. PDF, ekran görüntüsü veya not ekle, istersen kendin yaz.',hint:'Önemli tarihler ve yapılacaklar aile takvimine yerleşsin.',art:2},
+ {title:'Ders programı ve akademik takvim',text:'Ders programını ve akademik takvimi yükle. Dersleri, sınavları ve tatilleri aynı takvimde gör.',hint:'Dersler takvimde kalır. Görev listeni doldurmaz.',art:1},
  {title:'Hazırlıkları gözden kaçırma',text:'Ödevleri, ödemeleri ve yaklaşan etkinlikleri takip et. Yarın için gerekenleri tek listede kontrol et.',hint:'Hatırlatmalar için bildirim izni verebilirsin.',art:0},
  {title:'Ailece paylaş, birlikte takip et',text:'Çocuklarını ekle, diğer ebeveyni davet et. İşleri paylaşın ve tamamlananları birlikte görün.',hint:'İlk adımın ana sayfada hazır olacak.',art:3},
 ];
@@ -24,15 +25,19 @@ export function Welcome({finish,demo}:{finish:()=>void;demo:()=>void}){
   return ()=>{live=false;opacity.stopAnimation()};
  },[step,opacity]);
  const page=pages[step];
+ const swipe=React.useMemo(()=>PanResponder.create({
+   onMoveShouldSetPanResponder:(_,g)=>Math.abs(g.dx)>20&&Math.abs(g.dx)>Math.abs(g.dy)*1.5,
+   onPanResponderRelease:(_,g)=>{if(Math.abs(g.dx)>45)set(n=>Math.min(pages.length-1,Math.max(0,n+(g.dx<0?1:-1))))},
+ }),[]);
  return <View style={{flex:1,backgroundColor:c.bg}}>
    <ScrollView ref={scroll} contentContainerStyle={{flexGrow:1,padding:24,gap:22,width:'100%',maxWidth:520,alignSelf:'center'}}>
      <Line><View style={{flex:1}}><Brand/></View>
        <Pressable accessibilityRole="button" onPress={finish} style={{minWidth:48,minHeight:48,justifyContent:'center',alignItems:'center'}}><T kind="small" color={c.muted}>Atla</T></Pressable>
      </Line>
-     <Animated.View style={{opacity,flex:1,justifyContent:'center',gap:24}}>
-       <View style={{width:'80%',maxWidth:280,aspectRatio:1,alignSelf:'center',borderRadius:40,overflow:'hidden',backgroundColor:'#FFF4E6'}}>
+     <Animated.View {...swipe.panHandlers} style={{opacity,flex:1,justifyContent:'center',gap:24}}>
+       {step===0?<InputArt/>:step===1?<CalendarArt/>:<View style={{width:'80%',maxWidth:280,aspectRatio:1,alignSelf:'center',borderRadius:40,overflow:'hidden',backgroundColor:'#FFF4E6'}}>
          <Image accessible={false} source={require('../assets/intro.png')} style={{position:'absolute',width:'200%',height:'200%',left:page.art%2?'-100%':0,top:page.art>=2?'-100%':0}}/>
-       </View>
+       </View>}
        <View ref={heading} style={{gap:12}}>
          <T kind="tiny" color={c.muted}>{step+1} / {pages.length}</T>
          <T kind="title">{page.title}</T>
@@ -49,7 +54,7 @@ export function Welcome({finish,demo}:{finish:()=>void;demo:()=>void}){
          <View style={{flex:1}}>{step>0&&<Btn compact label="Geri" on={()=>set(n=>n-1)}/>}</View>
          <Btn compact label="Hesabım var" on={finish}/>
        </Line>
-       <Btn compact label="Önce dene" on={demo}/>
+
      </View>
    </ScrollView>
  </View>;

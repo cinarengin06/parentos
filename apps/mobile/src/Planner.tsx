@@ -232,7 +232,10 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const enabled=(index:number)=>!hidden.includes(sections[index]);
   const currentAvatar=avatar(book,avatarId);
   const updateAvatar=(value:typeof currentAvatar)=>void persist({...book,avatars:{...book.avatars,[avatarId]:value}});
-  const schoolButton=<Btn label="Okul ve ders programı" icon="school-outline" disabled={!bookReady} on={()=>dialog('Okul ve ders programı')}/>;
+  const schoolButton=<Line wrap>
+    <Btn label="Ders programı" icon="book-outline" disabled={!bookReady} on={()=>{setSchoolMode('weekly');dialog('Ders programı')}}/>
+    <Btn label="Akademik takvim" icon="calendar-outline" disabled={!bookReady} on={()=>{setSchoolMode('academic');dialog('Akademik takvim')}}/>
+  </Line>;
   const [morning, setMorning] = useState(false);
   const reading = useRef(false);
   useEffect(() => {
@@ -936,13 +939,25 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {tab === 2 && loaded ? (
         <Inbox
-          schoolImport={mode=>{setSchoolMode(mode);dialog('Okul ve ders programı')}}
+          schoolImport={mode=>{setSchoolMode(mode);dialog(mode==='weekly'?'Ders programı':'Akademik takvim')}}
           incoming={incoming}
           clearIncoming={() => pending(undefined)}
           owner={owner}
           profiles={profiles}
           active={active}
           rows={rows}
+          autoSave={async items=>{
+            const before=await store.list(),ids=new Set(before.map(r=>r.id));
+            await store.save(items);
+            const next=await store.list();show(next);
+            if(!demo)void syncUpcoming(next).catch(()=>{});
+            return next.filter(r=>!ids.has(r.id)&&items.some(item=>item.title===r.sanitized_text&&item.category===r.category&&item.date===r.due_date&&(item.child_id||null)===(r.child_id||null)));
+          }}
+          removeSaved={async id=>{
+            await store.change(id,'dismissed');
+            const next=await store.list();show(next);
+            if(!demo)void syncUpcoming(next).catch(()=>{});
+          }}
           save={save}
           back={() => go(0)}
           top={top}
@@ -1071,7 +1086,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               style={{backgroundColor:color,width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center'}}>
               {tint===currentAvatar.tint&&<Glyph name="checkmark" color={c.onAccent}/>}
             </Pressable>)}</Line>
-          </>:sheet === 'Okul ve ders programı' ? (
+          </>:['Okul ve ders programı','Ders programı','Akademik takvim'].includes(sheet) ? (
             <SchoolEditor mode={schoolMode} book={book} students={profiles} initial={active} today={today} demo={demo}
               save={async next=>{
                 if(!await persist(next))return false;

@@ -33,6 +33,8 @@ export const actionSchema = z
     amount: short.optional(),
     deadline: short.optional(),
     uncertainty: short.optional(),
+    recurrence:z.enum(['daily','weekly','monthly']).optional(),
+    recurrenceUntil:day.optional(),
   })
   .strict()
   .refine((a) => !a.end || (!!a.date && a.end >= a.date));

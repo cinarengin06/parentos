@@ -13,7 +13,9 @@ import type {Student} from './school';
 
 type Kind='Başvuru'|'Yarışma'|'Sonuç'|'Hazırlık'|'Kural';
 type Item={id:string;kind:Kind;title:string;date:string;evidence:string;done:boolean;calendar:boolean;linked?:boolean};
-type Track={title:string;season:string;event:string;child:string;team:string;source:string;resultUrl:string;result:'Bekleniyor'|'Açıklandı';resultNote:string;items:Item[]};
+type Finding={kind:Kind;title:string;date:string|null;evidence:string;url:string};
+type Tracking={enabled:boolean;checkedAt?:string;error?:string|null;summary?:string;ambiguous?:boolean;needsReview?:boolean;sources?:{url:string;title:string}[];findings?:Finding[]};
+type Track={tracking?:Tracking;title:string;season:string;event:string;child:string;team:string;source:string;resultUrl:string;result:'Bekleniyor'|'Açıklandı';resultNote:string;items:Item[]};
 type Record={id:string;data:Track;revision:number};
 const kinds:Kind[]=['Başvuru','Yarışma','Sonuç','Hazırlık','Kural'];
 const blank=(child:string):Record=>({id:Crypto.randomUUID(),revision:0,data:{title:'',season:'',event:'',child,team:'',source:'',resultUrl:'',result:'Bekleniyor',resultNote:'',items:[]}});
@@ -21,7 +23,7 @@ function http(value:string){try{const u=new URL(value);return u.protocol==='http
 export function Competitions({familyId,profiles,initial,demo,addToCalendar}:{familyId?:string;profiles:Student[];initial:string|null;demo:boolean;addToCalendar:(items:Selection[])=>Promise<void>}){
  const [records,setRecords]=useState<Record[]>([]),[current,setCurrent]=useState<Record>(),[raw,setRaw]=useState(''),[error,fail]=useState(''),[status,message]=useState('');
  const [ready,setReady]=useState(demo),[busy,work]=useState(false),[dirty,changed]=useState(false),[conflict,setConflict]=useState(false);
- const [discard,confirmDiscard]=useState(false);
+ const [discard,confirmDiscard]=useState(false),[savedNote,setSavedNote]=useState('');
  const lock=useRef(false),live=useRef(true);
  const currentId=useRef<string|undefined>(undefined);
  const dirtyRef=useRef(false);
@@ -44,7 +46,12 @@ export function Competitions({familyId,profiles,initial,demo,addToCalendar}:{fam
   const channel=supabase.channel('competitions-'+familyId).on('postgres_changes',{event:'*',schema:'public',table:'competition_tracks',filter:'family_id=eq.'+familyId},()=>void load()).subscribe();
   return ()=>{live.current=false;void supabase.removeChannel(channel)};
  },[familyId,demo]);
- function patch(p:Partial<Track>){setSavedNote('');setCurrent(r=>r?{...r,data:{...r.data,...p}}:r);changed(true)}
+ function patch(p:Partial<Track>){
+  setSavedNote('');
+  const identity=p.title!==undefined||p.season!==undefined||p.event!==undefined;
+  setCurrent(r=>r?{...r,data:{...r.data,...p,...(identity&&r.data.tracking?{tracking:{enabled:false,sources:[],findings:[]}}:{})}}:r);
+  changed(true);
+ }
  function itemPatch(id:string,p:Partial<Item>){if(current)patch({items:current.data.items.map(i=>i.id===id?{...i,...p}:i)})}
  async function run(fn:()=>Promise<void>){
   if(lock.current)return;lock.current=true;work(true);fail('');
@@ -66,6 +73,21 @@ export function Competitions({familyId,profiles,initial,demo,addToCalendar}:{fam
   }
   if(live.current){setCurrent(next);setRecords(list=>[next,...list.filter(r=>r.id!==next.id)]);changed(false);setConflict(false);setSavedNote('Takip kaydedildi.');}
   return next;
+ }
+ async function findAndFollow(){
+  message('Resmî kaynaklar bulunuyor, sezon ve etkinlik kontrol ediliyor…');
+  if(!current?.data.season.trim()||!current?.data.event.trim())throw Error('Doğru sonuçları bulmak için sezon ve etkinlik / kategori bilgisini gir.');
+  if(demo)throw Error('Otomatik kaynak takibi için aile hesabınla giriş yap.');
+  const saved=await persist();if(!saved)return;
+  const {data,error}=await supabase.functions.invoke('competition-watch',{body:{track:saved.id}});
+  if(error){
+   const code=error.context?.status;
+   throw Error(code===429?'Kaynak araması 15 dakikada bir yenilenebilir.':'Kaynaklar doğrulanamadı. Yarışma kaydedildi. Adını, sezonu ve etkinliği netleştirip tekrar deneyebilirsin.');
+  }
+  if(!data?.record)throw Error('Kaynak bilgisi alınamadı.');
+  const next=data.record as Record;
+  setCurrent(next);setRecords(list=>[next,...list.filter(r=>r.id!==next.id)]);changed(false);setConflict(false);
+  setSavedNote(next.data.tracking?.ambiguous?'Birden fazla olası eşleşme var. Etkinlik bilgisini netleştir.':'Resmî kaynaklar bulundu. Otomatik takip açık.');
  }
  async function extract(text=raw){
   if(!current||!text.trim())return;
@@ -114,10 +136,25 @@ export function Competitions({familyId,profiles,initial,demo,addToCalendar}:{fam
   <Line wrap>{profiles.map(p=><Btn key={p.id} label={p.display_name} selected={p.id===t.child} disabled={t.items.some(i=>i.linked)} on={()=>patch({child:p.id})}/>)}</Line>
   <Line wrap>{[...new Set(records.map(r=>r.data.team).filter(Boolean))].map(team=><Btn key={team} label={team} selected={t.team===team} disabled={busy} on={()=>patch({team})}/>)}</Line>
   <Field editable={!busy} label="Takım adı · isteğe bağlı"  maxLength={80} value={t.team} onChangeText={team=>patch({team})}/>
-  <Field editable={!busy} label="Rehber / organizatör bağlantısı" autoCapitalize="none" value={t.source} onChangeText={source=>patch({source})}/>
-  {http(t.source)&&<Btn icon="open-outline" label="Kaynağı aç" on={()=>void Linking.openURL(t.source).catch(()=>fail('Bağlantı açılamadı.'))}/>}
-  <T kind="small">Rehberdeki doğru sezonu ve etkinliği kontrol et. Bağlantı içeriği otomatik indirilmez.</T>
+  <T kind="small">Sezon ve etkinliği gir. Planimo resmî kaynakları bulup takip etsin.</T>
+  <Btn icon="search-outline" label={t.tracking?.enabled?'Kaynakları yenile':'Kaynakları bul ve takip et'} disabled={busy||!t.title.trim()||!t.season.trim()||!t.event.trim()} on={()=>void run(findAndFollow)}/>
+  {(t.tracking?.sources||[]).map(source=><Btn key={source.url} compact label={source.title} icon="open-outline" on={()=>void Linking.openURL(source.url).catch(()=>fail('Kaynak açılamadı.'))}/>)}
+  {t.tracking?.checkedAt&&<T kind="tiny">Son kontrol · {new Date(t.tracking.checkedAt).toLocaleString('tr-TR')}</T>}
+  {!!t.tracking?.error&&<State text={t.tracking.error}/>}
+  {!!t.tracking?.summary&&<T kind="small">{t.tracking.summary}</T>}
+  {t.tracking?.ambiguous&&<State text="Sezon veya etkinlik kesin eşleştirilemedi. Bilgileri netleştir."/>}
+  {!!t.tracking?.findings?.length&&<Box>
+    <T bold>Kaynakta bulunan bilgiler</T>
+    {t.tracking.findings.map((f,i)=><View key={i} style={{gap:4}}><T kind="small">{f.kind} · {f.title}{f.date?' · '+dayLabel(f.date):''}</T><T kind="tiny">{f.evidence}</T></View>)}
+    <Btn label="İncelenecek kayıtlara al" disabled={busy} on={()=>{
+      const found=t.tracking?.findings||[];
+      const additions=found.filter(f=>!t.items.some(i=>i.kind===f.kind&&i.title===f.title&&i.date===(f.date?dayLabel(f.date):''))).map(f=>({id:Crypto.randomUUID(),kind:f.kind,title:f.title,date:f.date?dayLabel(f.date):'',evidence:f.evidence,done:false,calendar:false}));
+      if(t.items.length+additions.length>80){fail('Bir takipte en fazla 80 kayıt olabilir.');return}
+      patch({items:[...t.items,...additions],tracking:{...t.tracking!,needsReview:false}});
+    }}/>
+  </Box>}
   {canReadNotice()&&<Line wrap>{(['camera','gallery','file'] as const).map((mode,i)=><Btn key={mode} label={['Kamera','Galeri','Dosya seç'][i]} disabled={busy} on={()=>void run(()=>read(mode))}/>)}</Line>}
+  <T kind="small">İstersen elindeki özel rehberi de ekleyebilirsin.</T>
   <Field editable={!busy} multiline maxLength={20000} label="Rehber metni" value={raw} onChangeText={setRaw}/>
   <Btn label="Rehberi analiz et" icon="sparkles-outline" disabled={busy||!raw.trim()} on={()=>void run(()=>extract())}/>
   <T kind="tiny">Rehber metni kişisel adlar maskelenerek Gemini’ye gönderilir. Sonuçları onaylamadan takvime eklenmez.</T>
@@ -138,14 +175,12 @@ export function Competitions({familyId,profiles,initial,demo,addToCalendar}:{fam
   <Btn label="Hazırlık ekle" icon="add" on={()=>patch({items:[...t.items,{id:Crypto.randomUUID(),kind:'Hazırlık',title:'',date:'',evidence:'',done:false,calendar:false}]})}/>
   {t.items.some(i=>i.linked)&&<T kind="tiny">Takvime eklenen kayıtları Takvim bölümünden düzenleyebilirsin. Buradaki hazırlık işareti takvim kaydının durumunu değiştirmez.</T>}
   <T kind="section">Sonuç takibi</T>
-  <Field editable={!busy} label="Sonuç sayfası" autoCapitalize="none" value={t.resultUrl} onChangeText={resultUrl=>patch({resultUrl})}/>
-  {http(t.resultUrl)&&<Btn label="Sonuçları kontrol et" icon="open-outline" on={()=>void Linking.openURL(t.resultUrl).catch(()=>fail('Bağlantı açılamadı.'))}/>}
   <Line>{(['Bekleniyor','Açıklandı'] as const).map(result=><Btn key={result} label={result} selected={result===t.result} disabled={busy} on={()=>patch({result})}/>)}</Line>
   <Field editable={!busy} label="Sonuç notu" multiline maxLength={1000} value={t.resultNote} onChangeText={resultNote=>patch({resultNote})}/>
-  <T kind="tiny">Sonuç sayfası otomatik taranmaz. Açıklanan tarihi takvime seçerek hatırlatma oluşturabilirsin.</T>
+  <T kind="tiny">Takip açıldığında resmî kaynaklar yaklaşık 12 saatte bir kontrol edilir. Sonuç duyurusunu kaynaktan doğrulayıp Açıklandı olarak onaylayabilirsin.</T>
   {!!error&&<State error text={error}/>}
   {!!savedNote&&<State text={savedNote}/>}
-  <Btn primary label="Takibi kaydet" disabled={busy} on={()=>void run(async()=>{await persist()})}/>
+  <Btn primary label={t.tracking?.enabled?"Değişiklikleri kaydet":"Kaydet ve takip et"} disabled={busy} on={()=>void run(async()=>{if(t.tracking?.enabled)await persist();else await findAndFollow()})}/>
   {!!selected.length&&<Btn label={'Takvime ekle · '+selected.length} disabled={busy} on={()=>void run(async()=>{
     if(selected.length>24)throw Error('Bir defada en fazla 24 kayıt seç.');
     const saved=await persist();if(!saved)return;

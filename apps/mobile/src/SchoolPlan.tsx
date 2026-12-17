@@ -73,7 +73,7 @@ function Editor({book,students,p,today,demo,save,mode}:{
     <Field label="Okul" value={school} onChangeText={setSchool}/>
     <Field label="Şube" value={section} onChangeText={setSection}/>
     <Field label="Sınıf öğretmeni" value={teacher} onChangeText={setTeacher}/>
-    <Segmented values={['Dersler','Okul takvimi']} value={weekly?'Dersler':'Okul takvimi'} onChange={label=>{if(!busy){choose(label==='Dersler');fail('')}}}/>
+    <Segmented values={['Ders programı','Akademik takvim']} value={weekly?'Ders programı':'Akademik takvim'} onChange={label=>{if(!busy){choose(label==='Ders programı');fail('')}}}/>
     {weekly&&<>
       <Field label="Ders başlangıcı · GG.AA.YYYY" value={from} onChangeText={setFrom}/>
       <Field label="Ders bitişi · GG.AA.YYYY" value={to} onChangeText={setTo}/>
@@ -115,7 +115,7 @@ export function SchoolDays({book,students,start,count,agenda=false,lessonDate=st
       {!!h&&<T color={c.danger} bold>{h}</T>}
       {items.map(({p,events,lessons})=><React.Fragment key={p.id}>
         {events.filter(e=>!agenda||date===start||e.from===date).map((e,j)=><T key={j} color={e.kind==='Tatil'?c.danger:c.ink}>{p.display_name} · {e.kind} · {e.title}{agenda&&e.to>date?' · '+dayLabel(e.to)+' sonuna kadar':''}</T>)}
-        {date===lessonDate&&lessons.length>0&&<><T bold>{p.display_name} · Ders programı</T>
+        {date===lessonDate&&lessons.length>0&&<><T bold>{p.display_name} · Ders programı · Her hafta</T>
           {lessons.map(l=><T key={l.time} kind="small">{l.time}   {l.title}</T>)}</>}
       </React.Fragment>)}
     </Box>;

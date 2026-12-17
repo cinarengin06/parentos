@@ -427,3 +427,6 @@ enabled = true
 
 [functions.opportunity-feed]
 verify_jwt = false
+
+[functions.competition-watch]
+verify_jwt = false
