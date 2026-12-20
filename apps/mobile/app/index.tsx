@@ -22,6 +22,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../src/supabase';
 import { familyInput, validEmail, validToken } from '../../../packages/contracts/onboarding';
 
+const EMAIL_LOGIN_ENABLED = false;
+
 type Family = {
   id: string;
   name: string;
@@ -129,6 +131,14 @@ function Login() {
       if (error || !data.session) throw error;
     }, 'Kod doğrulanamadı. Bağlantını kontrol et ve en son gelen kodu kullan.');
   if (demo) return <Planner demo store={store} exit={() => setDemo(false)} />;
+  if (!EMAIL_LOGIN_ENABLED) return (
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+      <Text style={s.brand}>Plan<Text style={{color:c.accent}}>imo</Text></Text>
+      <Text style={s.title}>Giriş geçici olarak kapalı</Text>
+      <Text style={s.body}>E-posta ile giriş Planimo’da şimdilik kullanılamıyor.</Text>
+      <Action quiet disabled={busy} label="Hesapsız dene" onPress={() => setDemo(true)} />
+    </ScrollView>
+  );
   if (intro && !sent) return <Welcome finish={finish} demo={()=>{finish();setDemo(true)}}/>;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
