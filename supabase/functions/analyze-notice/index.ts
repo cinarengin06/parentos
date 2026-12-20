@@ -36,5 +36,8 @@ Deno.serve(async (req) => {
     if(count>=5)return fail(429);
     usage.set(account.id,count+1);
     return respond(await generate(parsed.data.text,key,fetch,undefined,parsed.data.calendarMode));
-  } catch {return fail(502);}
+  } catch (error) {
+    console.error('analyze-notice failed',error instanceof Error?error.name+': '+error.message:'unknown error');
+    return fail(502);
+  }
 });
