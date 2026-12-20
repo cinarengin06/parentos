@@ -591,7 +591,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <Line>
         <View style={{flex:1}}>
           <T kind="title">{new Date(now+10800000).getUTCHours()<12?'Günaydın':'Merhaba'}{familyName && familyName!=='Ailem'?', '+familyName:''}</T>
-          <T color={c.muted} kind="small">{count?count+' iş seni bekliyor.':'Bugün için bekleyen iş yok.'}</T>
+          {!!count&&<T color={c.muted} kind="small">{count} iş seni bekliyor.</T>}
         </View>
         {bookReady&&icon('options-outline',()=>dialog('Ana sayfam'),'Ana sayfayı düzenle')}
         <View>

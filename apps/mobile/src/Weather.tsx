@@ -8,6 +8,7 @@ import {Glyph} from './Glyph';
 type Place={latitude:number;longitude:number;name:string};
 type Forecast={temperature:number;code:number;high:number;low:number;rain:number;wind:number;date:string;updated:number};
 const key='planimo.weather.place';
+const autoRefreshMs=8*60*60*1000;
 function validPlace(p:Place){return p&&Number.isFinite(p.latitude)&&Math.abs(p.latitude)<=90&&Number.isFinite(p.longitude)&&Math.abs(p.longitude)<=180&&typeof p.name==='string'}
 const read=async()=>Platform.OS==='web'?null:SecureStore.getItemAsync(key);
 const persist=async(p:Place|null)=>{if(Platform.OS!=='web'){if(p)await SecureStore.setItemAsync(key,JSON.stringify(p));else await SecureStore.deleteItemAsync(key)}};
@@ -49,27 +50,31 @@ export function Weather(){
  const c=useColors();
  const [place,setPlace]=useState<Place|null>(null),[forecast,setForecast]=useState<Forecast|null>(null);
  const [sheet,open]=useState(false),[query,search]=useState(''),[results,setResults]=useState<Place[]>([]);
- const [busy,work]=useState(false),[error,fail]=useState(''),[stamp,refresh]=useState(0);
+ const [busy,work]=useState(false),[error,fail]=useState('');
  const live=useRef(true),request=useRef(0);
+ const lastAutoFetch=useRef(0);
  useEffect(()=>{live.current=true;read().then(raw=>{if(raw&&live.current){try{const p=JSON.parse(raw);if(validPlace(p))setPlace(p)}catch{}}}).catch(()=>{});
  return ()=>{live.current=false;request.current++}},[]);
  useEffect(()=>{
    if(!place)return;
    let valid=true;
    setForecast(null);
-   const get=async()=>{
+   const get=async(automatic=false)=>{
+    const now=Date.now();
+    if(automatic&&now-lastAutoFetch.current<autoRefreshMs)return;
+    lastAutoFetch.current=now;
     try{
      const data=await json('https://api.open-meteo.com/v1/forecast?latitude='+place.latitude+'&longitude='+place.longitude+'&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&timezone=auto&forecast_days=1');
      const f={temperature:data.current?.temperature_2m,code:data.current?.weather_code,high:data.daily?.temperature_2m_max?.[0],low:data.daily?.temperature_2m_min?.[0],rain:data.daily?.precipitation_probability_max?.[0],wind:data.daily?.wind_speed_10m_max?.[0],date:data.daily?.time?.[0],updated:Date.now()};
      if(![f.temperature,f.code,f.high,f.low,f.rain,f.wind].every(Number.isFinite)||!f.date)throw Error();
      if(valid){setForecast(f);fail('')}
-    }catch{if(valid)fail('Hava durumu alınamadı. Yenile simgesine dokunabilirsin.')}
+    }catch{if(valid)fail('Hava durumu alınamadı. Bir süre sonra yeniden denenecek.')}
    };
    void get();
-   const timer=setInterval(get,30*60000);
-   const sub=AppState.addEventListener('change',s=>{if(s==='active')void get()});
+   const timer=setInterval(()=>void get(true),autoRefreshMs);
+   const sub=AppState.addEventListener('change',s=>{if(s==='active')void get(true)});
    return ()=>{valid=false;clearInterval(timer);sub.remove()};
- },[place,stamp]);
+ },[place]);
  async function choose(p:Place|null){
    request.current++;await persist(p);setPlace(p);setForecast(null);fail('');setResults([]);open(false);
  }
@@ -105,25 +110,24 @@ export function Weather(){
  }
  const style=forecast?condition(forecast):null;
  return <>
-   <View style={{borderRadius:24,overflow:'hidden',minHeight:110,backgroundColor:style?.tone||'#284D68'}}>
+   <View style={{borderRadius:20,overflow:'hidden',minHeight:88,backgroundColor:style?.tone||'#284D68'}}>
      <Image source={require('../assets/school.jpg')} style={{position:'absolute',width:'100%',height:'100%',opacity:0.2}}/>
      {!!style?.rain&&<Rain snow={style.icon==='snow-outline'}/>}
-     <View style={{paddingHorizontal:14,paddingVertical:10,gap:4}}>
+     <View style={{paddingHorizontal:12,paddingVertical:6,gap:2}}>
        <Line>
-         <Pressable accessibilityRole="button" accessibilityLabel="Hava durumu konumunu seç" onPress={()=>open(true)} style={{flex:1,minHeight:44,justifyContent:'center'}}>
-           <T color="#FFF4E6" kind="tiny">{place?.name==='Bulunduğun konum'?'Konum seç':place?.name||'Bugünün havası'}  ⌄</T>
+         <Pressable accessibilityRole="button" accessibilityLabel="Hava durumu konumunu değiştir" onPress={()=>open(true)} style={{flex:1,minHeight:30,justifyContent:'center'}}>
+           <T color="#FFF4E6" kind="tiny">{place?.name==='Bulunduğun konum'?'Konum seç':place?.name||'Bugünün havası'}</T>
          </Pressable>
-         {place&&<Pressable accessibilityRole="button" accessibilityLabel="Hava durumunu yenile" onPress={()=>refresh(x=>x+1)} style={{minHeight:48,minWidth:48,alignItems:'center',justifyContent:'center'}}><Glyph name="refresh" size={20} color="#FFF4E6"/></Pressable>}
        </Line>
-       {forecast&&style?<><Line><Glyph name={style.icon} size={27} color="#FFD166"/><T kind="section" color="#FFFFFF">{Math.round(forecast.temperature)}°</T><View style={{flex:1}}><T color="#FFFFFF" bold>{style.name}</T><T color="#E1EBF5" kind="tiny">{Math.round(forecast.low)}° / {Math.round(forecast.high)}° · Yağış %{Math.round(forecast.rain)}</T></View></Line>
-         <T color="#FFFFFF" kind="small">{style.note}</T>
-         <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL('https://open-meteo.com/').catch(()=>{})}><T color="#E1EBF5" kind="tiny">Open-Meteo · {new Date(forecast.updated).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}</T></Pressable>
+       {forecast&&style?<><Line><Glyph name={style.icon} size={24} color="#FFD166"/><T kind="section" color="#FFFFFF">{Math.round(forecast.temperature)}°</T><View style={{flex:1}}><T color="#FFFFFF" bold>{style.name}</T><T color="#E1EBF5" kind="tiny">{Math.round(forecast.low)}° / {Math.round(forecast.high)}° · Yağış %{Math.round(forecast.rain)}</T></View></Line>
+         <T color="#FFFFFF" kind="tiny">{style.note}</T>
        </>:<><T color="#FFFFFF" bold>{place?(error?'Hava durumu alınamadı':'Hava durumu yükleniyor…'):'Okula çıkmadan hava durumuna göz at.'}</T>
        {!place&&<Pressable accessibilityRole="button" onPress={()=>open(true)} style={{minHeight:32,justifyContent:'center'}}><T color="#FFD166" bold>Konum veya şehir seç →</T></Pressable>}</>}
      </View>
    </View>
    {sheet&&<Sheet title="Hava durumu" close={()=>open(false)}>
-     <T kind="small">Yaklaşık konumun hava tahmini almak için Open-Meteo ile paylaşılır. Konum yalnızca bu cihazda saklanır.</T>
+     <T kind="small">Yaklaşık konumun hava tahmini almak için hava servisiyle paylaşılır. Konum yalnızca bu cihazda saklanır.</T>
+     <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL('https://open-meteo.com/').catch(()=>{})}><T kind="tiny" color={c.muted}>Hava verisi: Open-Meteo</T></Pressable>
      <Btn label="Konumumu kullan" icon="location-outline" disabled={busy} on={()=>void locate()}/>
      <Field label="Veya şehir ara" value={query} onChangeText={search} placeholder="İstanbul" autoCapitalize="words"/>
      <Btn label="Ara" disabled={busy||query.trim().length<2} on={()=>void find()}/>
