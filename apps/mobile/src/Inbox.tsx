@@ -12,7 +12,6 @@ import { retain } from './Archive';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable, Image, Platform, ScrollView } from 'react-native';
 import { Btn, Box, Line, Field, Sheet, State, T, ChoiceGrid, useColors } from './Design';
-import type {InputMode} from './readNotice';
 import {
   warmReader,
   canReadNotice,
