@@ -680,7 +680,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         <View style={{ flex: 1 }}>
           <T kind="title">{kind==='Ödeme'?'Ödemeler':kind==='Ödev'?'Ödevler':'Aile takvimi'}</T>
         </View>
-        {studentButton}
+        {profiles.length>1&&studentButton}
         {icon(
           'add-circle',
           () => {
@@ -765,7 +765,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         <T>
           {familyName || 'Ailem'} · {profiles.length} öğrenci
         </T>
-        <Btn label="Aile geneli" selected={!active} on={() => select(null)} />
+        {profiles.length>1&&<Btn label="Aile geneli" selected={!active} on={() => select(null)} />}
         <Box>
           {profiles.map((p) => (
             <Pressable
@@ -1059,7 +1059,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               add={(title,date)=>{go(1);create(true);edit([{title,date:date||today,category:'Hatırlatma',child_id:active}]);}}/></>
           ) : sheet === 'Öğrenci seç' ? (
             <>
-              {[{ id: null, display_name: 'Aile geneli' }, ...profiles].map((p) => (
+              [...(profiles.length>1?[{ id: null, display_name: 'Aile geneli' }]:[]), ...profiles].map((p) => (
                 <Btn
                   key={p.id || 'all'}
                   label={p.display_name}

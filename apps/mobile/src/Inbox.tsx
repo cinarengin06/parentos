@@ -508,7 +508,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
         />
         {editing === i && (
           <>
-            {students(d.child, (child) => patch(i, { child, family: !child, selected: false }))}
+            {profiles.length>1&&students(d.child, (child) => patch(i, { child, family: !child, selected: false }))}
             {!change?.cancelled && (
               <>
                 <Field
@@ -603,7 +603,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
         />
         <Box>
           <T color={c.muted} kind="small">
-            {[report.source, name(student)].filter(Boolean).join(' · ') || 'Aile geneli'}
+            {[report.source, name(student)||(profiles.length===1?profiles[0].display_name:'')].filter(Boolean).join(' · ') || 'Aile geneli'}
           </T>
           <T kind="title">{report.title}</T>
           <T bold kind="small" color={c.green}>
