@@ -15,5 +15,5 @@ export default function Layout() {
     InterBold: require('@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf'),
   });
   useEffect(() => { const update = (state: string) => { if(state === 'active') supabase.auth.startAutoRefresh(); else supabase.auth.stopAutoRefresh(); }; update(AppState.currentState); const sub=AppState.addEventListener('change',update); return ()=>{sub.remove();supabase.auth.stopAutoRefresh();}; }, []);
-  return loaded || error ? <ThemeProvider><Stack screenOptions={{headerShown:false}}/></ThemeProvider> : null;
+  return loaded || error ? <ThemeProvider><Stack screenOptions={{headerShown:false,gestureEnabled:true}}/></ThemeProvider> : null;
 }

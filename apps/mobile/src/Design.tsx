@@ -13,6 +13,7 @@ import {
 import * as SecureStore from 'expo-secure-store';
 import tokens from './design-tokens.json';
 import { Glyph } from './Glyph';
+import {useEdgeBack} from './useEdgeBack';
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 },
   radius = { control: 14, card: 20, pill: 40 };
 const colors = tokens.colors;
@@ -264,10 +265,12 @@ export function Sheet({
   children: ReactNode;
 }) {
   const c = useColors();
+  const edgeBack = useEdgeBack(close);
   return (
     <Modal visible animationType="slide" transparent onRequestClose={close}>
       <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' }}>
         <View
+          {...edgeBack}
           accessibilityViewIsModal
           style={{
             backgroundColor: c.bg,

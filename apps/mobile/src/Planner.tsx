@@ -1,4 +1,5 @@
 import {Legal} from './Legal';
+import {useEdgeBack} from './useEdgeBack';
 import {DeleteAccount} from './DeleteAccount';
 import {Competitions} from './Competitions';
 import {updateWidget} from './widget';
@@ -168,6 +169,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const [tab, setTab] = useState(0),
     [active, select] = useState<string | null>(null),
     [rows, show] = useState<Row[]>([]);
+  const tabHistory=useRef<number[]>([]);
   const [members, setMembers] = useState<Member[]>([]),
     [loaded, ready] = useState(false),
     [busy, working] = useState(false),
@@ -261,7 +263,11 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     });
     return () => sub.remove();
   }, [loaded,incoming]);
-  function go(n: number) {
+  function go(n: number, rememberTab=true) {
+    if(rememberTab&&n!==tab){
+      if(n===0)tabHistory.current=[];
+      else tabHistory.current.push(tab);
+    }
     setTab(n);
     dialog('');
     detail(undefined);
@@ -936,10 +942,15 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     </>
   );
   const alarmTime = focus?.due_date ? reminderAt(focus.due_date, now) : undefined;
+  const edgeBack=useEdgeBack(()=>{
+    if(drafts.length){edit([]);top();return;}
+    const previous=tabHistory.current.pop();
+    go(previous??0,false);
+  },tab!==0||drafts.length>0);
   useLaunchReady(loaded||failed);
   if(!loaded&&!failed)return null;
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
       {tab === 2 && loaded ? (
         <Inbox
           schoolImport={mode=>{setSchoolMode(mode);dialog(mode==='weekly'?'Ders programı':'Akademik takvim')}}
