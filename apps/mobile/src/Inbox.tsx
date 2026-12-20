@@ -331,18 +331,18 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
         {header}
         <T kind="section">Ne eklemek istersin?</T>
         <ChoiceGrid items={[
-          {label:'Ders programı',icon:'book-outline'},{label:'Akademik takvim',icon:'calendar-outline'},
-          {label:'Duyuru yükle',icon:'megaphone-outline'},{label:'Sınav konuları',icon:'school-outline'},
+          {label:'Ders programı',icon:'book-outline',color:'#4D79C7'},{label:'Akademik takvim',icon:'calendar-outline',color:'#D58A35'},
+          {label:'Duyuru yükle',icon:'megaphone-outline',color:'#E66B62'},{label:'Sınav konuları',icon:'school-outline',color:'#8B69B3'},
         ]} value={contentType} onChange={label=>{
           setContentType(label);setWriting(false);
         }}/>
         {!!contentType&&<Box>
           <T kind="small" bold>Nasıl eklemek istersin?</T>
           <Line wrap>
-            <Btn compact icon="camera-outline" label="Kamera" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','camera'):start('camera')}/>
-            <Btn compact icon="images-outline" label="Galeri" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','gallery'):start('gallery')}/>
-            <Btn compact icon="document-attach-outline" label="Dosyalar" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','file'):start('file')}/>
-            <Btn compact icon="create-outline" label="Yazarak" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','write'):setWriting(true)}/>
+            <Btn compact iconColor="#E66B62" icon="camera-outline" label="Kamera" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','camera'):start('camera')}/>
+            <Btn compact iconColor="#D58A35" icon="images-outline" label="Galeri" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','gallery'):start('gallery')}/>
+            <Btn compact iconColor="#4D79C7" icon="document-attach-outline" label="Dosya" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','file'):start('file')}/>
+            <Btn compact iconColor="#61A48D" icon="create-outline" label="Yazarak" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','write'):setWriting(true)}/>
           </Line>
         </Box>}
         {incoming && <Box>

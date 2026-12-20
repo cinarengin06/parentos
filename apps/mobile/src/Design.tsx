@@ -145,13 +145,13 @@ export function Segmented({values,value,onChange}:{values:string[];value:string;
    </Pressable>)}
  </View>;
 }
-export function ChoiceGrid({items,value,onChange}:{items:{label:string;icon:string}[];value:string;onChange:(v:string)=>void}){
+export function ChoiceGrid({items,value,onChange}:{items:{label:string;icon:string;color?:string}[];value:string;onChange:(v:string)=>void}){
  const c=useColors();
  return <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
  {items.map(item=><Pressable key={item.label} accessibilityRole="button" accessibilityState={{selected:item.label===value}}
    onPress={()=>onChange(item.label)} style={({pressed})=>({flexBasis:'47%',flexGrow:1,paddingHorizontal:12,paddingVertical:10,gap:7,minHeight:58,
      flexDirection:'row',alignItems:'center',borderRadius:15,backgroundColor:c.surface,borderWidth:item.label===value?1.5:1,borderColor:item.label===value?c.accent:c.border,opacity:pressed?0.7:1})}>
-   <Glyph name={item.icon} color={item.label===value?c.accent:c.ink} size={18}/><T kind="small" bold>{item.label}</T>
+   <Glyph name={item.icon} color={item.color||(item.label===value?c.accent:c.ink)} size={18}/><T kind="small" bold>{item.label}</T>
  </Pressable>)}
  </View>;
 }
@@ -159,6 +159,7 @@ export function Btn({
   label,
   on,
   icon,
+  iconColor,
   primary,
   disabled,
   selected,
@@ -167,6 +168,7 @@ export function Btn({
   label: string;
   on: () => void;
   icon?: string;
+  iconColor?:string;
   primary?: boolean;
   disabled?: boolean;
   selected?: boolean;
@@ -174,7 +176,7 @@ export function Btn({
 }) {
   const action=actions[label], shown=action?.text||label, symbol=icon||action?.icon;
   const only=action?.only&&!!symbol;
-  const inputMethod=['Kamera','Galeri','Dosya seç','PDF / Dosya','Yaz','Dosyalar','Yazarak'].includes(label);
+  const inputMethod=['Kamera','Galeri','Dosya seç','PDF / Dosya','Yaz','Dosya','Dosyalar','Yazarak'].includes(label);
   const c = useColors(),
     color = primary ? c.onAccent : selected ? c.white : c.green;
   return (
@@ -201,7 +203,7 @@ export function Btn({
         maxWidth: '100%',
       })}
     >
-      {symbol && <Glyph name={symbol} color={color} size={20} />}
+      {symbol && <Glyph name={symbol} color={iconColor||color} size={20} />}
       <>{!only&&<T kind="small" bold color={color}>{shown}</T>}</>
     </Pressable>
   );
