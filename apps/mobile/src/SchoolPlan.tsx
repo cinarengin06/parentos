@@ -62,7 +62,7 @@ function Editor({book,students,p,today,demo,save,mode,initialInput}:{
     try{
       const original=await readOriginal(mode,message);
       try{if(original){source(original.text);await extract(original.text);}}finally{original?.release?.();}
-    }catch{fail('Belge okunamadı. Daha net bir görsel veya metin kullan.');}
+    }catch(e){fail(e instanceof Error?e.message:'Belge okunamadı. Daha net bir görsel veya metin kullan.');setWriting(true);}
     finally{work(false);message('');}
   }
   useEffect(()=>{
@@ -113,6 +113,12 @@ function Editor({book,students,p,today,demo,save,mode,initialInput}:{
       <Btn disabled={busy} icon="images-outline" label="Fotoğraf galerisi" on={()=>void load('gallery')}/>
       <Btn disabled={busy} icon="document-attach-outline" label="Dosya ekle" on={()=>void load('file')}/>
     </Line>:<State error text="Belge eklemek için güncel uygulama sürümünü kullan."/>}
+    <Btn compact icon="create-outline" label="Yazarak" disabled={busy} on={()=>setWriting(true)}/>
+    {writing&&<>
+      <Field multiline autoCorrect={false} label={weekly?'Ders programı metni':'Akademik takvim metni'} value={raw} onChangeText={source}
+        placeholder={weekly?'Pazartesi | 08:30 | Türkçe':'20.01.2027 | | Etkinlik | Okul açılışı'}/>
+      <Btn primary label="Takvime kaydet" disabled={busy||!raw.trim()} on={()=>void extract()}/>
+    </>}
     {!!status&&<State busy text={status}/>}
     {!!error&&<State error text={error}/>}
   </>;
