@@ -2,7 +2,6 @@ import {InputArt,CalendarArt} from './OnboardingArt';
 import React,{useEffect,useRef,useState} from 'react';
 import {Animated,PanResponder,AccessibilityInfo,Image,ScrollView,View,Pressable} from 'react-native';
 import {Btn,Line,T,useColors} from './Design';
-import {Brand} from './Brand';
 import {Glyph} from './Glyph';
 
 const pages=[
@@ -31,9 +30,7 @@ export function Welcome({finish,demo}:{finish:()=>void;demo:()=>void}){
  }),[]);
  return <View style={{flex:1,backgroundColor:c.bg}}>
    <ScrollView ref={scroll} contentContainerStyle={{flexGrow:1,padding:24,gap:22,width:'100%',maxWidth:520,alignSelf:'center'}}>
-     <Line><View style={{flex:1}}><Brand/></View>
-       <Pressable accessibilityRole="button" onPress={finish} style={{minWidth:48,minHeight:48,justifyContent:'center',alignItems:'center'}}><T kind="small" color={c.muted}>Atla</T></Pressable>
-     </Line>
+     <View style={{alignItems:'flex-end'}}><Pressable accessibilityRole="button" onPress={finish} style={{minWidth:48,minHeight:44,justifyContent:'center',alignItems:'center'}}><T kind="small" color={c.muted}>Atla</T></Pressable></View>
      <Animated.View {...swipe.panHandlers} style={{opacity,flex:1,justifyContent:'center',gap:24}}>
        {step===0?<InputArt/>:step===1?<CalendarArt/>:<View style={{width:'80%',maxWidth:280,aspectRatio:1,alignSelf:'center',borderRadius:40,overflow:'hidden',backgroundColor:'#FFF4E6'}}>
          <Image accessible={false} source={require('../assets/intro.png')} style={{position:'absolute',width:'200%',height:'200%',left:page.art%2?'-100%':0,top:page.art>=2?'-100%':0}}/>

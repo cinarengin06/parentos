@@ -149,9 +149,9 @@ export function ChoiceGrid({items,value,onChange}:{items:{label:string;icon:stri
  const c=useColors();
  return <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
  {items.map(item=><Pressable key={item.label} accessibilityRole="button" accessibilityState={{selected:item.label===value}}
-   onPress={()=>onChange(item.label)} style={({pressed})=>({flexBasis:'47%',flexGrow:1,padding:14,gap:9,minHeight:86,
-     borderRadius:18,backgroundColor:item.label===value?c.sage:c.surface,borderWidth:1,borderColor:item.label===value?c.accent:c.border,opacity:pressed?0.7:1})}>
-   <Glyph name={item.icon} color={c.ink}/><T kind="small" bold>{item.label}</T>
+   onPress={()=>onChange(item.label)} style={({pressed})=>({flexBasis:'47%',flexGrow:1,paddingHorizontal:12,paddingVertical:10,gap:7,minHeight:58,
+     flexDirection:'row',alignItems:'center',borderRadius:15,backgroundColor:c.surface,borderWidth:item.label===value?1.5:1,borderColor:item.label===value?c.accent:c.border,opacity:pressed?0.7:1})}>
+   <Glyph name={item.icon} color={item.label===value?c.accent:c.ink} size={18}/><T kind="small" bold>{item.label}</T>
  </Pressable>)}
  </View>;
 }
@@ -174,7 +174,7 @@ export function Btn({
 }) {
   const action=actions[label], shown=action?.text||label, symbol=icon||action?.icon;
   const only=action?.only&&!!symbol;
-  const inputMethod=['Kamera','Galeri','Dosya seç','PDF / Dosya','Yaz'].includes(label);
+  const inputMethod=['Kamera','Galeri','Dosya seç','PDF / Dosya','Yaz','Dosyalar','Yazarak'].includes(label);
   const c = useColors(),
     color = primary ? c.onAccent : selected ? c.white : c.green;
   return (
@@ -185,16 +185,16 @@ export function Btn({
       disabled={disabled}
       onPress={on}
       style={({ pressed }) => ({
-        backgroundColor: primary ? c.accent : selected ? c.hero : 'transparent',
+        backgroundColor: primary ? c.accent : selected ? c.hero : inputMethod ? c.surface : 'transparent',
         opacity: disabled ? 0.5 : pressed ? 0.72 : 1,
         borderRadius: 14,
-        borderWidth:!primary&&!selected&&!compact&&!only?1:0, borderColor:c.border,
-        minHeight: 48,
+        borderWidth:inputMethod||(!primary&&!selected&&!compact&&!only)?1:0, borderColor:c.border,
+        minHeight: inputMethod?62:48,
         paddingVertical: 9,
         paddingHorizontal: only ? 12 : compact ? 8 : 12,
         minWidth:only?48:undefined,
         flexDirection: inputMethod?'column':'row',
-        flexGrow:inputMethod?1:undefined,flexBasis:inputMethod?'20%':undefined,
+        flexGrow:inputMethod?1:undefined,flexBasis:inputMethod?'18%':undefined,
         justifyContent: 'center',
         alignItems: 'center',
         gap: 6,

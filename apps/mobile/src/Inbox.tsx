@@ -338,12 +338,12 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
           setContentType(label);setWriting(false);
         }}/>
         {!!contentType&&<Box>
-          <T kind="section">Nasıl eklemek istersin?</T>
+          <T kind="small" bold>Nasıl eklemek istersin?</T>
           <Line wrap>
-            <Btn icon="camera-outline" label="Kamera" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','camera'):start('camera')}/>
-            <Btn icon="images-outline" label="Fotoğraf galerisi" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','gallery'):start('gallery')}/>
-            <Btn icon="document-attach-outline" label="Dosyalar" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','file'):start('file')}/>
-            <Btn icon="create-outline" label="Yazarak" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','write'):setWriting(true)}/>
+            <Btn compact icon="camera-outline" label="Kamera" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','camera'):start('camera')}/>
+            <Btn compact icon="images-outline" label="Galeri" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','gallery'):start('gallery')}/>
+            <Btn compact icon="document-attach-outline" label="Dosyalar" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','file'):start('file')}/>
+            <Btn compact icon="create-outline" label="Yazarak" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','write'):setWriting(true)}/>
           </Line>
         </Box>}
         {incoming && <Box>
@@ -358,17 +358,10 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
           }} />
           <Btn compact disabled={busy} label="Paylaşımı kaldır" on={clearIncoming} />
         </Box>}
-        <Box>
-          <View style={{ alignItems:'center',gap:10,padding:16,backgroundColor:c.bg,borderStyle:'dashed',borderColor:c.accent,borderWidth:1,borderRadius:18 }}>
-            <View style={{width:180,height:150,overflow:'hidden',borderRadius:24}}><Image source={require('../assets/intro.png')} style={{position:'absolute',width:360,height:300,top:-150,left:0}}/></View>
-            <T kind="section">Okuldan gelenleri plana dönüştür</T><T>Duyuru, sınav, etkinlik veya malzeme listesi ekle. Planimo önemli tarihleri ve yapılacakları senin için hazırlasın.</T>
-          </View>
-          <T color={c.muted}>
-            Yalnızca onayladığın kayıtlar{' '}
-            {demo ? 'deneme planına' : 'aile planına'} eklenir.
-          </T>
-          {contentType&&canReadNotice()&&<T kind="small" color={c.muted}>PDF, PNG veya JPEG · En fazla 6 sayfa ve 10 MB</T>}
-        </Box>
+        <T kind="small" color={c.muted}>
+          Duyuru, sınav, etkinlik ve malzeme listesi ekle. Planimo tarihleri ve hazırlıkları aile planına dönüştürür.
+        </T>
+        {contentType&&canReadNotice()&&<T kind="tiny" color={c.muted}>PDF, PNG veya JPEG · En fazla 6 sayfa ve 10 MB</T>}
         {status}
         {file.current && error && <Btn label="Yeniden dene" on={() => start()} />}
         {profiles.length>1&&<><T kind="section">Kim için?</T>{students(student,pick)}</>}

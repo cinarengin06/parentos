@@ -3,7 +3,7 @@ import {useEdgeBack} from './useEdgeBack';
 import {DeleteAccount} from './DeleteAccount';
 import {Competitions} from './Competitions';
 import {updateWidget} from './widget';
-import {Brand,useLaunchReady} from './Brand';
+import {useLaunchReady} from './Brand';
 import {enablePush} from './push';
 import {Weather} from './Weather';
 import {Avatar,avatar,MenuRow,MoveDate,Completion,symbols,tints,tintNames} from './Personal';
@@ -588,7 +588,6 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   );
   const todayView = (
     <>
-      <Brand/>
       <Line>
         <View style={{flex:1}}>
           <T kind="title">{new Date(now+10800000).getUTCHours()<12?'Günaydın':'Merhaba'}{familyName && familyName!=='Ailem'?', '+familyName:''}</T>

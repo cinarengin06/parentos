@@ -1,4 +1,4 @@
-import {Brand,useLaunchReady} from '../src/Brand';
+import {useLaunchReady} from '../src/Brand';
 import { useColors } from '../src/Design';
 import { Welcome } from '../src/Welcome';
 import * as SecureStore from 'expo-secure-store';
@@ -287,7 +287,6 @@ function Household({ owner }: { owner: string }) {
     );
   }
   if(families?.length===0&&!setup)return <ScrollView contentContainerStyle={[s.content,{gap:22}]}>
-    <Brand/>
     <Text style={s.title}>Hoş geldin</Text>
     <Text style={s.body}>İlk okul kaydını ekleyerek başlayabilirsin.</Text>
     <View style={s.card}>
