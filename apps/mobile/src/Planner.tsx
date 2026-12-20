@@ -8,7 +8,7 @@ import {enablePush} from './push';
 import {Weather} from './Weather';
 import {Avatar,avatar,MenuRow,MoveDate,Completion,symbols,tints,tintNames} from './Personal';
 import {useTheme} from './Design';
-import {SchoolEditor, SchoolDays, Tomorrow} from './SchoolPlan';
+import {SchoolEditor, SchoolDays} from './SchoolPlan';
 import {emptyBook, schoolDay, type Book} from './school';
 import { Archive, loadBook, saveBook } from './Archive';
 import React, { useEffect, useState, useRef } from 'react';
@@ -232,7 +232,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     if(!loaded||!bookReady)return;
     void updateWidget(rows,today,book,profiles,demo).catch(()=>{});
   },[rows,today,book,bookReady,loaded,demo,profiles]);
-  const sections=['Kategori sayaçları','Yarın için hazırlık','Haftalık takvim','Yaklaşanlar','Diğer kayıtlar','Fırsat radarı'];
+  const sections=['Seçili gün','Fırsat radarı'];
   const hidden=book.hidden||[];
   const enabled=(index:number)=>!hidden.includes(sections[index]);
   const currentAvatar=avatar(book,avatarId);
@@ -369,12 +369,10 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'));
   const open = scoped.filter((r) => r.status === 'confirmed'),
     overdue = (r: Row) => !!r.due_date && (r.end_date || r.due_date) < today;
-  const urgent = open.filter((r) => overdue(r) || onDay(r, today)),
-    future = open.filter((r) => r.due_date && r.due_date > today);
+  const urgent = open.filter((r) => overdue(r) || onDay(r, today));
   const week = familyWeek(scoped, today),
     plan = studyWeek(scoped, today, weekly ? week.next : today);
-  const count = urgent.length,
-    soon = future.filter((r) => r.due_date! <= offset(today, 6));
+  const count = urgent.length;
   function toggle(r: Row) {
     if(lock.current)return;
     detail(undefined);
@@ -543,7 +541,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <View style={{ flexDirection: 'row', gap: 3 }}>
         {Array.from({ length: 7 }, (_, i) => {
           const d = offset(start, i),
-            selected = (tab === 0 ? today : day) === d,
+            selected = day === d,
             school = schoolDay(book,students,d),
             closed = school.h || school.items.some(x=>x.events.some(e=>e.kind==='Tatil')),
             mark = open.some((r) => onDay(r, d)) || school.items.some(x=>x.events.length);
@@ -553,7 +551,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               accessibilityRole="button"
               accessibilityLabel={dayLabel(d) + (school.h || (closed?' Tatil':'')) + (mark ? ' · Kayıt var' : '')}
               accessibilityState={{ selected }}
-              onPress={() => (tab === 0 ? calendar(d) : setDay(d))}
+              onPress={() => setDay(d)}
               style={{
                 flex: 1,
                 minHeight: 62,
@@ -599,69 +597,22 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           {!!near.length&&<View pointerEvents="none" style={{position:'absolute',right:0,top:0,minWidth:19,borderRadius:12,paddingHorizontal:4,backgroundColor:c.accent,alignItems:'center'}}><T kind="tiny" bold color={c.onAccent}>{near.length}</T></View>}
         </View>
       </Line>
-      <Weather/>
-      <View style={{marginTop:0,marginHorizontal:0,backgroundColor:c.surface,borderRadius:20,padding:12}}>
+      <View style={{backgroundColor:c.surface,borderRadius:20,padding:12,gap:10}}>
         <Line>
-          <View style={{flex:1}}><T kind="section">Bugün</T><T kind="small">{tr(today,{day:'numeric',month:'long',weekday:'short'})}</T></View>
-          {studentButton}
+          <View style={{flex:1}}><T kind="section">Planım</T><T kind="small">Önümüzdeki 7 gün</T></View>
+          {profiles.length===1?<T kind="small" bold>{profiles[0].display_name}</T>:studentButton}
         </Line>
+        {strip(today)}
       </View>
-      {enabled(0)&&<View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>
-        {['Ödev','Sınav','Etkinlik','Ödeme'].map((k,i)=>{
-          const total=open.filter(r=>r.category===k).length;
-          return <Pressable key={k} accessibilityRole="button" accessibilityLabel={total+' bekleyen '+k}
-            onPress={()=>{calendar();category(k)}} style={{flex:1,minWidth:65,backgroundColor:c.surface,borderRadius:17,paddingVertical:12,alignItems:'center',gap:3}}>
-            <Glyph name={glyphs[k]} size={23} color={c.night?c.secondary:['#4459A9','#985008','#B44032','#94511E'][i]}/>
-            <T kind="section">{total}</T><T kind="tiny" bold>{k}</T>
-          </Pressable>
+      {enabled(0)&&<>
+        {heading(tr(day,{weekday:'long',day:'numeric',month:'long'}),'Tümü →',()=>{
+          go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');
         })}
-      </View>}
-      {heading('Bugünün planı', 'Tümü →', () => calendar())}
-      {list([...urgent].sort((a,b)=>(a.due_date||'').localeCompare(b.due_date||'')||(a.details?.time||'99').localeCompare(b.details?.time||'99')).slice(0, 4), 'Bugün tamamlaman gereken bir iş yok.')}
-      {enabled(1)&&bookReady&&<Tomorrow book={book} students={students} date={offset(today,1)} rows={open} save={persist}/>}
-      {enabled(2)&&<>
-      {heading('Önümüzdeki 7 gün', 'Takvime git', () => {
-        go(1);
-        view('Ay');
-        setDay(today);
-        category('');
-        status('Bekleyen');
-      })}
-      {strip(today)}
+        {list(open.filter(r=>onDay(r,day)).sort((a,b)=>(a.details?.time||'99').localeCompare(b.details?.time||'99')),'Bu gün için planlanmış iş yok.')}
+        {bookReady&&<SchoolDays lessonDate={day} book={book} students={students} start={day} count={1}/>}
       </>}
-      {enabled(3)&&<>
-      {heading('Yaklaşanlar', 'Haftalık özet', () => {
-        go(1);
-        report(true);
-      })}
-      {list(soon.slice(0, 3), 'Önümüzdeki altı günde tarihli iş yok.')}
-      {open.some((r) => !r.due_date) && (
-        <Btn
-          label={open.filter((r) => !r.due_date).length + ' tarihsiz kayıt'}
-          on={() => {
-            calendar();
-            status('Tarihsiz');
-          }}
-        />
-      )}
-      </>}
-      {enabled(4)&&<>
-      {['Sınav', 'Ödeme', 'Etkinlik'].map((k) => {
-        const items = open.filter(
-          (r) => r.category === k && !urgent.includes(r) && !soon.slice(0, 3).includes(r),
-        );
-        return items.length ? (
-          <View key={k} style={{ gap: 8 }}>
-            {heading(k, 'Tümü', () => {
-              calendar();
-              category(k);
-            })}
-            {list(items.slice(0, 2))}
-          </View>
-        ) : null;
-      })}
-      </>}
-      {enabled(5)&&<>
+      <Weather/>
+      {enabled(1)&&<>
       {heading('Fırsat radarı', 'Tümünü gör →', () => dialog('Fırsat radarı'))}
       <RadarPreview today={today} grade={profiles.find(p => p.id === active)?.grade_level} />
       </>}
