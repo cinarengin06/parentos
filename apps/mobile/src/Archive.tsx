@@ -157,3 +157,12 @@ export async function saveBook(owner:string,book:Book){
   const cipher=xchacha20poly1305(await keyFor('school-'+owner,true),nonce,utf8ToBytes(file.name));
   file.write(concatBytes(nonce,cipher.encrypt(utf8ToBytes(JSON.stringify(book)))));
 }
+
+export async function deleteLocalAccount(owner:string){
+  const dir=directory(owner);
+  if(dir.exists)dir.delete();
+  const book=new File(Paths.document,'school-'+owner+'.enc');
+  if(book.exists)book.delete();
+  await SecureStore.deleteItemAsync('notice-key-'+owner);
+  await SecureStore.deleteItemAsync('notice-key-school-'+owner);
+}

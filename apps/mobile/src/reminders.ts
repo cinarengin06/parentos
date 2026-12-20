@@ -31,9 +31,10 @@ export async function scheduled(){
 export async function cancelReminder(id:string){
  await N.cancelScheduledNotificationAsync(prefix+id);
 }
-export async function clearReminders(){
+export async function clearReminders(localOnly=false){
  await clearWidget();
- await disablePush();
+ if(localOnly)await SecureStore.deleteItemAsync('planimo.push.token');
+ else await disablePush();
  await syncBrief([],false);
  const all=await N.getAllScheduledNotificationsAsync();
  await Promise.all(all.filter(n=>n.identifier.startsWith(upcomingPrefix)).map(n=>N.cancelScheduledNotificationAsync(n.identifier)));

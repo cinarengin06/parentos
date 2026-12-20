@@ -5,3 +5,4 @@ export async function retain() {
 }
 export async function loadBook():Promise<undefined>{return undefined}
 export async function saveBook(){throw Error('UNAVAILABLE')}
+export async function deleteLocalAccount(_owner:string){}

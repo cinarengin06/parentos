@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -191,7 +192,9 @@ function Login() {
           <Action label="Kod gönder" onPress={send} disabled={busy || !validEmail(email)} />
         </>
       )}
-      {!sent && <Action quiet disabled={busy} label="Hesapsız dene" onPress={() => setDemo(true)} />}
+      <Action quiet label="Gizlilik politikası" onPress={()=>void Linking.openURL('https://ntorkbwhqizxmptdknib.supabase.co/functions/v1/public-info/privacy/').catch(()=>setError('Gizlilik sayfası açılamadı. lunaacademy2026@gmail.com adresinden ulaşabilirsin.'))}/>
+      <Action quiet label="Destek" onPress={()=>void Linking.openURL('https://ntorkbwhqizxmptdknib.supabase.co/functions/v1/public-info/support/').catch(()=>setError('Destek sayfası açılamadı. lunaacademy2026@gmail.com adresinden ulaşabilirsin.'))}/>
+      {!sent && <Action quiet disabled={busy} label="Hesapsız dene"  onPress={() => setDemo(true)} />}
     </ScrollView>
   );
 }

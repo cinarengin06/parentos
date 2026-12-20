@@ -1,3 +1,5 @@
+import {Legal} from './Legal';
+import {DeleteAccount} from './DeleteAccount';
 import {Competitions} from './Competitions';
 import {updateWidget} from './widget';
 import {Brand,useLaunchReady} from './Brand';
@@ -874,9 +876,10 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         <MenuRow icon="compass-outline" title="Fırsat radarı" on={()=>dialog('Fırsat radarı')}/>
         <MenuRow icon="refresh-outline" title="Planı yenile" on={()=>run(load)}/>
         {owner&&<Archive owner={owner}/>}
-        <MenuRow icon="lock-closed-outline" title="Gizlilik ve veriler" on={()=>privacy(!showPrivacy)}/>
-        {showPrivacy&&<T kind="small">{demo?'Deneme kayıtları oturum kapanınca silinir.':'Aile planı üyelerle paylaşılır. Gözlemlerin sana özeldir. Okul programı bu cihazda saklanır.'} Gemini analizinde belgenin metni gönderilir. Ayrıca saklamadığın orijinaller inceleme sonunda kaldırılır.</T>}
+        <MenuRow icon="lock-closed-outline" title="Gizlilik politikası" on={()=>dialog('Gizlilik politikası')}/>
+        <MenuRow icon="help-circle-outline" title="Destek" on={()=>dialog('Destek')}/>
       </Box>
+      {!demo&&owner&&<MenuRow icon="trash-outline" title="Hesabımı sil" on={()=>dialog('Hesabımı sil')}/>}
       {exit&&<Btn label={demo?'Girişe dön':'Çıkış yap'} on={exit}/>}
     </>
   );
@@ -1054,7 +1057,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       </View>
       {!!sheet && (
         <Sheet title={sheet} close={() => dialog('')}>
-          {sheet==='Yarışmalar'?<Competitions familyId={familyId} profiles={profiles} initial={active} demo={demo}
+          {sheet==='Gizlilik politikası'?<Legal/>:sheet==='Destek'?<Legal support/>:sheet==='Hesabımı sil'&&owner?<DeleteAccount owner={owner}/>:sheet==='Yarışmalar'?<Competitions familyId={familyId} profiles={profiles} initial={active} demo={demo}
             addToCalendar={async items=>{await store.save(items);const next=await store.list();show(next);if(!demo)void syncUpcoming(next).catch(()=>{});}}/>
           :sheet==='Yaklaşan bildirimler'?<>
             <T>Bugün ve yarın</T>

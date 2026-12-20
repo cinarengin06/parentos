@@ -1,0 +1,118 @@
+[
+  {
+    "heading": true,
+    "text": "Gizlilik politikası"
+  },
+  {
+    "heading": false,
+    "text": "Planimo, velilerin okul duyurularını ve aile hazırlıklarını yönetmesine yardımcı olur."
+  },
+  {
+    "heading": false,
+    "text": "Bu politika Planimo mobil uygulamasını ve bu bilgilendirme sitesini kapsar. Yayıncı ve veri sorumlusu Murat Engin’dir. Gizlilik sorularınız için lunaacademy2026@gmail.com adresinden iletişime geçebilirsiniz."
+  },
+  {
+    "heading": true,
+    "text": "Hangi veriler işlenir?"
+  },
+  {
+    "heading": false,
+    "text": "Hesap açma ve giriş için e-posta adresi ve teknik oturum bilgileri."
+  },
+  {
+    "heading": false,
+    "text": "Sizin eklediğiniz öğrenci adı veya takma adı, sınıfı, aile üyeliği, görevler, tarihler, ödemelere ilişkin notlar ve yarışma takipleri."
+  },
+  {
+    "heading": false,
+    "text": "Analiz için seçtiğiniz duyuru ve rehber metinleri. Kamera ve galeri yalnız sizin başlattığınız işlem için kullanılır."
+  },
+  {
+    "heading": false,
+    "text": "İzin verirseniz hava durumu için yaklaşık konum, veya seçtiğiniz şehir."
+  },
+  {
+    "heading": false,
+    "text": "Bildirimleri açtığınızda cihaz bildirim kaydı. Yerel bildirimler cihazda zamanlanır. Sunucu push'u etkin bir sürümde Expo, Apple veya Google bildirim altyapısı kullanılır."
+  },
+  {
+    "heading": false,
+    "text": "İşleyiş ve hata çözümü için hizmet sağlayıcıların teknik erişim, güvenlik ve hata kayıtları."
+  },
+  {
+    "heading": true,
+    "text": "Veriler nerede ve neden kullanılır?"
+  },
+  {
+    "heading": false,
+    "text": "Supabase, hesap ve aile planı verilerinin saklanması, giriş doğrulaması ve canlı senkronizasyon için kullanılır. Ortak takvim, öğrenciler ve yarışmalar ailenizin yetkili üyelerine görünür. Kişisel gelişim gözlemleri yazan veliye özeldir."
+  },
+  {
+    "heading": false,
+    "text": "Orijinal belgeler normal duyuru akışında analiz sırasında cihazda tutulur ve işlem kapanınca geçici kopyaları kaldırılır. Daha önce ayrıca sakladığınız belge arşivi ve okul programı cihazda şifreli tutulabilir. Bu dosyalar aile üyelerine otomatik aktarılmaz."
+  },
+  {
+    "heading": true,
+    "text": "Yapay zekâ analizi"
+  },
+  {
+    "heading": false,
+    "text": "Belge analizi izninizi verdiğinizde metin, Supabase işlevleri üzerinden Google Gemini’ye gönderilir. Planimo öğrenci adlarını ve bazı iletişim bilgilerini maskelemeye çalışır, fakat bütün kişisel bilgilerin gizlendiği garanti edilemez. Sağlık, kimlik veya başka hassas bilgileri eklemeyin."
+  },
+  {
+    "heading": false,
+    "text": "Yarışmaların otomatik takibini başlattığınızda yarışma adı, sezon ve etkinlik bilgileri Google Search destekli Gemini araştırmasında kullanılır. Öğrenci ve takım alanları bu arama isteğine ayrıca eklenmez. Sonuçların doğruluğu ve tarihler kontrol edilmelidir."
+  },
+  {
+    "heading": false,
+    "text": "Google’ın işlediği veriler kendi hizmet şartları ve saklama uygulamalarına da tabidir. Planimo bu sağlayıcının hesabına veya sunucu ayarlarına erişim politikasını kullanıcı adına değiştirmez. Gemini API şartları ve Google gizlilik politikası."
+  },
+  {
+    "heading": true,
+    "text": "Konum ve hava durumu"
+  },
+  {
+    "heading": false,
+    "text": "Konum isteğe bağlıdır ve arka planda sürekli izlenmez. Hava tahmini için yaklaşık koordinat Open-Meteo’ya gönderilir. Konum veya şehir tercihi cihazda saklanır ve hava durumu ayarından kaldırılabilir. Open-Meteo şartları ve gizlilik bilgileri."
+  },
+  {
+    "heading": true,
+    "text": "Saklama ve silme"
+  },
+  {
+    "heading": false,
+    "text": "Hesap ve aile kayıtları hizmeti kullanırken saklanır. Bir kaydı takvimden kaldırmak, onu plandan gizler ve her durumda veritabanından kalıcı silme anlamına gelmez. Hesap silme akışı ise kişisel hesabı ve ilişkili kişisel kayıtları silmek için kullanılır."
+  },
+  {
+    "heading": false,
+    "text": "Başka aktif ebeveyn varsa ortak aile planı korunur, ayrılan kişinin üyeliği kaldırılır ve gerekiyorsa yönetim kalan ebeveyne devredilir. Son ebeveynin hesabı silindiğinde aile, öğrenci, takvim ve yarışma kayıtları da kaldırılır. Diğer aile üyelerinin ortak belgelerde yazdığı içerikler kişisel hesabınızdan bağımsız olarak ailede kalabilir."
+  },
+  {
+    "heading": false,
+    "text": "Uygulama içinden silmede bu cihazdaki yerel arşiv ve okul programı da temizlenir. Web veya e-posta üzerinden yapılan talep, diğer cihazlardaki yerel dosyaları uzaktan silemez. Bunları cihazdan kaldırmanız gerekir. Hizmet sağlayıcı yedekleri ve güvenlik kayıtları teknik saklama döngüleri sona erene kadar bulunabilir. Doğrulanmış bir yedek silme süresi olmadan belirli gün sayısı taahhüt edilmez."
+  },
+  {
+    "heading": true,
+    "text": "Haklarınız ve iletişim"
+  },
+  {
+    "heading": false,
+    "text": "Verilerinize erişim, düzeltme, hesap silme ve gizlilik talepleri için lunaacademy2026@gmail.com adresine yazabilirsiniz. Talebin size ait olduğunu doğrulamamız gerekebilir. Gereksiz kimlik belgesi veya çocuklara ilişkin hassas bilgi göndermeyin."
+  },
+  {
+    "heading": true,
+    "text": "Çocuklara ilişkin veriler"
+  },
+  {
+    "heading": false,
+    "text": "Planimo velilere yöneliktir. Çocuklar için doğrudan hesap oluşturulması amaçlanmaz. Çocuğun tam adı yerine takma ad kullanabilirsiniz. Yalnız yönetmeye yetkili olduğunuz bilgileri ekleyin."
+  },
+  {
+    "heading": true,
+    "text": "Bu site"
+  },
+  {
+    "heading": false,
+    "text": "Bu bilgilendirme sitesi reklam veya analiz çerezi eklemez. Barındırma sağlayıcısı sayfanın sunulması için teknik erişim kayıtları işleyebilir. E-posta bağlantıları kendi e-posta uygulamanızı açar."
+  }
+]

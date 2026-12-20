@@ -1,3 +1,4 @@
+import {ensureAiConsent} from './aiConsent';
 import React,{useEffect,useRef,useState} from 'react';
 import {Linking,View} from 'react-native';
 import * as Crypto from 'expo-crypto';
@@ -78,6 +79,7 @@ export function Competitions({familyId,profiles,initial,demo,addToCalendar}:{fam
   message('Resmî kaynaklar bulunuyor, sezon ve etkinlik kontrol ediliyor…');
   if(!current?.data.season.trim()||!current?.data.event.trim())throw Error('Doğru sonuçları bulmak için sezon ve etkinlik / kategori bilgisini gir.');
   if(demo)throw Error('Otomatik kaynak takibi için aile hesabınla giriş yap.');
+  await ensureAiConsent();
   const saved=await persist();if(!saved)return;
   const {data,error}=await supabase.functions.invoke('competition-watch',{body:{track:saved.id}});
   if(error){
