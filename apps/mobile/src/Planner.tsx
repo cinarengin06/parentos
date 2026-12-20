@@ -369,10 +369,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'));
   const open = scoped.filter((r) => r.status === 'confirmed'),
     overdue = (r: Row) => !!r.due_date && (r.end_date || r.due_date) < today;
-  const urgent = open.filter((r) => overdue(r) || onDay(r, today));
   const week = familyWeek(scoped, today),
     plan = studyWeek(scoped, today, weekly ? week.next : today);
-  const count = urgent.length;
   function toggle(r: Row) {
     if(lock.current)return;
     detail(undefined);
@@ -588,8 +586,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     <>
       <Line>
         <View style={{flex:1}}>
-          <T kind="title">{new Date(now+10800000).getUTCHours()<12?'Günaydın':'Merhaba'}{familyName && familyName!=='Ailem'?', '+familyName:''}</T>
-          {!!count&&<T color={c.muted} kind="small">{count} iş seni bekliyor.</T>}
+          <T kind="title">{tr(day,{weekday:'long',day:'numeric',month:'long'})}</T>
         </View>
         {bookReady&&icon('options-outline',()=>dialog('Ana sayfam'),'Ana sayfayı düzenle')}
         <View>
@@ -597,21 +594,21 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           {!!near.length&&<View pointerEvents="none" style={{position:'absolute',right:0,top:0,minWidth:19,borderRadius:12,paddingHorizontal:4,backgroundColor:c.accent,alignItems:'center'}}><T kind="tiny" bold color={c.onAccent}>{near.length}</T></View>}
         </View>
       </Line>
+      <Weather/>
       <View style={{backgroundColor:c.surface,borderRadius:20,padding:12,gap:10}}>
         <Line>
-          <View style={{flex:1}}><T kind="section">Planım</T><T kind="small">Önümüzdeki 7 gün</T></View>
+          <View style={{flex:1}}><T kind="section">Önümüzdeki 7 gün</T></View>
           {profiles.length===1?<T kind="small" bold>{profiles[0].display_name}</T>:studentButton}
         </Line>
         {strip(today)}
       </View>
       {enabled(0)&&<>
-        {heading(tr(day,{weekday:'long',day:'numeric',month:'long'}),'Tümü →',()=>{
+        {heading('Günün planı','Tümü →',()=>{
           go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');
         })}
         {list(open.filter(r=>onDay(r,day)).sort((a,b)=>(a.details?.time||'99').localeCompare(b.details?.time||'99')),'Bu gün için planlanmış iş yok.')}
         {bookReady&&<SchoolDays lessonDate={day} book={book} students={students} start={day} count={1}/>}
       </>}
-      <Weather/>
       {enabled(1)&&<>
       {heading('Fırsat radarı', 'Tümünü gör →', () => dialog('Fırsat radarı'))}
       <RadarPreview today={today} grade={profiles.find(p => p.id === active)?.grade_level} />
