@@ -8,7 +8,7 @@ import {enablePush} from './push';
 import {Weather} from './Weather';
 import {Avatar,avatar,MenuRow,MoveDate,Completion,symbols,tints,tintNames} from './Personal';
 import {useTheme} from './Design';
-import {SchoolEditor, SchoolDays} from './SchoolPlan';
+import {SchoolDays,importSchoolMaterial} from './SchoolPlan';
 import {emptyBook, schoolDay, type Book} from './school';
 import { Archive, loadBook, saveBook } from './Archive';
 import React, { useEffect, useState, useRef } from 'react';
@@ -48,7 +48,7 @@ export type Store = {
   assign?: (id: string, user: string | null) => Promise<void>;
   add?: (name: string, grade: number) => Promise<void>;
 };
-const tabs = ['Bugün', 'Takvim', 'Inbox', 'Üyeler', 'Ayarlar'],
+const tabs = ['Bugün', 'Takvim', 'Akıllı Plan', 'Üyeler', 'Ayarlar'],
   icons = ['home', 'calendar-outline', 'add', 'people-outline', 'person-circle-outline'];
 const dates = (a: Row) =>
   a.due_date ? dayLabel(a.due_date) + (a.end_date ? ' – ' + dayLabel(a.end_date) : '') : 'Tarihsiz';
@@ -196,8 +196,6 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const [incoming, pending] = useState<string>();
   const {mode,setMode}=useTheme();
-  const [schoolMode,setSchoolMode]=useState<'weekly'|'academic'>('weekly');
-  const [schoolInput,setSchoolInput]=useState<import('./readNotice').InputMode|'write'>();
   const [inviteEmail,setInviteEmail]=useState('');
   const [inviteCode,setInviteCode]=useState('');
   const [canScroll,allowScroll]=useState(true);
@@ -901,7 +899,10 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     <View {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
       {tab === 2 && loaded ? (
         <Inbox
-          schoolImport={(mode,input)=>{setSchoolMode(mode);setSchoolInput(input);dialog(mode==='weekly'?'Ders programı':'Akademik takvim')}}
+          schoolImport={(mode,input,text,onProgress)=>importSchoolMaterial({
+            book,students:profiles,initial:active,today,demo,mode,input,text,onProgress:onProgress||(()=>{}),
+            save:async next=>{if(!await persist(next))return false;say('Okul bilgileri takvime kaydedildi.');return true;},
+          })}
           incoming={incoming}
           clearIncoming={() => pending(undefined)}
           owner={owner}
@@ -983,7 +984,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
             key={i}
             accessibilityRole="tab"
             accessibilityState={{ selected: i === tab }}
-            accessibilityLabel={i === 2 ? 'Inbox, duyuru ekle' : label}
+            accessibilityLabel={i === 2 ? 'Akıllı Planlama, okul içeriği ekle' : label}
             onPress={() => {
               if (tab !== i) {go(i);if(i===1){view('Hafta');setDay(today);}}
               else top();
@@ -1048,13 +1049,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               style={{backgroundColor:color,width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center'}}>
               {tint===currentAvatar.tint&&<Glyph name="checkmark" color={c.onAccent}/>}
             </Pressable>)}</Line>
-          </>:['Okul ve ders programı','Ders programı','Akademik takvim'].includes(sheet) ? (
-            <SchoolEditor mode={schoolMode} initialInput={schoolInput} book={book} students={profiles} initial={active} today={today} demo={demo}
-              save={async next=>{
-                if(!await persist(next))return false;
-                dialog('');say('Okul bilgileri takvime kaydedildi.');top();return true;
-              }}/>
-          ) : sheet === 'Fırsat radarı' ? (
+          </> : sheet === 'Fırsat radarı' ? (
             <><Btn label="Katıldığımız yarışmalar" icon="trophy-outline" on={()=>dialog('Yarışmalar')}/><Radar today={today} grade={profiles.find(p=>p.id===active)?.grade_level}
               add={(title,date)=>{go(1);create(true);edit([{title,date:date||today,category:'Hatırlatma',child_id:active}]);}}/></>
           ) : sheet === 'Öğrenci seç' ? (

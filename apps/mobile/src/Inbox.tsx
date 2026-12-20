@@ -51,7 +51,7 @@ type Draft = {
 type Props = {
   autoSave?:(items:Selection[])=>Promise<Row[]>;
   removeSaved?:(id:string)=>Promise<void>;
-  schoolImport?:(mode:'weekly'|'academic',input?:InputMode|'write')=>void;
+  schoolImport?:(mode:'weekly'|'academic',input:InputMode|'write',text?:string,onProgress?:(message:string)=>void)=>Promise<void>;
   incoming?: string;
   clearIncoming: () => void;
   owner?: string;
@@ -128,6 +128,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
   const [added,setAdded]=useState<Row[]>([]),[showDetails,setShowDetails]=useState(false),[stage,setStage]=useState(0);
   const [contentType,setContentType]=useState('');
   const [writing,setWriting]=useState(false);
+  const [schoolImporting,setSchoolImporting]=useState(false);
   const [input, setInput] = useState(''),
     [report, setReport] = useState<Analysis>(),
     [drafts, setDrafts] = useState<Draft[]>([]);
@@ -136,6 +137,16 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
     [error, fail] = useState(''),
     [progress, setProgress] = useState('');
   const [student, pick] = useState(active ?? (profiles.length === 1 ? profiles[0].id : null));
+  const isSchool=contentType==='Ders programı'||contentType==='Akademik takvim';
+  async function importSchool(inputMode:InputMode|'write',text?:string){
+    if(!schoolImport||schoolImporting)return;
+    setSchoolImporting(true);fail('');setProgress(inputMode==='write'?'Program metni kaydediliyor…':'Belge açılıyor…');
+    try{
+      await schoolImport(contentType==='Ders programı'?'weekly':'academic',inputMode,text,setProgress);
+      setWriting(false);setInput('');setProgress('');
+    }catch(e){fail(e instanceof Error?e.message:'Okul bilgileri kaydedilemedi.');setProgress('')}
+    finally{setSchoolImporting(false)}
+  }
   const live = useRef(true),
     lock = useRef(false);
   useEffect(() => {
@@ -306,7 +317,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
   const busy = !!progress;
   const status = (
     <>
-      {busy && <Sheet title="Planimo" close={()=>{}}><AnalysisFlow stage={stage}/></Sheet>}
+      {busy&&!schoolImporting && <Sheet title="Planimo" close={()=>{}}><AnalysisFlow stage={stage}/></Sheet>}
       {!!error && <State error text={error} />}
     </>
   );
@@ -322,7 +333,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
           else back();
         }}
       />
-      <T kind="section">{report ? 'Duyuru analizi' : 'Smart Inbox'}</T>
+      <T kind="section">{report ? 'Duyuru analizi' : 'Akıllı Planlama'}</T>
     </Line>
   );
   if (!report)
@@ -334,16 +345,17 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
           {label:'Ders programı',icon:'book-outline',color:'#4D79C7'},{label:'Akademik takvim',icon:'calendar-outline',color:'#D58A35'},
           {label:'Duyuru yükle',icon:'megaphone-outline',color:'#E66B62'},{label:'Sınav konuları',icon:'school-outline',color:'#8B69B3'},
         ]} value={contentType} onChange={label=>{
-          setContentType(label);setWriting(false);
+          setContentType(label);setWriting(false);setInput('');
         }}/>
         {!!contentType&&<Box>
           <T kind="small" bold>Nasıl eklemek istersin?</T>
           <Line wrap>
-            <Btn compact iconColor="#E66B62" icon="camera-outline" label="Kamera" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','camera'):start('camera')}/>
-            <Btn compact iconColor="#D58A35" icon="images-outline" label="Galeri" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','gallery'):start('gallery')}/>
-            <Btn compact iconColor="#4D79C7" icon="document-attach-outline" label="Dosya" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','file'):start('file')}/>
-            <Btn compact iconColor="#61A48D" icon="create-outline" label="Yazarak" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','write'):setWriting(true)}/>
+            <Btn compact iconColor="#E66B62" icon="camera-outline" label="Kamera" disabled={busy} on={()=>isSchool?void importSchool('camera'):start('camera')}/>
+            <Btn compact iconColor="#D58A35" icon="images-outline" label="Galeri" disabled={busy} on={()=>isSchool?void importSchool('gallery'):start('gallery')}/>
+            <Btn compact iconColor="#4D79C7" icon="document-attach-outline" label="Dosya" disabled={busy} on={()=>isSchool?void importSchool('file'):start('file')}/>
+            <Btn compact iconColor="#61A48D" icon="create-outline" label="Yazarak" disabled={busy} on={()=>{setWriting(true);if(isSchool)setInput('')}}/>
           </Line>
+          {schoolImporting&&<State busy text={progress||'Takvime ekleniyor…'}/>}
         </Box>}
         {incoming && <Box>
           <T bold>Paylaşılan duyuru</T>
@@ -365,7 +377,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
         {file.current && error && <Btn label="Yeniden dene" on={() => start()} />}
         {profiles.length>1&&<><T kind="section">Kim için?</T>{students(student,pick)}</>}
         {(writing||!!input)&&<Field
-          label="Duyuru metni"
+          label={isSchool?(contentType==='Ders programı'?'Ders programını yaz':'Akademik takvim metnini yaz'):'Duyuru metni'}
           multiline
           editable={!busy}
           value={input}
@@ -377,10 +389,10 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
           }}
         />}
         {(writing||!!input)&&<Btn
-          label="Duyuruyu analiz et"
+          label={isSchool?'Takvime ekle':'Duyuruyu analiz et'}
           primary={!canReadNotice() || !!input}
           disabled={busy || !input.trim()}
-          on={() => start()}
+          on={() => isSchool?void importSchool('write',input):start()}
         />}
         <T kind="section">Son analizlerden</T>
         {rows.some(r=>r.details?.sourceKey) ? rows.filter(r=>r.details?.sourceKey).slice(0,4).map(r=>

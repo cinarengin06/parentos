@@ -19,6 +19,31 @@ export function SchoolEditor({book,students,initial,today,demo,save,mode='weekly
     <Editor key={id} {...{book,students,p,today,demo,save,mode,initialInput}}/>
   </>;
 }
+
+export async function importSchoolMaterial({book,students,initial,today,demo,save,mode,input,text,onProgress}:{
+  book:Book;students:Student[];initial:string|null;today:string;demo:boolean;
+  save:(next:Book)=>Promise<boolean>;mode:'weekly'|'academic';input:InputMode|'write';text?:string;
+  onProgress:(message:string)=>void;
+}){
+  const p=students.find(x=>x.id===(initial||students[0]?.id));
+  if(!p)throw Error('Önce bir çocuk profili ekle.');
+  let original:{text:string;release?:()=>void}|undefined;
+  try{
+    if(input==='write')original={text:text||''};
+    else original=await readOriginal(input,onProgress)||undefined;
+    if(!original?.text.trim())throw Error('Belgeden okunabilir metin alınamadı.');
+    onProgress(mode==='weekly'?'Ders programı analiz ediliyor…':'Akademik takvim analiz ediliyor…');
+    const result=await requestGemini(redactNotice(original.text,students.map(x=>x.display_name)),demo,mode);
+    if(!Array.isArray(result?.lines)||!result.lines.length||!result.lines.every((line:unknown)=>typeof line==='string'))throw Error('Belgeden kayıt çıkarılamadı.');
+    const parsed=parseLines(result.lines.join('\n'),mode==='weekly');
+    const old=book.schools[p.id]||blank(today);
+    const next={...old,lessons:mode==='weekly'?parsed.lessons:old.lessons,events:mode==='academic'?parsed.events:old.events};
+    if(mode==='weekly'&&!next.lessons.length)throw Error('Ders programında kayıt bulunamadı.');
+    if(mode==='academic'&&!next.events.length)throw Error('Akademik takvimde kayıt bulunamadı.');
+    if(!await save({...book,schools:{...book.schools,[p.id]:next}}))throw Error('Okul bilgileri kaydedilemedi.');
+  }finally{original?.release?.()}
+}
+
 function Editor({book,students,p,today,demo,save,mode,initialInput}:{
   mode:'weekly'|'academic';initialInput?:InputMode|'write';book:Book;students:Student[];p:Student;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
 }){
