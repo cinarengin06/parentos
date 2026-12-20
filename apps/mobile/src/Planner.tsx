@@ -371,6 +371,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     overdue = (r: Row) => !!r.due_date && (r.end_date || r.due_date) < today;
   const week = familyWeek(scoped, today),
     plan = studyWeek(scoped, today, weekly ? week.next : today);
+  const upcoming = open.filter(r=>!!r.due_date&&(r.end_date||r.due_date)>=today&&r.due_date<=offset(today,7)&&!onDay(r,day));
   function toggle(r: Row) {
     if(lock.current)return;
     detail(undefined);
@@ -609,6 +610,12 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         {list(open.filter(r=>onDay(r,day)).sort((a,b)=>(a.details?.time||'99').localeCompare(b.details?.time||'99')),'Bu gün için planlanmış iş yok.')}
         {bookReady&&<SchoolDays lessonDate={day} book={book} students={students} start={day} count={1}/>}
       </>}
+      <>
+        {heading('Yaklaşanlar','Tümü →',()=>{go(1);view('Ajanda');setDay(today);category('');status('Bekleyen');})}
+        <T kind="tiny" color={c.muted}>{dayLabel(today)} – {dayLabel(offset(today,7))}</T>
+        {list(upcoming,'Önümüzdeki 7 günde başka plan yok.')}
+        {bookReady&&<SchoolDays lessonDate={day} book={book} students={students} start={today} count={8} agenda/>}
+      </>
       {enabled(1)&&<>
       {heading('Fırsat radarı', 'Tümünü gör →', () => dialog('Fırsat radarı'))}
       <RadarPreview today={today} grade={profiles.find(p => p.id === active)?.grade_level} />
