@@ -606,13 +606,11 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');
         })}
         {list(open.filter(r=>onDay(r,day)).sort((a,b)=>(a.details?.time||'99').localeCompare(b.details?.time||'99')),'Bu gün için planlanmış iş yok.')}
-        {bookReady&&<SchoolDays lessonDate={day} book={book} students={students} start={day} count={1}/>}
       </>}
       <>
         {heading('Yaklaşanlar','Tümü →',()=>{go(1);view('Ajanda');setDay(today);category('');status('Bekleyen');})}
         <T kind="tiny" color={c.muted}>{dayLabel(today)} – {dayLabel(offset(today,7))}</T>
         {list(upcoming,'Önümüzdeki 7 günde başka plan yok.')}
-        {bookReady&&<SchoolDays lessonDate={day} book={book} students={students} start={today} count={8} agenda/>}
       </>
       {enabled(1)&&<>
       {heading('Fırsat radarı', 'Tümünü gör →', () => dialog('Fırsat radarı'))}
