@@ -1059,7 +1059,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               add={(title,date)=>{go(1);create(true);edit([{title,date:date||today,category:'Hatırlatma',child_id:active}]);}}/></>
           ) : sheet === 'Öğrenci seç' ? (
             <>
-              [...(profiles.length>1?[{ id: null, display_name: 'Aile geneli' }]:[]), ...profiles].map((p) => (
+              {[...(profiles.length>1?[{ id: null, display_name: 'Aile geneli' }]:[]), ...profiles].map((p) => (
                 <Btn
                   key={p.id || 'all'}
                   label={p.display_name}
