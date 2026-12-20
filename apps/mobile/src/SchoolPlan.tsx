@@ -169,17 +169,20 @@ function Editor({book,students,p,today,demo,save,mode,initialInput}:{
   </>;
 }
 
-export function SchoolDays({book,students,start,count,agenda=false,lessonDate=start}:{book:Book;students:Student[];start:string;count:number;agenda?:boolean;lessonDate?:string}){
+export function SchoolDays({book,students,start,count,agenda=false,lessonDate=start,lessonsOnly=false}:{
+  book:Book;students:Student[];start:string;count:number;agenda?:boolean;lessonDate?:string;lessonsOnly?:boolean
+}){
   const c=useColors();
   return <>{Array.from({length:count},(_,i)=>{
     const date=offset(start,i), {h,items}=schoolDay(book,students,date);
     if(agenda&&date!==lessonDate&&!h&&!items.some(x=>x.events.some(e=>e.from===date||date===start)))return null;
-    if(!h&&!items.some(x=>x.events.length||(date===lessonDate&&x.lessons.length)))return null;
+    if(lessonsOnly&&!items.some(x=>x.lessons.length))return null;
+    if(!lessonsOnly&&!h&&!items.some(x=>x.events.length||(date===lessonDate&&x.lessons.length)))return null;
     return <Box key={date}>
       <T bold>{weekdays[(new Date(date).getUTCDay()+6)%7]} · {dayLabel(date)}</T>
-      {!!h&&<T color={c.danger} bold>{h}</T>}
+      {!lessonsOnly&&!!h&&<T color={c.danger} bold>{h}</T>}
       {items.map(({p,events,lessons})=><React.Fragment key={p.id}>
-        {events.filter(e=>!agenda||date===start||e.from===date).map((e,j)=><T key={j} color={e.kind==='Tatil'?c.danger:c.ink}>{p.display_name} · {e.kind} · {e.title}{agenda&&e.to>date?' · '+dayLabel(e.to)+' sonuna kadar':''}</T>)}
+        {!lessonsOnly&&events.filter(e=>!agenda||date===start||e.from===date).map((e,j)=><T key={j} color={e.kind==='Tatil'?c.danger:c.ink}>{p.display_name} · {e.kind} · {e.title}{agenda&&e.to>date?' · '+dayLabel(e.to)+' sonuna kadar':''}</T>)}
         {date===lessonDate&&lessons.length>0&&<><T bold>{p.display_name} · Ders programı · Her hafta</T>
           {lessons.map(l=><T key={l.time} kind="small">{l.time}   {l.title}</T>)}</>}
       </React.Fragment>)}

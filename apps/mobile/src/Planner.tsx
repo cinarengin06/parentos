@@ -17,7 +17,7 @@ import { Btn, T, Box, State, Sheet, Line, Field, useColors, Segmented, glyphs } 
 import { Glyph } from './Glyph';
 import { Growth, sampleJournal, type Journal } from './Growth';
 import { Inbox } from './Inbox';
-import { Radar, RadarPreview } from './Radar';
+import { Radar } from './Radar';
 import { requireOptionalNativeModule } from 'expo';
 import { sharedText } from '../../../packages/contracts/incoming';
 const receiver = Platform.OS === 'web' ? null :
@@ -230,8 +230,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     if(!loaded||!bookReady)return;
     void updateWidget(rows,today,book,profiles,demo).catch(()=>{});
   },[rows,today,book,bookReady,loaded,demo,profiles]);
-  const sections=['Seçili gün','Fırsat radarı'];
-  const hidden=book.hidden||[];
+  const sections=['Seçili gün','Ders programı'];
+  const hidden=Array.from(new Set((book.hidden||[]).map(label=>label==='Fırsat radarı'?'Ders programı':label)));
   const enabled=(index:number)=>!hidden.includes(sections[index]);
   const currentAvatar=avatar(book,avatarId);
   const updateAvatar=(value:typeof currentAvatar)=>void persist({...book,avatars:{...book.avatars,[avatarId]:value}});
@@ -581,6 +581,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const studentButton = (
     <Btn label={name(active) || 'Aile geneli'} icon="chevron-down" on={() => dialog('Öğrenci seç')} />
   );
+  const selectedSchoolDay=schoolDay(book,students,day);
+  const hasLessons=selectedSchoolDay.items.some(item=>item.lessons.length>0);
   const todayView = (
     <>
       <Line>
@@ -613,8 +615,10 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         {list(upcoming,'Önümüzdeki 7 günde başka plan yok.')}
       </>
       {enabled(1)&&<>
-      {heading('Fırsat radarı', 'Tümünü gör →', () => dialog('Fırsat radarı'))}
-      <RadarPreview today={today} grade={profiles.find(p => p.id === active)?.grade_level} />
+      {heading('Ders programı', 'Takvime git →', () => calendar(day))}
+      {bookReady&&hasLessons
+        ? <SchoolDays lessonDate={day} book={book} students={students} start={day} count={1} lessonsOnly/>
+        : <T kind="small" color={c.muted}>{bookReady?'Bu gün için ders programı yok.':'Ders programı yükleniyor…'}</T>}
       </>}
     </>
   );
@@ -750,7 +754,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     </>
   );
   const growthView = source
-    ? <Growth key={active || 'all'} journal={source} demo={demo} initial={active} plans={rows} onSelect={select} />
+    ? <Growth key={active || 'all'} journal={source} demo={demo} initial={active} plans={rows}
+        onSelect={select} onOpenRadar={()=>dialog('Fırsat radarı')} />
     : <State text="Gözlem günlüğü açılamadı." error />;
   const familySettingsView = (
     <>
@@ -804,7 +809,6 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <Box>
         <MenuRow icon="people-outline" title="Aile üyelerini yönet" on={()=>manageFamily(true)}/>
         <MenuRow icon="trending-up-outline" title="Gelişim raporu" on={()=>go(3)}/>
-        <MenuRow icon="compass-outline" title="Fırsat radarı" on={()=>dialog('Fırsat radarı')}/>
         <MenuRow icon="refresh-outline" title="Planı yenile" on={()=>run(load)}/>
         {owner&&<Archive owner={owner}/>}
         <MenuRow icon="lock-closed-outline" title="Gizlilik politikası" on={()=>dialog('Gizlilik politikası')}/>

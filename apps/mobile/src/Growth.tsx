@@ -15,6 +15,7 @@ import {
 import { dayLabel, offset } from '../../../packages/contracts/calendar';
 import { asISO } from '../../../packages/contracts/inbox';
 import type { Row } from '../../../packages/contracts/semantic';
+import { RadarPreview } from './Radar';
 
 export type Journal = {
   profiles: ChildProfile[];
@@ -90,12 +91,14 @@ export function Growth({
   initial,
   plans,
   onSelect,
+  onOpenRadar,
 }: {
   journal: Journal;
   demo: boolean;
   initial?: string | null;
   plans: Row[];
   onSelect?: (child: string) => void;
+  onOpenRadar?: () => void;
 }) {
   const c = useColors(),
     s = styles(c);
@@ -298,6 +301,13 @@ export function Growth({
             </Text>
           </View>;
         })}
+      </View>
+      <View style={{gap:8}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+          <Text style={s.label}>Fırsat radarı</Text>
+          {onOpenRadar&&<Chip label="Tümünü gör" tap={onOpenRadar}/>}
+        </View>
+        <RadarPreview today={today} grade={profile.grade_level}/>
       </View>
       <Text style={s.label}>Gözlemler</Text>
       <View style={s.row}>
