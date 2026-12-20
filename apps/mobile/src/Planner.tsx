@@ -236,10 +236,6 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const enabled=(index:number)=>!hidden.includes(sections[index]);
   const currentAvatar=avatar(book,avatarId);
   const updateAvatar=(value:typeof currentAvatar)=>void persist({...book,avatars:{...book.avatars,[avatarId]:value}});
-  const schoolButton=<Line wrap>
-    <Btn label="Ders programı" icon="book-outline" disabled={!bookReady} on={()=>{setSchoolMode('weekly');dialog('Ders programı')}}/>
-    <Btn label="Akademik takvim" icon="calendar-outline" disabled={!bookReady} on={()=>{setSchoolMode('academic');dialog('Akademik takvim')}}/>
-  </Line>;
   const [morning, setMorning] = useState(false);
   const reading = useRef(false);
   useEffect(() => {
@@ -741,7 +737,6 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         )}
       </Line>
       <Segmented values={['Gün','Hafta','Ay','Ajanda']} value={period} onChange={view}/>
-      {!kind&&<Line wrap>{schoolButton}<Btn label="Yarışmalar" icon="trophy-outline" disabled={!demo&&!familyId} on={()=>dialog('Yarışmalar')}/></Line>}
       {!!kind && <Line wrap>{['Bekleyen','Tamamlanan'].map(k=><Btn key={k} selected={filter===k} label={k} on={()=>{status(k);view('Ajanda')}}/>)}</Line>}
       {period === 'Ay' ? (
         <MonthView
@@ -841,8 +836,6 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         <Box><T kind="section">Ebeveynler</T>{members.map(m=><T key={m.id}>{m.label} · {m.owner?'Aile yöneticisi':'Ebeveyn'}</T>)}
         {store.invite&&members.some(m=>m.self&&m.owner)&&<Btn label="İkinci ebeveyni davet et" on={()=>dialog('Ebeveyn daveti')}/>}</Box>
         {active&&bookReady&&<Btn label="Avatar ve renk seç" icon="color-palette-outline" on={()=>{editAvatar(active);dialog('Avatar ve renk')}}/>}
-        {schoolButton}
-        <Btn label="Yarışmalar" icon="trophy-outline" disabled={!demo&&!familyId} on={()=>dialog('Yarışmalar')}/>
         {store.add && members.some((m) => m.self && m.owner) && (
           <Btn label="Öğrenci ekle" on={() => dialog('Öğrenci ekle')} />
         )}

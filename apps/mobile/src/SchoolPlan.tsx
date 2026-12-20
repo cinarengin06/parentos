@@ -30,6 +30,7 @@ function Editor({book,students,p,today,demo,save,mode}:{
   const [events,setEvents]=useState(s.events.map(e=>[dayLabel(e.from),e.to===e.from?'':dayLabel(e.to),e.kind,e.title].join(' | ')).join('\n'));
   const [raw,source]=useState(''),[status,message]=useState('');
   const [writing,setWriting]=useState(false);
+  const firstAdd=weekly?s.lessons.length===0:s.events.length===0;
   const update=weekly?setLessons:setEvents;
   async function load(mode:InputMode){
     work(true);fail('');message('');
@@ -45,6 +46,13 @@ function Editor({book,students,p,today,demo,save,mode}:{
       const result=await requestGemini(redactNotice(text,students.map(x=>x.display_name)),demo,weekly?'weekly':'academic');
       if(!Array.isArray(result?.lines)||!result.lines.length)throw Error();
       if(!result.lines.every((line:unknown)=>typeof line==='string'))throw Error();
+      if(firstAdd){
+        const parsed=parseLines(result.lines.join('\n'),weekly);
+        const data={...s,school,section,teacher,from:iso(from),to:iso(to),
+          lessons:weekly?parsed.lessons:s.lessons,events:weekly?s.events:parsed.events};
+        if(!await save({...book,schools:{...book.schools,[p.id]:data}}))throw Error();
+        return;
+      }
       update(result.lines.join('\n'));
       source('');
     }catch{fail('Gemini takvimi düzenleyemedi. Metni aşağıdaki biçimde elle düzenleyebilirsin.');}
@@ -68,6 +76,16 @@ function Editor({book,students,p,today,demo,save,mode}:{
     }catch(e){return e instanceof Error?e.message:'Satırları kontrol et.'}
   },[weekly,lessons,events]);
   const [expanded,expand]=useState(false);
+  if(firstAdd)return <>
+    <T kind="small">{p.display_name} · {weekly?'Ders programı':'Akademik takvim'} eklenecek belgeyi seç.</T>
+    {canReadNotice()?<Line wrap>
+      <Btn disabled={busy} icon="camera-outline" label="Kamera" on={()=>void load('camera')}/>
+      <Btn disabled={busy} icon="images-outline" label="Fotoğraf galerisi" on={()=>void load('gallery')}/>
+      <Btn disabled={busy} icon="document-attach-outline" label="Dosya ekle" on={()=>void load('file')}/>
+    </Line>:<State error text="Belge eklemek için güncel uygulama sürümünü kullan."/>}
+    {!!status&&<State busy text={status}/>}
+    {!!error&&<State error text={error}/>}
+  </>;
   return <>
     <T kind="small">{p.display_name} · {p.grade_level}. sınıf · {demo?'Yalnızca bu oturumda saklanır.':'Bu cihazda şifreli saklanır.'}</T>
     <Field label="Okul" value={school} onChangeText={setSchool}/>
@@ -78,7 +96,7 @@ function Editor({book,students,p,today,demo,save,mode}:{
       <Field label="Ders başlangıcı · GG.AA.YYYY" value={from} onChangeText={setFrom}/>
       <Field label="Ders bitişi · GG.AA.YYYY" value={to} onChangeText={setTo}/>
     </>}
-    <Line wrap>{canReadNotice()&&<>{(['file','gallery','camera'] as const).map((mode,i)=><Btn key={mode} disabled={busy} label={['PDF / Dosya','Galeri','Kamera'][i]} on={()=>void load(mode)}/>)}</>}<Btn disabled={busy} label="Yaz" on={()=>setWriting(true)}/></Line>
+    <Line wrap>{canReadNotice()&&<>{(['file','gallery','camera'] as const).map((mode,i)=><Btn key={mode} disabled={busy} label={['PDF / Dosya','Galeri','Kamera'][i]} on={()=>void load(mode)}/>)}</>}</Line>
     {(writing||!!raw)&&<Field multiline label="Belgeden okunan metin veya yapıştır" value={raw} maxLength={20000} onChangeText={source}/>}
     {raw.trim().length>0?<>
       <T kind="small">Aktarım seçili sekmedeki taslağı değiştirir. Kaydetmeden önce satırları kontrol et.</T>
