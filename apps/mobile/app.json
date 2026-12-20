@@ -33,7 +33,7 @@
       ]
     ],
     "ios": {
-      "bundleIdentifier": "com.muratengin.parentos.dev"
+      "bundleIdentifier": "com.lunaacademy.planimo"
     },
     "android": {
       "adaptiveIcon": {
@@ -41,7 +41,7 @@
         "backgroundColor": "#0F2B4C"
       },
       "versionCode": 3,
-      "package": "com.parentos.app"
+      "package": "com.lunaacademy.planimo"
     },
     "platforms": [
       "ios",

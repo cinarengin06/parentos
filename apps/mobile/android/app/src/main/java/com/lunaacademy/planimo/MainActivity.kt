@@ -1,4 +1,4 @@
-package com.parentos.app
+package com.lunaacademy.planimo
 
 import android.os.Build
 import android.os.Bundle

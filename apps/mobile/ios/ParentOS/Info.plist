@@ -5,7 +5,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Yerel hava durumunu göstermek için konumunu kullanabiliriz.</string>
 	<key>ParentOSShareGroup</key>
-	<string>$(AppIdentifierPrefix)com.muratengin.parentos.dev.incoming</string>
+	<string>$(AppIdentifierPrefix)com.lunaacademy.planimo.incoming</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -32,7 +32,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>parentos</string>
-				<string>com.parentos.app</string>
+				<string>com.lunaacademy.planimo</string>
 			</array>
 		</dict>
 		<dict>

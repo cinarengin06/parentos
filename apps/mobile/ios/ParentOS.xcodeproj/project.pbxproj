@@ -535,7 +535,7 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = com.muratengin.parentos.dev;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lunaacademy.planimo;
 				PRODUCT_NAME = ParentOS;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "ParentOS/ParentOS-Bridging-Header.h";
@@ -571,7 +571,7 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = com.muratengin.parentos.dev;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lunaacademy.planimo;
 				PRODUCT_NAME = ParentOS;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "ParentOS/ParentOS-Bridging-Header.h";
@@ -591,7 +591,7 @@
 				INFOPLIST_FILE = Share/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = com.muratengin.parentos.dev.share;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lunaacademy.planimo.share;
 				PRODUCT_NAME = ParentOSShare;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -611,7 +611,7 @@
 				INFOPLIST_FILE = Share/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = com.muratengin.parentos.dev.share;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lunaacademy.planimo.share;
 				PRODUCT_NAME = ParentOSShare;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -632,7 +632,7 @@
 				DEVELOPMENT_TEAM = 97XD4532D2;
 				INFOPLIST_FILE = PlanimoWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.muratengin.parentos.dev.widget;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lunaacademy.planimo.widget;
 				PRODUCT_NAME = PlanimoWidget;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -777,7 +777,7 @@
 				DEVELOPMENT_TEAM = 97XD4532D2;
 				INFOPLIST_FILE = PlanimoWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.muratengin.parentos.dev.widget;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lunaacademy.planimo.widget;
 				PRODUCT_NAME = PlanimoWidget;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
