@@ -34,6 +34,7 @@ import {
 import { dayLabel } from '../../../packages/contracts/calendar';
 import { asISO } from '../../../packages/contracts/inbox';
 import type { ChildProfile } from '../../../packages/contracts/growth';
+import type { SchoolImportPlan } from './SchoolPlan';
 
 type Draft = {
   sourceKey?: string;
@@ -51,7 +52,7 @@ type Draft = {
 type Props = {
   autoSave?:(items:Selection[])=>Promise<Row[]>;
   removeSaved?:(id:string)=>Promise<void>;
-  schoolImport?:(mode:'weekly'|'academic',input:InputMode|'write',text?:string,onProgress?:(message:string)=>void)=>Promise<void>;
+  schoolImport?:(mode:'weekly'|'academic',input:InputMode|'write',text?:string,onProgress?:(message:string)=>void)=>Promise<SchoolImportPlan>;
   incoming?: string;
   clearIncoming: () => void;
   owner?: string;
@@ -129,6 +130,8 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
   const [contentType,setContentType]=useState('');
   const [writing,setWriting]=useState(false);
   const [schoolImporting,setSchoolImporting]=useState(false);
+  const [schoolPreview,setSchoolPreview]=useState<SchoolImportPlan>();
+  const [schoolSaved,setSchoolSaved]=useState('');
   const [input, setInput] = useState(''),
     [report, setReport] = useState<Analysis>(),
     [drafts, setDrafts] = useState<Draft[]>([]);
@@ -142,10 +145,22 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
     if(!schoolImport||schoolImporting)return;
     setSchoolImporting(true);fail('');setProgress(inputMode==='write'?'Program metni kaydediliyor…':'Belge açılıyor…');
     try{
-      await schoolImport(contentType==='Ders programı'?'weekly':'academic',inputMode,text,setProgress);
+      const preview=await schoolImport(contentType==='Ders programı'?'weekly':'academic',inputMode,text,setProgress);
+      setSchoolPreview(preview);setSchoolSaved('');
       setWriting(false);setInput('');setProgress('');
     }catch(e){fail(e instanceof Error?e.message:'Okul bilgileri kaydedilemedi.');setProgress('')}
     finally{setSchoolImporting(false)}
+  }
+  async function confirmSchoolImport(){
+    if(!schoolPreview||schoolImporting)return;
+    setSchoolImporting(true);setProgress('Takvime ekleniyor…');fail('');
+    try{
+      await schoolPreview.commit();
+      setSchoolSaved(schoolPreview.title+' takvime eklendi.');
+      setSchoolPreview(undefined);
+    }catch(e){
+      fail(e instanceof Error?e.message:'Okul bilgileri takvime eklenemedi.');
+    }finally{setSchoolImporting(false);setProgress('')}
   }
   const live = useRef(true),
     lock = useRef(false);
@@ -159,6 +174,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
   const name = (id: string | null) => profiles.find((p) => p.id === id)?.display_name;
   function reset() {
     setAdded([]);setShowDetails(false);setStage(0);
+    setSchoolPreview(undefined);setSchoolSaved('');
     setPreview(undefined);
     setCloud(false);
     keep(false);
@@ -264,26 +280,6 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
       setReport(doc);
       setDrafts(list);
       setShowDetails(false);setAdded([]);
-      if(autoSave){
-        const selected:Selection[]=[];
-        const accepted=new Set<Draft>();
-        for(const draft of list){
-          const checked=check(draft,rows);
-          if(!draft.selected||draft.idea||draft.change||checked.error||!checked.value.date||!draft.child||draft.a.uncertainty)continue;
-          const expanded=occurrences(checked.value);
-          if(selected.length+expanded.length>24)continue;
-          selected.push(...expanded);accepted.add(draft);
-        }
-        if(selected.length){
-          setStage(2);setProgress('Aile takvimine ekleniyor…');
-          try{
-            const saved=await autoSave(selected);
-            if(!live.current)return;
-            setAdded(saved);
-            setDrafts(list.filter(d=>!accepted.has(d)));
-          }catch{fail('Takvime ekleme tamamlanamadı. Kayıtları kontrol edip tekrar ekleyebilirsin.');}
-        }
-      }
       setStage(3);
       top();
     });
@@ -336,10 +332,28 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
       <T kind="section">{report ? 'Duyuru analizi' : 'Akıllı Planlama'}</T>
     </Line>
   );
+  if(!report&&schoolPreview)
+    return <ScrollView contentContainerStyle={{padding:18,gap:14}}>
+      {header}
+      <Box>
+        <Line><Glyph name="calendar-outline" color={c.accent} size={30}/><View style={{flex:1,gap:4}}>
+          <T kind="section">Takvime eklenecekler</T>
+          <T bold>{schoolPreview.title}</T>
+          <T kind="small">{schoolPreview.rows.length} kayıt çıkarıldı. Kaydetmeden önce gözden geçir.</T>
+        </View></Line>
+      </Box>
+      {schoolPreview.rows.map((row,index)=><Box key={index}><T>{row}</T></Box>)}
+      <T kind="small">Onayladığında bu kayıtlar aile takvimine eklenir.</T>
+      {schoolImporting&&<State busy text={progress||'Takvime ekleniyor…'}/>}
+      {!!error&&<State error text={error}/>}
+      <Btn primary label="Onayla ve takvime ekle" disabled={schoolImporting} on={()=>void confirmSchoolImport()}/>
+      <Btn label="Vazgeç" disabled={schoolImporting} on={()=>setSchoolPreview(undefined)}/>
+    </ScrollView>;
   if (!report)
     return (
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, gap: 14 }}>
         {header}
+        {!!schoolSaved&&<Box><Line><Glyph name="checkmark-circle" color={c.green} size={24}/><T bold>{schoolSaved}</T></Line></Box>}
         <T kind="section">Ne eklemek istersin?</T>
         <ChoiceGrid items={[
           {label:'Ders programı',icon:'book-outline',color:'#4D79C7'},{label:'Akademik takvim',icon:'calendar-outline',color:'#D58A35'},
@@ -389,7 +403,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
           }}
         />}
         {(writing||!!input)&&<Btn
-          label={isSchool?'Takvime ekle':'Duyuruyu analiz et'}
+          label={isSchool?'Takvime eklenecekleri gör':'Duyuruyu analiz et'}
           primary={!canReadNotice() || !!input}
           disabled={busy || !input.trim()}
           on={() => isSchool?void importSchool('write',input):start()}
@@ -684,7 +698,8 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
             ))}
           </>
         )}
-        <Line><Glyph name="checkmark-circle" color={c.accent} size={26}/><T kind="section">Plana eklenecekler · {items.length}</T></Line>
+        <Line><Glyph name="checkmark-circle" color={c.accent} size={26}/><T kind="section">Takvime eklenecekler · {items.length}</T></Line>
+        <T kind="small">Seçili kayıtlar, aşağıdaki onayından sonra takvime yazılır.</T>
         {profiles.length > 1 && <>
           <T bold>Hangi çocuk için?</T>
           <Line wrap>{[...profiles,{id:null,display_name:'Aile geneli'}].map(p => <Btn key={p.id || 'family'} label={p.display_name}
@@ -726,8 +741,8 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
             }
             label={
               items.some((a) => a.target)
-                ? 'Güncelle · '+items.length
-                : 'Takvime ekle · '+items.length
+                ? 'Onayla ve güncelle · '+items.length
+                : 'Onayla ve takvime ekle · '+items.length
             }
             on={() =>
               run(async () => {

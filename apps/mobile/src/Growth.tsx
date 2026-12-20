@@ -2,8 +2,6 @@ import { useColors } from './Design';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
-  meetingQuestions,
-  meetingExamples,
   areas,
   cleanNote,
   domains,
@@ -16,10 +14,10 @@ import {
 } from '../../../packages/contracts/growth';
 import { dayLabel, offset } from '../../../packages/contracts/calendar';
 import { asISO } from '../../../packages/contracts/inbox';
+import type { Row } from '../../../packages/contracts/semantic';
 
 export type Journal = {
   profiles: ChildProfile[];
-  latest: (child: string, area: Area, from: string, to: string) => Promise<Observation[]>;
   list: (child: string, before: number) => Promise<Observation[]>;
   save: (item: NewObservation) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
@@ -48,10 +46,6 @@ export function sampleJournal(): Journal {
   let count = 5;
   return {
     profiles,
-    latest: async (id, area, from, to) =>
-      history(items, id, area, from)
-        .filter((row) => row.observed_on <= to)
-        .slice(0, 1),
     list: async (id, start) => history(items, id, null, '').slice(start, start + pageSize),
     save: async (item) => {
       if (items.some((row) => sameEntry(row, item))) return false;
@@ -94,23 +88,20 @@ export function Growth({
   journal,
   demo,
   initial,
+  plans,
+  onSelect,
 }: {
   journal: Journal;
   demo: boolean;
   initial?: string | null;
+  plans: Row[];
+  onSelect?: (child: string) => void;
 }) {
   const c = useColors(),
     s = styles(c);
   const [child, choose] = useState(initial || journal.profiles[0]?.id);
-  const [domain, select] = useState<Area | null>(null);
+  const [domain, select] = useState<Area>('academic');
   const [entries, show] = useState<Observation[]>([]);
-  const [meeting, setMeeting] = useState<{
-    child: string;
-    from: string;
-    to: string;
-    rows: Observation[];
-  } | null>(null);
-  const [days, range] = useState(7);
   const [editing, compose] = useState(false),
     [note, write] = useState(''),
     [date, setDate] = useState('');
@@ -155,8 +146,8 @@ export function Growth({
     hasMore(false);
     void run(() => load());
   }, [child, journal]);
-  if (!profile) return <Text style={s.body}>Gözlem eklemek için önce çocuk profili oluştur.</Text>;
-  const visible = history(entries, child, domain, days ? offset(today, 1 - days) : '');
+  if (!profile) return <Text style={s.body}>Öğrenci profili eklemek için Ayarlar bölümündeki Aile üyelerini yönet alanını aç.</Text>;
+  const visible = history(entries, child, null, '');
   function open(area: Area) {
     select(area);
     compose(true);
@@ -180,37 +171,6 @@ export function Growth({
       )}
     </>
   );
-  if (meeting && meeting.child === profile.id)
-    return (
-      <View style={s.stack}>
-        <Chip label="Günlüğe dön" tap={() => setMeeting(null)} />
-        <Text style={s.title}>Öğretmen görüşmesi</Text>
-        <Text style={s.label}>
-          {profile.display_name} · {dayLabel(meeting.from)} – {dayLabel(meeting.to)}
-        </Text>
-        <Text style={s.body}>
-          Her alandaki son notun ve öğretmene sorabileceğin sorular. Notların paylaşılmaz.
-        </Text>
-        {!meeting.rows.length && (
-          <Text style={s.body}>
-            Son 30 günde not yok. Görüşmeye aşağıdaki sorularla başlayabilirsin.
-          </Text>
-        )}
-        {domains.map((area) => {
-          const row = meeting.rows.find((item) => item.domain === area);
-          return (
-            <View key={area} style={[s.card, { paddingBottom: 16, borderLeftColor: areas[area].color }]}>
-              <Text style={s.kicker}>
-                {areas[area].label}
-                {row ? ' · ' + dayLabel(row.observed_on) : ''}
-              </Text>
-              {row && <Text style={s.text}>{row.note}</Text>}
-              <Text style={s.label}>{meetingQuestions[area]}</Text>
-            </View>
-          );
-        })}
-      </View>
-    );
   if (editing && domain)
     return (
       <View style={s.stack}>
@@ -287,7 +247,6 @@ export function Growth({
                 return;
               }
               close();
-              range(0);
               await load();
               say('Gözlem kaydedildi.');
             })
@@ -298,88 +257,52 @@ export function Growth({
     );
   return (
     <View style={s.stack}>
-      <Text style={s.title}>Gelişim günlüğü</Text>
+      <Text style={s.title}>Gelişim</Text>
       <Text style={s.body}>
         {demo
           ? 'Örnek profiller · Sayfa yenilenince kayıtlar sıfırlanır.'
-          : 'Bu notları yalnızca sen görebilirsin.'}
+          : 'Gözlemlerini ve tamamlanan okul planlarını burada takip et.'}
       </Text>
-      <View style={s.row}>
-        {journal.profiles.map((p) => (
-          <Chip
-            key={p.id}
-            label={p.display_name + ' · ' + p.grade_level + '. sınıf'}
-            active={child === p.id}
-            disabled={busy}
-            tap={() => {
-              choose(p.id);
-              select(null);
-              ask('');
-              say('');
-            }}
-          />
-        ))}
-      </View>
-      <Chip
-        label="Öğretmen görüşmesine hazırlan · Son 30 gün"
-        disabled={busy}
-        tap={() =>
-          run(async () => {
-            ask('');
-            const to = localDay(),
-              from = offset(to, -29);
-            const rows = await meetingExamples(child, from, to, (area) =>
-              journal.latest(child, area, from, to),
-            );
-            setMeeting({ child, from, to, rows });
-          })
-        }
-      />
-      <Text style={s.label}>Bir alan seç</Text>
-      <View style={s.row}>
-        {domains.map((a) => (
-          <Pressable
-            key={a}
-            accessibilityRole="button"
-            accessibilityState={{ selected: a === domain }}
-            onPress={() => {
-              select(domain === a ? null : a);
-              ask('');
-              say('');
-            }}
-            style={[
-              s.tile,
-              {
-                backgroundColor: c.night ? c.sage : areas[a].color,
-                borderColor: domain === a ? c.ink : 'transparent',
-              },
-            ]}
-          >
-            <Text style={s.label}>{areas[a].label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {domain && (
-        <View style={s.idea}>
-          <Text style={[s.kicker, { color: c.accent }]}>Bugün birlikte konuşun</Text>
-          <Text style={s.question}>{areas[domain].idea}</Text>
+      {journal.profiles.length > 1 && (
+        <View style={s.row}>
+          {journal.profiles.map((p) => (
+            <Chip
+              key={p.id}
+              label={p.display_name}
+              active={child === p.id}
+              disabled={busy}
+              tap={() => {
+                choose(p.id);
+                onSelect?.(p.id);
+                ask('');
+                say('');
+              }}
+            />
+          ))}
         </View>
       )}
-      <Chip label="＋ Gözlem ekle" active disabled={busy} tap={() => open(domain || 'academic')} />
-      <View style={s.row}>
-        {[7, 30, 0].map((n) => (
-          <Chip
-            key={n}
-            label={n ? 'Son ' + n + ' gün' : 'Tümü'}
-            active={days === n}
-            tap={() => {
-              range(n);
-              ask('');
-            }}
-          />
-        ))}
+      <Chip label="＋ Yeni gözlem" active disabled={busy} tap={() => open('academic')} />
+      <View style={s.reportCard}>
+        <Text style={s.label}>Rapor</Text>
+        <Text style={s.body}>Tamamlanan planlar · Plan tarihine göre</Text>
+        {[{days:7,label:'Son 7 gün'},{days:30,label:'Son 30 gün'},{days:365,label:'Son 1 yıl'}].map((period) => {
+          const start=offset(today,1-period.days);
+          const completed=plans.filter((row)=>
+            (row.child_id===child||(journal.profiles.length===1&&!row.child_id))&&
+            row.status==='completed'&&!!row.due_date&&row.due_date>=start&&row.due_date<=today
+          );
+          return <View key={period.days} style={s.periodRow}>
+            <Text style={s.periodTitle}>{period.label}</Text>
+            <Text style={s.periodCounts}>
+              Ödev {completed.filter(row=>row.category==='Ödev').length} · Etkinlik {completed.filter(row=>row.category==='Etkinlik').length} · Sınav {completed.filter(row=>row.category==='Sınav').length}
+            </Text>
+          </View>;
+        })}
       </View>
-      <Text style={s.label}>{domain ? areas[domain].label + ' gözlemler' : 'Tüm alanlar'}</Text>
+      <Text style={s.label}>Gözlemler</Text>
+      <View style={s.row}>
+        {profile && <Text style={s.body}>{profile.display_name} · {profile.grade_level}. sınıf</Text>}
+      </View>
       {feedback}
       {failed && <Chip label="Yeniden yükle" tap={() => run(() => load())} />}
       {!busy && !failed && !visible.length && (
@@ -428,7 +351,6 @@ export function Growth({
       {more && (
         <Chip label="Önceki notları yükle" disabled={busy} tap={() => run(() => load(entries.length))} />
       )}
-      {domain && <Chip label="Tüm alanları göster" tap={() => select(null)} />}
     </View>
   );
 }
@@ -436,7 +358,9 @@ const styles = (c: ReturnType<typeof useColors>) =>
   StyleSheet.create({
     stack: { gap: 13 },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    tile: { width: '48%', flexGrow: 1, padding: 17, borderWidth: 2, borderRadius: 17 },
+    periodRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
+    periodTitle: { minWidth: 78, color: c.ink, fontFamily: 'Nunito', fontSize: 15 },
+    periodCounts: { flex: 1, color: c.muted, fontFamily: 'Inter', fontSize: 13, lineHeight: 20 },
     chip: {
       paddingHorizontal: 14,
       paddingVertical: 12,
@@ -461,8 +385,6 @@ const styles = (c: ReturnType<typeof useColors>) =>
       borderWidth: 1,
       padding: 15,
     },
-    idea: { backgroundColor: c.hero, gap: 8, padding: 20, borderRadius: 20 },
-    question: { fontSize: 20, lineHeight: 27, fontFamily: 'InterBold', color: 'white' },
     kicker: { fontSize: 14, color: c.green, fontFamily: 'Nunito' },
     text: { fontSize: 17, lineHeight: 24, color: c.ink },
     card: {
@@ -473,5 +395,6 @@ const styles = (c: ReturnType<typeof useColors>) =>
       gap: 8,
       borderLeftWidth: 7,
     },
+    reportCard: { backgroundColor: c.surface, borderRadius: 16, padding: 16, gap: 10, borderWidth: 1, borderColor: c.border },
     note: { color: c.danger, fontSize: 14, fontFamily: 'InterBold' },
   });

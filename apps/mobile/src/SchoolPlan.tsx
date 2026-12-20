@@ -8,6 +8,8 @@ import {dayLabel,offset} from '../../../packages/contracts/calendar';
 import type {Row} from '../../../packages/contracts/semantic';
 import {blank,iso,localDraft,parseLines,schoolDay,types,weekdays,type Book,type Student} from './school';
 
+export type SchoolImportPlan = {title:string;rows:string[];commit:()=>Promise<void>};
+
 export function SchoolEditor({book,students,initial,today,demo,save,mode='weekly',initialInput}:{
   mode?:'weekly'|'academic';initialInput?:InputMode|'write';book:Book;students:Student[];initial:string|null;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
 }){
@@ -24,7 +26,7 @@ export async function importSchoolMaterial({book,students,initial,today,demo,sav
   book:Book;students:Student[];initial:string|null;today:string;demo:boolean;
   save:(next:Book)=>Promise<boolean>;mode:'weekly'|'academic';input:InputMode|'write';text?:string;
   onProgress:(message:string)=>void;
-}){
+}):Promise<SchoolImportPlan>{
   const p=students.find(x=>x.id===(initial||students[0]?.id));
   if(!p)throw Error('Önce bir çocuk profili ekle.');
   let original:{text:string;release?:()=>void}|undefined;
@@ -40,7 +42,16 @@ export async function importSchoolMaterial({book,students,initial,today,demo,sav
     const next={...old,lessons:mode==='weekly'?parsed.lessons:old.lessons,events:mode==='academic'?parsed.events:old.events};
     if(mode==='weekly'&&!next.lessons.length)throw Error('Ders programında kayıt bulunamadı.');
     if(mode==='academic'&&!next.events.length)throw Error('Akademik takvimde kayıt bulunamadı.');
-    if(!await save({...book,schools:{...book.schools,[p.id]:next}}))throw Error('Okul bilgileri kaydedilemedi.');
+    const rows=mode==='weekly'
+      ? parsed.lessons.map(l=>weekdays[l.day]+' · '+l.time+' · '+l.title+(l.prep?' — '+l.prep:''))
+      : parsed.events.map(e=>dayLabel(e.from)+(e.to!==e.from?' – '+dayLabel(e.to):'')+' · '+e.kind+' · '+e.title);
+    return {
+      title:p.display_name+' · '+(mode==='weekly'?'Ders programı':'Akademik takvim'),
+      rows,
+      async commit(){
+        if(!await save({...book,schools:{...book.schools,[p.id]:next}}))throw Error('Okul bilgileri kaydedilemedi.');
+      },
+    };
   }finally{original?.release?.()}
 }
 

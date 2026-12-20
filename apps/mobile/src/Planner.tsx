@@ -48,8 +48,8 @@ export type Store = {
   assign?: (id: string, user: string | null) => Promise<void>;
   add?: (name: string, grade: number) => Promise<void>;
 };
-const tabs = ['Bugün', 'Takvim', 'Akıllı Plan', 'Üyeler', 'Ayarlar'],
-  icons = ['home', 'calendar-outline', 'add', 'people-outline', 'person-circle-outline'];
+const tabs = ['Bugün', 'Takvim', 'Akıllı Plan', 'Gelişim', 'Ayarlar'],
+  icons = ['home', 'calendar-outline', 'add', 'trending-up-outline', 'person-circle-outline'];
 const dates = (a: Row) =>
   a.due_date ? dayLabel(a.due_date) + (a.end_date ? ' – ' + dayLabel(a.end_date) : '') : 'Tarihsiz';
 const onDay = (a: Row, d: string) => !!a.due_date && a.due_date <= d && (a.end_date || a.due_date) >= d;
@@ -185,8 +185,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     [kind, category] = useState('');
   const [sheet, dialog] = useState(''),
     [focus, detail] = useState<Row>(),
-    [growth, diary] = useState(false),
     [weekly, report] = useState(false);
+  const [familySettings, manageFamily] = useState(false);
   const [drafts, edit] = useState<Selection[]>([]),
     [newName, setName] = useState(''),
     [grade, setGrade] = useState(0);
@@ -266,7 +266,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     setTab(n);
     dialog('');
     detail(undefined);
-    diary(false);
+    manageFamily(false);
     report(false);
     edit([]);
     say('');
@@ -751,68 +751,48 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       {study}
     </>
   );
-  const familyView =
-    growth && source ? (
-      <>
-        <Btn compact label="Aileye dön" on={() => diary(false)} />
-        <Growth key={active || 'all'} journal={source} demo={demo} initial={active} />
-      </>
-    ) : (
-      <>
-        <Line><Glyph name="people-outline" color={c.accent} size={30}/><T kind="title">Üyeler</T></Line>
-        <T>
-          {familyName || 'Ailem'} · {profiles.length} öğrenci
-        </T>
-        {profiles.length>1&&<Btn label="Aile geneli" selected={!active} on={() => select(null)} />}
-        <Box>
-          {profiles.map((p) => (
-            <Pressable
-              key={p.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active === p.id }}
-              onPress={() => select(p.id)}
-              style={{ minHeight: 54, justifyContent: 'center' }}
-            >
-              <Line>
-                <Avatar {...avatar(book,p.id)}/>
-                <View style={{ flex: 1 }}>
-                  <T bold>{p.display_name}</T>
-                  <T kind="small" color={c.muted}>
-                    {p.grade_level}. sınıf
-                  </T>
-                </View>
-                <Glyph name={active === p.id ? 'checkmark-circle' : 'ellipse-outline'} color={c.green} />
-              </Line>
-            </Pressable>
-          ))}
-        </Box>
-        <Box><T kind="section">Ebeveynler</T>{members.map(m=><T key={m.id}>{m.label} · {m.owner?'Aile yöneticisi':'Ebeveyn'}</T>)}
-        {store.invite&&members.some(m=>m.self&&m.owner)&&<Btn label="İkinci ebeveyni davet et" on={()=>dialog('Ebeveyn daveti')}/>}</Box>
-        {active&&bookReady&&<Btn label="Avatar ve renk seç" icon="color-palette-outline" on={()=>{editAvatar(active);dialog('Avatar ve renk')}}/>}
-        {store.add && members.some((m) => m.self && m.owner) && (
-          <Btn label="Öğrenci ekle" on={() => dialog('Öğrenci ekle')} />
-        )}
-        {source && (
-          <Btn
-            label="Gelişim günlüğü ve öğretmen görüşmesi"
-            icon="journal-outline"
-            on={() => diary(true)}
-          />
-        )}
-        {!!members.length && (
-          <Box>
-            <T bold>Aile üyeleri</T>
-            {members.map((m) => (
-              <T key={m.id}>{m.label}</T>
-            ))}
-            <T kind="small">Görev ayrıntılarından sorumlu seçebilirsin.</T>
-          </Box>
-        )}
-        <Btn label="Hatırlatmalar" icon="notifications-outline" on={() => dialog('Hatırlatmalar')} />
-      </>
-    );
-  const profileView = (
+  const growthView = source
+    ? <Growth key={active || 'all'} journal={source} demo={demo} initial={active} plans={rows} onSelect={select} />
+    : <State text="Gözlem günlüğü açılamadı." error />;
+  const familySettingsView = (
     <>
+      <Btn compact label="Ayarlara dön" on={() => manageFamily(false)} />
+      <Line><Glyph name="people-outline" color={c.accent} size={30}/><T kind="title">Aile üyeleri</T></Line>
+      <T>{familyName || 'Ailem'} · {profiles.length} öğrenci</T>
+      {profiles.length>1&&<Btn label="Aile geneli" selected={!active} on={() => select(null)} />}
+      <Box>
+        {profiles.map((p) => (
+          <Pressable
+            key={p.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active === p.id }}
+            onPress={() => select(p.id)}
+            style={{ minHeight: 54, justifyContent: 'center' }}
+          >
+            <Line>
+              <Avatar {...avatar(book,p.id)}/>
+              <View style={{ flex: 1 }}>
+                <T bold>{p.display_name}</T>
+                <T kind="small" color={c.muted}>{p.grade_level}. sınıf</T>
+              </View>
+              <Glyph name={active === p.id ? 'checkmark-circle' : 'ellipse-outline'} color={c.green} />
+            </Line>
+          </Pressable>
+        ))}
+      </Box>
+      <Box>
+        <T kind="section">Ebeveynler</T>
+        {members.map(m=><T key={m.id}>{m.label} · {m.owner?'Aile yöneticisi':'Ebeveyn'}</T>)}
+        {store.invite&&members.some(m=>m.self&&m.owner)&&<Btn label="İkinci ebeveyni davet et" on={()=>dialog('Ebeveyn daveti')}/>}
+      </Box>
+      {active&&bookReady&&<Btn label="Avatar ve renk seç" icon="color-palette-outline" on={()=>{editAvatar(active);dialog('Avatar ve renk')}}/>}
+      {store.add && members.some((m) => m.self && m.owner) && (
+        <Btn label="Öğrenci ekle" on={() => dialog('Öğrenci ekle')} />
+      )}
+    </>
+  );
+  const profileView = (
+    familySettings ? familySettingsView : <>
       <Line><Glyph name="person-circle" size={44} color={c.accent}/>
         <View style={{flex:1}}><T kind="title">Ayarlar</T><T kind="small">{demo?'Deneme modu · Bu oturum':familyName||'Aile hesabı'}</T></View>
       </Line>
@@ -824,7 +804,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       </Box>
       <T kind="section">Ailem ve kayıtlarım</T>
       <Box>
-        <MenuRow icon="people-outline" title="Öğrenci profilleri" on={()=>go(3)}/>
+        <MenuRow icon="people-outline" title="Aile üyelerini yönet" on={()=>manageFamily(true)}/>
+        <MenuRow icon="trending-up-outline" title="Gelişim raporu" on={()=>go(3)}/>
         <MenuRow icon="compass-outline" title="Fırsat radarı" on={()=>dialog('Fırsat radarı')}/>
         <MenuRow icon="refresh-outline" title="Planı yenile" on={()=>run(load)}/>
         {owner&&<Archive owner={owner}/>}
@@ -949,7 +930,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           {!!drafts.length
             ? review
             : tab === 3
-              ? familyView
+              ? growthView
               : tab === 4
                 ? profileView
                 : loaded

@@ -42,13 +42,11 @@ export function Completion({category,title,onUndo,onClose}:{
   useEffect(()=>{
     let live=true;
     let timeout:ReturnType<typeof setTimeout>|undefined;
-    Promise.all([AccessibilityInfo.isReduceMotionEnabled().catch(()=>true),
-      AccessibilityInfo.isScreenReaderEnabled().catch(()=>true)]).then(([reduce,reader])=>{
+    AccessibilityInfo.isScreenReaderEnabled().then(reader=>{
+      if(live&&reader)AccessibilityInfo.announceForAccessibility(label+' '+title+'. Geri al seçeneği var.');
+    }).catch(()=>{});
+    AccessibilityInfo.isReduceMotionEnabled().catch(()=>true).then(reduce=>{
       if(!live)return;
-      if(reader){
-        AccessibilityInfo.announceForAccessibility(label+' '+title+'. Geri al seçeneği var.');
-        return;
-      }
       if(!reduce){
         burst.setValue(0);
         badge.setValue(0.4);
