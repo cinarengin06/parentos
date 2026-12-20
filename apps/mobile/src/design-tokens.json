@@ -4,9 +4,9 @@
     "accent": "#FF6F61",
     "peach": "#FFB27D",
     "sunshine": "#FFD166",
-    "background": "#FFF4E6",
-    "muted": "#E9EEF6",
-    "surface": "#FFFFFF",
+    "background": "#FFF9F3",
+    "muted": "#E5EFFB",
+    "surface": "#FFFDFC",
     "text": "#0F2B4C",
     "actionText": "#0F2B4C"
   },
@@ -25,7 +25,7 @@
     40
   ],
   "radius": {
-    "card": 20,
+    "card": 22,
     "button": 16
   },
   "minTouchTarget": 48

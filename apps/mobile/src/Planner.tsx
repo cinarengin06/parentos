@@ -48,8 +48,8 @@ export type Store = {
   assign?: (id: string, user: string | null) => Promise<void>;
   add?: (name: string, grade: number) => Promise<void>;
 };
-const tabs = ['Bugün', 'Takvim', 'Akıllı Plan', 'Gelişim', 'Ayarlar'],
-  icons = ['home', 'calendar-outline', 'add', 'trending-up-outline', 'person-circle-outline'];
+const tabs = ['Bugün', 'Takvim', 'Planlama', 'Gelişim', 'Ayarlar'],
+  icons = ['home', 'calendar-outline', 'list-outline', 'stats-chart-outline', 'settings-outline'];
 const dates = (a: Row) =>
   a.due_date ? dayLabel(a.due_date) + (a.end_date ? ' – ' + dayLabel(a.end_date) : '') : 'Tarihsiz';
 const onDay = (a: Row, d: string) => !!a.due_date && a.due_date <= d && (a.end_date || a.due_date) >= d;
@@ -470,9 +470,9 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       </Line>
     );
   }
-  function list(items: Row[], empty = 'Bu seçim için kayıt yok.') {
+  function list(items: Row[], empty = 'Bu seçim için kayıt yok.', panel: 'daily'|'next'|'default'='default') {
     return items.length ? (
-      <View style={{ backgroundColor: c.surface, borderRadius: 18, paddingHorizontal: 12 }}>
+      <View style={{ backgroundColor: panel==="next"?c.sage:c.surface, borderRadius: 21, paddingHorizontal: 14 }}>
         {items.map((r, i) => {
           const warm = ['Sınav', 'Ödeme', 'Etkinlik'].includes(r.category);
           return (
@@ -497,7 +497,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   minHeight: 58,
                 }}
               >
-                <View style={{ backgroundColor: warm ? c.sand : c.sage, borderRadius: 12, padding: 9 }}>
+                <View style={{ backgroundColor: panel==="next"?c.surface:warm ? c.sand : c.sage, borderRadius: 13, padding: 9 }}>
                   <Glyph
                     name={glyphs[r.category] || 'calendar-outline'}
                     size={20}
@@ -509,7 +509,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   <T kind="small" color={overdue(r) && r.status === 'confirmed' ? c.danger : c.muted}>
                     {[
                       overdue(r) && r.status === 'confirmed' ? 'Gecikti' : null,
-                      dates(r),
+                      panel==='daily'?null:dates(r),
+                      r.details?.time,
                       r.category,
                       !active && name(r.child_id),
                       r.details?.amount,
@@ -521,7 +522,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                 </View>
               </Pressable>
               {icon(
-                r.status === 'completed' ? 'checkmark-circle' : 'ellipse-outline',
+                r.status === 'completed' ? 'checkbox' : 'square-outline',
                 () => toggle(r),
                 (r.status === 'completed' ? 'Geri al · ' : 'Tamamla · ') + r.sanitized_text,
               )}
@@ -530,7 +531,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         })}
       </View>
     ) : (
-      <T color={c.muted}>{empty}</T>
+      <View style={{paddingHorizontal:panel==='daily'?14:0}}><T color={c.muted}>{empty}</T></View>
     );
   }
   function strip(start: string) {
@@ -555,13 +556,13 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                 paddingVertical: 7,
                 borderRadius: 13,
                 alignItems: 'center',
-                backgroundColor: selected ? c.hero : closed ? c.holiday : c.surface,
+                backgroundColor: selected ? c.accent : closed ? c.holiday : c.dayTile,
               }}
             >
-              <T kind="tiny" color={selected ? c.inverse : c.muted}>
+              <T kind="tiny" color={selected ? c.onAccent : c.muted}>
                 {tr(d, { weekday: 'short' })}
               </T>
-              <T bold color={selected ? c.white : c.ink}>
+              <T bold color={selected ? c.onAccent : c.ink}>
                 {Number(d.slice(-2))}
               </T>
               <View
@@ -569,7 +570,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   width: 6,
                   height: 6,
                   borderRadius: 3,
-                  backgroundColor: closed ? (selected?c.accent:c.danger) : mark ? (selected ? c.accent : c.gold) : 'transparent',
+                  backgroundColor: closed ? (selected?c.onAccent:c.danger) : mark ? (selected ? c.onAccent : c.gold) : 'transparent',
                 }}
               />
             </Pressable>
@@ -596,23 +597,32 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         </View>
       </Line>
       <Weather/>
-      <View style={{backgroundColor:c.surface,borderRadius:20,padding:12,gap:10}}>
+      <View style={{gap:10}}>
         <Line>
           <View style={{flex:1}}><T kind="section">Önümüzdeki 7 gün</T></View>
           {profiles.length===1?<T kind="small" bold>{profiles[0].display_name}</T>:studentButton}
         </Line>
         {strip(today)}
       </View>
-      {enabled(0)&&<>
+      {enabled(0)&&<View style={{backgroundColor:c.peachPanel,borderRadius:22}}>
+        <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:16,paddingVertical:5}}>
+          <View style={{flex:1}}>
         {heading('Günün planı','Tümü →',()=>{
           go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');
         })}
-        {list(open.filter(r=>onDay(r,day)).sort((a,b)=>(a.details?.time||'99').localeCompare(b.details?.time||'99')),'Bu gün için planlanmış iş yok.')}
-      </>}
+          </View>
+          <View style={{backgroundColor:c.surface,borderRadius:11,padding:6,transform:[{rotate:'10deg'}]}}>
+            <Glyph name="calendar-outline" size={28} color={c.active}/>
+          </View>
+        </View>
+        <View style={{backgroundColor:c.surface,borderRadius:21,minHeight:58,justifyContent:'center'}}>
+        {list(open.filter(r=>onDay(r,day)).sort((a,b)=>(a.details?.time||'99').localeCompare(b.details?.time||'99')),'Bu gün için planlanmış iş yok.','daily')}
+        </View>
+      </View>}
       <>
         {heading('Yaklaşanlar','Tümü →',()=>{go(1);view('Ajanda');setDay(today);category('');status('Bekleyen');})}
         <T kind="tiny" color={c.muted}>{dayLabel(today)} – {dayLabel(offset(today,7))}</T>
-        {list(upcoming,'Önümüzdeki 7 günde başka plan yok.')}
+        {list(upcoming,'Önümüzdeki 7 günde başka plan yok.','next')}
       </>
       {enabled(1)&&<>
       {heading('Ders programı', 'Takvime git →', () => calendar(day))}
@@ -946,7 +956,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         {!rows.some(r=>r.details?.sourceKey)&&tab===0&&<Box>
           <T bold>İlk adımını birlikte atalım</T>
           <T kind="small">Akademik takvim, ders programı veya bir okul duyurusu ekle.</T>
-          <Btn primary label="↓ Inbox + ile başla" icon="add-circle-outline" on={()=>go(2)}/>
+          <Btn primary label="Planlama ile başla" icon="add-circle-outline" on={()=>go(2)}/>
         </Box>}
         {undo&&tab!==2&&<Completion key={undo.id} category={undo.category} title={undo.sanitized_text}
           onUndo={()=>toggle({...undo,status:'completed'})}
@@ -954,10 +964,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <View
         style={{
           flexDirection: 'row',
-          backgroundColor: c.surface,
-          paddingVertical: 7,
-          borderTopLeftRadius: 22,
-          borderTopRightRadius: 22,
+          backgroundColor: c.bg,
+          paddingVertical: 5,
           borderTopWidth: 1,
           borderColor: c.border,
         }}
@@ -975,23 +983,12 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
             style={({ pressed }) => ({
               flex: 1, marginHorizontal: 3, borderRadius: 19, minHeight: 54,
               alignItems: 'center', justifyContent: 'center', gap: 3,
-              backgroundColor: tab === i && i !== 2 ? c.sage : 'transparent',
+              backgroundColor: 'transparent',
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            {i === 2 ? (
-              <View style={{
-                width: 46, height: 46, borderRadius: 23, marginTop: -12,
-                alignItems: 'center', justifyContent: 'center',
-                backgroundColor: tab === i ? c.hero : c.accent,
-                borderWidth: 3, borderColor: c.surface,
-              }}>
-                <Glyph name={icons[i]} color={tab === i ? c.white : c.onAccent} size={30} />
-              </View>
-            ) : (
-              <Glyph name={icons[i]} color={tab === i ? c.ink : c.muted} size={23} />
-            )}
-            <T kind="tiny" bold={i === 2 || tab === i} color={i === 2 || tab === i ? c.ink : c.muted}>
+            <Glyph name={icons[i]} color={tab === i ? c.accent : c.ink} size={24} />
+            <T kind="tiny" bold={tab === i} color={tab === i ? c.active : c.ink}>
               {label}
             </T>
           </Pressable>

@@ -15,16 +15,16 @@ import tokens from './design-tokens.json';
 import { Glyph } from './Glyph';
 import {useEdgeBack} from './useEdgeBack';
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 },
-  radius = { control: 14, card: 20, pill: 40 };
+  radius = { control: tokens.radius.button, card: tokens.radius.card, pill: 40 };
 const colors = tokens.colors;
 export const light = {
-  night:false, onAccent:'#0F2B4C', holiday:'#FFE2DB', bg:colors.background, surface:colors.surface, ink:colors.primary, green:colors.primary,
-  muted:'#52647A', sage:colors.muted, border:'#E7DBD0', accent:colors.accent,
+  night:false, active:'#B63830', dayTile:'#FCEEE1', peachPanel:'#FFDBBD', onAccent:'#0F2B4C', holiday:'#FFE2DB', bg:colors.background, surface:colors.surface, ink:colors.primary, green:colors.primary,
+  muted:'#52647A', sage:colors.muted, border:'#F0DFD4', accent:colors.accent,
   gold:'#91421F', sand:'#FFE6CF', danger:'#A12827', hero:colors.primary,
   white:'#FFFFFF', inverse:'#FFF4E6', secondary:colors.peach, sunshine:colors.sunshine
 };
 export const dark:typeof light = {
-  ...light, night:true, bg:'#0C192B', surface:'#152940', ink:'#FFF6E9', green:'#FFF6E9',
+  ...light, night:true, active:'#FF978C', dayTile:'#21334A', peachPanel:'#583929', bg:'#0C192B', surface:'#152940', ink:'#FFF6E9', green:'#FFF6E9',
   muted:'#B9C9DC', sage:'#233D58', border:'#354C65', gold:'#FFC291', sand:'#503427',
   danger:'#FFABA2', hero:'#315784', holiday:'#572F3A',
 };
@@ -62,7 +62,7 @@ export const glyphs: Record<string, string> = {
   Proje: 'layers-outline',
   Hatırlatma: 'alarm-outline',
 };
-const scale = { title: 26, section: 19, body: 16, small: 14, tiny: 12 };
+const scale = { title: 29, section: 21, body: 16, small: 14, tiny: 12 };
 export function T({
   children,
   kind = 'body',
@@ -95,7 +95,7 @@ export function T({
 export function Box({ children, tone = 'surface' }: { children: ReactNode; tone?: keyof typeof light }) {
   const c = useColors();
   return (
-    <View style={{ backgroundColor: c[tone], gap: 10, padding: space.lg, borderRadius: radius.card, borderWidth:1, borderColor:tone==='surface'?c.border:'transparent' }}>
+    <View style={{ backgroundColor: c[tone], gap: 10, padding: space.lg, borderRadius: radius.card, shadowColor:c.ink, shadowOpacity:c.night?0:0.055, shadowRadius:10, shadowOffset:{width:0,height:4}, elevation:c.night?0:1 }}>
       {children}
     </View>
   );
@@ -150,8 +150,8 @@ export function ChoiceGrid({items,value,onChange}:{items:{label:string;icon:stri
  return <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
  {items.map(item=><Pressable key={item.label} accessibilityRole="button" accessibilityState={{selected:item.label===value}}
    onPress={()=>onChange(item.label)} style={({pressed})=>({flexBasis:'47%',flexGrow:1,paddingHorizontal:12,paddingVertical:10,gap:7,minHeight:58,
-     flexDirection:'row',alignItems:'center',borderRadius:15,backgroundColor:c.surface,borderWidth:item.label===value?1.5:1,borderColor:item.label===value?c.accent:c.border,opacity:pressed?0.7:1})}>
-   <Glyph name={item.icon} color={item.color||(item.label===value?c.accent:c.ink)} size={18}/><T kind="small" bold>{item.label}</T>
+     flexDirection:'row',alignItems:'center',borderRadius:radius.control,backgroundColor:item.label===value?c.sand:c.sage,borderWidth:item.label===value?1.5:0,borderColor:item.label===value?c.accent:c.border,opacity:pressed?0.7:1})}>
+   <View style={{padding:6,borderRadius:11,backgroundColor:c.surface}}><Glyph name={item.icon} color={item.color||c.ink} size={19}/></View><T kind="small" bold>{item.label}</T>
  </Pressable>)}
  </View>;
 }
@@ -187,10 +187,10 @@ export function Btn({
       disabled={disabled}
       onPress={on}
       style={({ pressed }) => ({
-        backgroundColor: primary ? c.accent : selected ? c.hero : inputMethod ? c.surface : 'transparent',
+        backgroundColor: primary ? c.accent : selected ? c.hero : inputMethod ? c.sage : 'transparent',
         opacity: disabled ? 0.5 : pressed ? 0.72 : 1,
-        borderRadius: 14,
-        borderWidth:inputMethod||(!primary&&!selected&&!compact&&!only)?1:0, borderColor:c.border,
+        borderRadius: radius.control,
+        borderWidth:!inputMethod&&(!primary&&!selected&&!compact&&!only)?1:0, borderColor:c.border,
         minHeight: inputMethod?62:48,
         paddingVertical: 9,
         paddingHorizontal: only ? 12 : compact ? 8 : 12,
@@ -223,7 +223,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
           backgroundColor: c.surface,
           borderColor: c.border,
           borderWidth: 1,
-          borderRadius: 14,
+          borderRadius: radius.control,
           padding: 13,
           minHeight: props.multiline ? 108 : 48,
           textAlignVertical: props.multiline ? 'top' : 'center',
@@ -248,7 +248,7 @@ export function State({
     <View
       accessibilityRole={error ? 'alert' : undefined}
       accessibilityLiveRegion="polite"
-      style={{ padding: 14, backgroundColor: error ? c.sand : c.sage, borderRadius: 14, gap: 8 }}
+      style={{ padding: 14, backgroundColor: error ? c.sand : c.sage, borderRadius: radius.control, gap: 8 }}
     >
       {busy && <ActivityIndicator color={c.green} />}
       <T color={error ? c.danger : c.green}>{text}</T>
