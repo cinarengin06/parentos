@@ -586,9 +586,9 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     <>
       <Line>
         <View style={{flex:1}}>
-          <T kind="title">{tr(day,{weekday:'long',day:'numeric',month:'long'})}</T>
+          <T kind="title">{familyName&&familyName.trim()!=='Ailem'?`Merhaba ${familyName.trim().replace(/\s+ailesi?$/i,'')} ailesi`:'Merhaba'}</T>
+          <T kind="small" color={c.muted}>{tr(day,{weekday:'long',day:'numeric',month:'long'})}</T>
         </View>
-        {bookReady&&icon('options-outline',()=>dialog('Ana sayfam'),'Ana sayfayı düzenle')}
         <View>
           {icon('notifications-outline',()=>dialog('Yaklaşan bildirimler'),'Bildirimler · '+near.length+' yaklaşan kayıt')}
           {!!near.length&&<View pointerEvents="none" style={{position:'absolute',right:0,top:0,minWidth:19,borderRadius:12,paddingHorizontal:4,backgroundColor:c.accent,alignItems:'center'}}><T kind="tiny" bold color={c.onAccent}>{near.length}</T></View>}
