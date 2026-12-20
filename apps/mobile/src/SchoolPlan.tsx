@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect,useState} from 'react';
 import {View} from 'react-native';
 import {Box, Btn, Field, Line, State, T, Segmented, useColors} from './Design';
 import {readOriginal, canReadNotice, type InputMode} from './readNotice';
@@ -8,19 +8,19 @@ import {dayLabel,offset} from '../../../packages/contracts/calendar';
 import type {Row} from '../../../packages/contracts/semantic';
 import {blank,iso,localDraft,parseLines,schoolDay,types,weekdays,type Book,type Student} from './school';
 
-export function SchoolEditor({book,students,initial,today,demo,save,mode='weekly'}:{
-  mode?:'weekly'|'academic';book:Book;students:Student[];initial:string|null;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
+export function SchoolEditor({book,students,initial,today,demo,save,mode='weekly',initialInput}:{
+  mode?:'weekly'|'academic';initialInput?:InputMode|'write';book:Book;students:Student[];initial:string|null;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
 }){
   const [id,pick]=useState(initial||students[0]?.id);
   const p=students.find(x=>x.id===id);
   if(!p)return <State text="Önce Aile bölümünden bir öğrenci ekle." />;
   return <>
     <Line wrap>{students.map(x=><Btn key={x.id} selected={x.id===id} label={x.display_name} on={()=>pick(x.id)}/>)}</Line>
-    <Editor key={id} {...{book,students,p,today,demo,save,mode}}/>
+    <Editor key={id} {...{book,students,p,today,demo,save,mode,initialInput}}/>
   </>;
 }
-function Editor({book,students,p,today,demo,save,mode}:{
-  mode:'weekly'|'academic';book:Book;students:Student[];p:Student;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
+function Editor({book,students,p,today,demo,save,mode,initialInput}:{
+  mode:'weekly'|'academic';initialInput?:InputMode|'write';book:Book;students:Student[];p:Student;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
 }){
   const s=book.schools[p.id]||blank(today);
   const [school,setSchool]=useState(s.school),[teacher,setTeacher]=useState(s.teacher),[section,setSection]=useState(s.section);
@@ -40,6 +40,11 @@ function Editor({book,students,p,today,demo,save,mode}:{
     }catch{fail('Belge okunamadı. Daha net bir görsel veya metin kullan.');}
     finally{work(false);message('');}
   }
+  useEffect(()=>{
+    if(!initialInput)return;
+    if(initialInput==='write')setWriting(true);
+    else void load(initialInput);
+  },[]);
   async function extract(text=raw){
     work(true);fail('');message('Gemini takvimi düzenliyor…');
     try{

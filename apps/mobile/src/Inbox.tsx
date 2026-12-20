@@ -12,6 +12,7 @@ import { retain } from './Archive';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable, Image, Platform, ScrollView } from 'react-native';
 import { Btn, Box, Line, Field, Sheet, State, T, ChoiceGrid, useColors } from './Design';
+import type {InputMode} from './readNotice';
 import {
   warmReader,
   canReadNotice,
@@ -51,7 +52,7 @@ type Draft = {
 type Props = {
   autoSave?:(items:Selection[])=>Promise<Row[]>;
   removeSaved?:(id:string)=>Promise<void>;
-  schoolImport?:(mode:'weekly'|'academic')=>void;
+  schoolImport?:(mode:'weekly'|'academic',input?:InputMode|'write')=>void;
   incoming?: string;
   clearIncoming: () => void;
   owner?: string;
@@ -332,11 +333,19 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
         <T kind="section">Ne eklemek istersin?</T>
         <ChoiceGrid items={[
           {label:'Ders programı',icon:'book-outline'},{label:'Akademik takvim',icon:'calendar-outline'},
-          {label:'Duyuru',icon:'megaphone-outline'},{label:'Sınav konuları',icon:'school-outline'},
+          {label:'Duyuru yükle',icon:'megaphone-outline'},{label:'Sınav konuları',icon:'school-outline'},
         ]} value={contentType} onChange={label=>{
-          if(label==='Ders programı'||label==='Akademik takvim'){schoolImport?.(label==='Ders programı'?'weekly':'academic');return;}
           setContentType(label);setWriting(false);
         }}/>
+        {!!contentType&&<Box>
+          <T kind="section">Nasıl eklemek istersin?</T>
+          <Line wrap>
+            <Btn icon="camera-outline" label="Kamera" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','camera'):start('camera')}/>
+            <Btn icon="images-outline" label="Fotoğraf galerisi" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','gallery'):start('gallery')}/>
+            <Btn icon="document-attach-outline" label="Dosyalar" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','file'):start('file')}/>
+            <Btn icon="create-outline" label="Yazarak" disabled={busy} on={()=>contentType==='Ders programı'||contentType==='Akademik takvim'?schoolImport?.(contentType==='Ders programı'?'weekly':'academic','write'):setWriting(true)}/>
+          </Line>
+        </Box>}
         {incoming && <Box>
           <T bold>Paylaşılan duyuru</T>
           <T>{incoming.slice(0,180)}{incoming.length > 180 ? '…' : ''}</T>
@@ -358,33 +367,11 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
             Yalnızca onayladığın kayıtlar{' '}
             {demo ? 'deneme planına' : 'aile planına'} eklenir.
           </T>
-          {canReadNotice() ? (
-            <>
-              <Line wrap><Btn
-                label="Dosya seç"
-                icon="document-attach-outline"
-                disabled={busy}
-                on={() => start('file')}
-              />
-                <Btn icon="camera-outline" label="Kamera" disabled={busy} on={() => start('camera')} />
-                <Btn icon="images-outline" label="Galeri" disabled={busy} on={() => start('gallery')} />
-                <Btn icon="create-outline" label="Yaz" disabled={busy} on={()=>setWriting(true)}/>
-              </Line>
-              <T kind="small" color={c.muted}>
-                PDF, PNG veya JPEG · En fazla 6 sayfa ve 10 MB
-              </T>
-            </>
-          ) : (
-            <><Btn label="Yaz" icon="create-outline" on={()=>setWriting(true)}/><T color={c.muted}>
-              Bu sürümde metin yapıştırabilirsin. Kamera ve dosya okuma için özel uygulama derlemesi
-              gerekir.
-            </T></>
-          )}
+          {contentType&&canReadNotice()&&<T kind="small" color={c.muted}>PDF, PNG veya JPEG · En fazla 6 sayfa ve 10 MB</T>}
         </Box>
         {status}
         {file.current && error && <Btn label="Yeniden dene" on={() => start()} />}
-        <T kind="section">Kim için?</T>
-        {students(student, pick)}
+        {profiles.length>1&&<><T kind="section">Kim için?</T>{students(student,pick)}</>}
         {(writing||!!input)&&<Field
           label="Duyuru metni"
           multiline

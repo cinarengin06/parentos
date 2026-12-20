@@ -197,6 +197,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const [incoming, pending] = useState<string>();
   const {mode,setMode}=useTheme();
   const [schoolMode,setSchoolMode]=useState<'weekly'|'academic'>('weekly');
+  const [schoolInput,setSchoolInput]=useState<import('./readNotice').InputMode|'write'>();
   const [inviteEmail,setInviteEmail]=useState('');
   const [inviteCode,setInviteCode]=useState('');
   const [canScroll,allowScroll]=useState(true);
@@ -946,7 +947,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     <View {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
       {tab === 2 && loaded ? (
         <Inbox
-          schoolImport={mode=>{setSchoolMode(mode);dialog(mode==='weekly'?'Ders programı':'Akademik takvim')}}
+          schoolImport={(mode,input)=>{setSchoolMode(mode);setSchoolInput(input);dialog(mode==='weekly'?'Ders programı':'Akademik takvim')}}
           incoming={incoming}
           clearIncoming={() => pending(undefined)}
           owner={owner}
@@ -1094,7 +1095,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               {tint===currentAvatar.tint&&<Glyph name="checkmark" color={c.onAccent}/>}
             </Pressable>)}</Line>
           </>:['Okul ve ders programı','Ders programı','Akademik takvim'].includes(sheet) ? (
-            <SchoolEditor mode={schoolMode} book={book} students={profiles} initial={active} today={today} demo={demo}
+            <SchoolEditor mode={schoolMode} initialInput={schoolInput} book={book} students={profiles} initial={active} today={today} demo={demo}
               save={async next=>{
                 if(!await persist(next))return false;
                 dialog('');say('Okul bilgileri takvime kaydedildi.');top();return true;
