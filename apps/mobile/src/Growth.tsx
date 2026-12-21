@@ -1,4 +1,5 @@
-import { useColors } from './Design';
+import {Glyph} from './Glyph';
+import { Segmented, T, useColors } from './Design';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
@@ -116,6 +117,17 @@ export function Growth({
   const working = useRef(false);
   const profile = journal.profiles.find((p) => p.id === child);
   const today = localDay();
+  const [period,setPeriod]=useState('30 gün');
+  const start=offset(today,1-({'7 gün':7,'30 gün':30,'1 yıl':365}[period]??30));
+  const completed=plans.filter(row=>
+    (row.child_id===child||(journal.profiles.length===1&&!row.child_id))&&
+    row.status==='completed'&&!!row.due_date&&row.due_date>=start&&row.due_date<=today);
+  const metrics=[
+    {title:'Ödev',icon:'book-outline',color:'#508EDD'},
+    {title:'Etkinlik',icon:'calendar-outline',color:'#2DAF99'},
+    {title:'Sınav',icon:'document-text-outline',color:'#9882DE'},
+  ].map(item=>({...item,count:completed.filter(row=>row.category===item.title).length}));
+  const total=metrics.reduce((sum,item)=>sum+item.count,0);
   const iso = asISO(date);
   const valid = !!iso && iso <= today && !!cleanNote(note) && note.length <= 280;
   async function run(action: () => Promise<void>) {
@@ -286,21 +298,29 @@ export function Growth({
       )}
       <Chip label="＋ Yeni gözlem" active disabled={busy} tap={() => open('academic')} />
       <View style={s.reportCard}>
-        <Text style={s.label}>Rapor</Text>
-        <Text style={s.body}>Tamamlanan planlar · Plan tarihine göre</Text>
-        {[{days:7,label:'Son 7 gün'},{days:30,label:'Son 30 gün'},{days:365,label:'Son 1 yıl'}].map((period) => {
-          const start=offset(today,1-period.days);
-          const completed=plans.filter((row)=>
-            (row.child_id===child||(journal.profiles.length===1&&!row.child_id))&&
-            row.status==='completed'&&!!row.due_date&&row.due_date>=start&&row.due_date<=today
-          );
-          return <View key={period.days} style={s.periodRow}>
-            <Text style={s.periodTitle}>{period.label}</Text>
-            <Text style={s.periodCounts}>
-              Ödev {completed.filter(row=>row.category==='Ödev').length} · Etkinlik {completed.filter(row=>row.category==='Etkinlik').length} · Sınav {completed.filter(row=>row.category==='Sınav').length}
-            </Text>
-          </View>;
-        })}
+        <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+          <Glyph name="stats-chart-outline" color={c.accent}/>
+          <T kind="section">Gelişim raporu</T>
+        </View>
+        <Segmented compact values={['7 gün','30 gün','1 yıl']} value={period} onChange={setPeriod}/>
+        <T kind="tiny" color={c.muted}>Plan tarihine göre · {dayLabel(start)} – {dayLabel(today)}</T>
+        <View style={{flexDirection:'row',gap:8,alignItems:'center'}}>
+          <T kind="title">{total}</T>
+          <T kind="small">{total?'ödev, etkinlik ve sınav tamamlandı':'Bu dönemde tamamlanan kayıt yok.'}</T>
+        </View>
+        {metrics.map(item=><View key={item.title} style={{flexDirection:'row',gap:10,alignItems:'center'}}>
+          <View style={{padding:8,borderRadius:12,backgroundColor:item.color+'22'}}>
+            <Glyph name={item.icon} color={c.night?c.inverse:item.color} size={19}/>
+          </View>
+          <View style={{flex:1,gap:5}}>
+            <View style={{flexDirection:'row',justifyContent:'space-between'}}>
+              <T kind="small">{item.title}</T><T bold>{item.count}</T>
+            </View>
+            <View accessible={false} style={{height:7,borderRadius:4,backgroundColor:c.sage}}>
+              <View style={{height:7,borderRadius:4,backgroundColor:item.color,width:total?`${100*item.count/total}%`:'0%'}}/>
+            </View>
+          </View>
+        </View>)}
       </View>
       <View style={{gap:8}}>
         <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
@@ -368,9 +388,6 @@ const styles = (c: ReturnType<typeof useColors>) =>
   StyleSheet.create({
     stack: { gap: 13 },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    periodRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
-    periodTitle: { minWidth: 78, color: c.ink, fontFamily: 'Nunito', fontSize: 15 },
-    periodCounts: { flex: 1, color: c.muted, fontFamily: 'Inter', fontSize: 13, lineHeight: 20 },
     chip: {
       paddingHorizontal: 14,
       paddingVertical: 12,

@@ -12,7 +12,7 @@ import {SchoolDays,importSchoolMaterial} from './SchoolPlan';
 import {emptyBook, schoolDay, type Book} from './school';
 import { Archive, loadBook, saveBook } from './Archive';
 import React, { useEffect, useState, useRef } from 'react';
-import { Image, View, Text, ScrollView, Pressable, AppState, Platform, RefreshControl } from 'react-native';
+import { Alert, Image, View, Text, ScrollView, Pressable, AppState, Platform, RefreshControl } from 'react-native';
 import { Btn, T, Box, State, Sheet, Line, Field, useColors, Segmented, glyphs } from './Design';
 import { Glyph } from './Glyph';
 import { Growth, sampleJournal, type Journal } from './Growth';
@@ -371,6 +371,26 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const week = familyWeek(scoped, today),
     plan = studyWeek(scoped, today, weekly ? week.next : today);
   const upcoming = open.filter(r=>!!r.due_date&&(r.end_date||r.due_date)>=today&&r.due_date<=offset(today,7)&&!onDay(r,day));
+  function confirmRemoval(description:string,remove:()=>Promise<void>){
+    Alert.alert('Takvimden silinsin mi?',description,[
+      {text:'Vazgeç',style:'cancel'},
+      {text:'Sil',style:'destructive',onPress:()=>void run(remove)},
+    ]);
+  }
+  function removeSchool(id:string,part:'lessons'|'events',index?:number){
+    const school=book.schools[id];
+    const title=index!==undefined?school.events[index].title:part==='lessons'?'Ders programının tamamı':'Akademik takvimin tamamı';
+    confirmRemoval(name(id)+' · '+title,async()=>{
+      const next=part==='lessons'?{...school,lessons:[]}:
+        {...school,events:school.events.filter((_,i)=>index!==undefined&&i!==index)};
+      if(!await persist({...book,schools:{...book.schools,[id]:next}})){
+        Alert.alert('Kayıt silinemedi','Lütfen tekrar dene.');
+        return;
+      }
+      dialog('');
+      say('Takvim güncellendi.');
+    });
+  }
   function toggle(r: Row) {
     if(lock.current)return;
     detail(undefined);
@@ -648,8 +668,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     const school=schoolDay(book,students,date);
     const events=showSchool?school.items.flatMap(({p,events})=>events
       .filter(e=>!compact||(!(e.from<=day&&day<=e.to)&&(date===start||date===e.from)))
-      .map(e=>({title:e.title,kind:e.kind,student:p.display_name}))):[];
-    if(showSchool&&school.h)events.unshift({title:school.h,kind:'Tatil',student:''});
+      .map(e=>({title:e.title,kind:e.kind,student:p.display_name,id:p.id,index:book.schools[p.id].events.indexOf(e)}))):[];
+    if(showSchool&&school.h)events.unshift({title:school.h,kind:'Tatil',student:'',id:'',index:-1});
     if(!records.length&&!events.length)return null;
     function row(title:string,type:string,subtitle:string,record?:Row){
       const color=eventColor(type);
@@ -666,7 +686,11 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       </Line>;
     }
     return <View key={date}>
-      {events.map((e,i)=><Pressable key={i} accessibilityRole="button" onPress={()=>calendar(date)}
+      {events.map((e,i)=><Pressable key={i} accessibilityRole="button" onPress={()=>e.id?Alert.alert(e.title,e.student+' · '+dayLabel(date),[
+          {text:'Günü aç',onPress:()=>calendar(date)},
+          {text:'Etkinliği sil',style:'destructive',onPress:()=>removeSchool(e.id,'events',e.index)},
+          {text:'Kapat',style:'cancel'},
+        ]):calendar(date)}
         style={{paddingVertical:9,borderBottomWidth:0.5,borderColor:c.border}}>
         {row(e.title,e.kind,students.length>1?e.student:'')}
       </Pressable>)}
@@ -718,6 +742,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         {profiles.length>1&&<Pressable accessibilityRole="button" onPress={()=>dialog('Öğrenci seç')} style={{maxWidth:'48%',minHeight:44,justifyContent:'center'}}>
           <Line><T bold>{name(active)||'Aile geneli'}</T><Glyph name="chevron-down" color={c.ink} size={16}/></Line>
         </Pressable>}
+        {students.some(p=>book.schools[p.id]?.events.length||book.schools[p.id]?.lessons.length)&&
+          icon('ellipsis-horizontal',()=>dialog('Takvimi yönet'),'Takvimi yönet')}
         {icon('options-outline',()=>dialog('Filtrele'),'Filtrele')}
       </Line>
       <Segmented compact values={['Gün','Hafta','Ay','Ajanda']} value={period} onChange={view}/>
@@ -772,6 +798,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         {showSchool&&<>
           <T kind="small">Akademik takvim · Önümüzdeki 30 gün</T>
           <SchoolDays lessonDate={day} book={book} students={students} start={today} count={30} agenda/>
+          {hasLessons&&<><T kind="section">Ders programı · {dayLabel(day)}</T>
+            <SchoolDays book={book} students={students} start={day} count={1} lessonsOnly/></>}
         </>}
         {list(byDate,'Bu seçimde başka plan kaydı yok.')}
       </>:<>
@@ -1040,7 +1068,18 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       </View>
       {!!sheet && (
         <Sheet title={sheet} close={() => dialog('')}>
-          {sheet==='Gizlilik politikası'?<Legal/>:sheet==='Destek'?<Legal support/>:sheet==='Hesabımı sil'&&owner?<DeleteAccount owner={owner}/>:sheet==='Yarışmalar'?<Competitions familyId={familyId} profiles={profiles} initial={active} demo={demo}
+          {sheet==='Takvimi yönet'?<>
+            {students.map(p=>{
+              const school=book.schools[p.id];
+              if(!school||(!school.lessons.length&&!school.events.length))return null;
+              return <View key={p.id} style={{gap:8}}>
+                <T bold>{p.display_name}</T>
+                {!!school.lessons.length&&<Btn icon="trash-outline" label="Ders programını sil" on={()=>removeSchool(p.id,'lessons')}/>}
+                {!!school.events.length&&<Btn icon="trash-outline" label="Akademik takvimi sil" on={()=>removeSchool(p.id,'events')}/>}
+                {school.events.map((e,i)=><Btn key={i} icon="trash-outline" label={dayLabel(e.from)+' · '+e.title} on={()=>removeSchool(p.id,'events',i)}/>)}
+              </View>;
+            })}
+          </>:sheet==='Gizlilik politikası'?<Legal/>:sheet==='Destek'?<Legal support/>:sheet==='Hesabımı sil'&&owner?<DeleteAccount owner={owner}/>:sheet==='Yarışmalar'?<Competitions familyId={familyId} profiles={profiles} initial={active} demo={demo}
             addToCalendar={async items=>{await store.save(items);const next=await store.list();show(next);if(!demo)void syncUpcoming(next).catch(()=>{});}}/>
           :sheet==='Yaklaşan bildirimler'?<>
             <T>Bugün ve yarın</T>
@@ -1246,6 +1285,14 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
             label={focus.status === 'completed' ? 'Geri al' : 'Tamamla'}
             on={() => toggle(focus)}
           />
+          <Btn label="Takvimden sil" icon="trash-outline" iconColor={c.danger} on={()=>confirmRemoval(focus.sanitized_text,async()=>{
+            await store.change(focus.id,'dismissed');
+            detail(undefined);
+            show(items=>items.filter(r=>r.id!==focus.id));
+            setAlarms(ids=>ids.filter(id=>id!==focus.id));
+            await load();
+            say('Kayıt takvimden silindi.');
+          })}/>
         </Sheet>
       )}
     </View>

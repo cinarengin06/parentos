@@ -190,7 +190,7 @@ export function SchoolDays({book,students,start,count,agenda=false,lessonDate=st
     const date=offset(start,i), {h,items}=schoolDay(book,students,date);
     if(agenda&&date!==lessonDate&&!h&&!items.some(x=>x.events.some(e=>e.from===date||date===start)))return null;
     if(lessonsOnly&&!items.some(x=>x.lessons.length))return null;
-    if(!lessonsOnly&&!h&&!items.some(x=>x.events.length||(date===lessonDate&&x.lessons.length)))return null;
+    if(!lessonsOnly&&!h&&!items.some(x=>x.events.length||(!agenda&&date===lessonDate&&x.lessons.length)))return null;
     if(lessonsOnly)return <View key={date} style={{gap:10}}>
       {items.filter(item=>item.lessons.length).map(({p,lessons})=><View key={p.id}>
         {students.length>1&&<T bold>{p.display_name}</T>}
@@ -216,7 +216,7 @@ export function SchoolDays({book,students,start,count,agenda=false,lessonDate=st
       {!lessonsOnly&&!!h&&<T color={c.danger} bold>{h}</T>}
       {items.map(({p,events,lessons})=><React.Fragment key={p.id}>
         {!lessonsOnly&&events.filter(e=>!agenda||date===start||e.from===date).map((e,j)=><T key={j} color={e.kind==='Tatil'?c.danger:c.ink}>{p.display_name} · {e.kind} · {e.title}{agenda&&e.to>date?' · '+dayLabel(e.to)+' sonuna kadar':''}</T>)}
-        {date===lessonDate&&lessons.length>0&&<><T bold>{p.display_name} · Ders programı · Her hafta</T>
+        {!agenda&&date===lessonDate&&lessons.length>0&&<><T bold>{p.display_name} · Ders programı · Her hafta</T>
           {lessons.map(l=><T key={l.time} kind="small">{l.time}   {l.title}</T>)}</>}
       </React.Fragment>)}
     </Box>;
