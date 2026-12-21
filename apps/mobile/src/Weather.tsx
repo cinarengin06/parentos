@@ -171,12 +171,13 @@ export function Weather(){
  const style=forecast?condition(forecast):null;
  const code=forecast?.code??-1;
  const snow=(code>=71&&code<=77)||code===85||code===86;
+ const banner=asset===require('../assets/ankara.png')&&(snow||forecast&&forecast.low<=0)?require('../assets/ankara-winter.png'):asset;
  const wet=(code>=51&&code<=67)||(code>=80&&code<=82)||code>=95;
  const fog=code===45||code===48;
  const sky=code>=95?'#243451':snow?'#BFD9F3':wet?'#365675':fog?'#B5BBC6':code>=2?'#71889F':'#FFBC60';
  return <>
-   <View style={{borderRadius:20,overflow:'hidden',minHeight:106,backgroundColor:style?.tone||'#284D68'}}>
-     <Image key={photo?.uri||String(asset)} source={asset??(photo?{uri:photo.uri}:require('../assets/school.jpg'))}
+   <View style={{borderRadius:20,overflow:'hidden',minHeight:118,backgroundColor:style?.tone||'#284D68'}}>
+     <Image key={photo?.uri||String(banner)} source={banner??(photo?{uri:photo.uri}:require('../assets/school.jpg'))}
        onError={()=>{if(photo)setScene(current=>current===photo?null:current)}}
        style={{position:'absolute',width:'100%',height:'100%',opacity:0.94}}/>
      <View pointerEvents="none" style={{position:'absolute',inset:0,backgroundColor:sky,opacity:snow||fog?0.52:wet?0.45:code>=2?0.26:0.08}}/>
@@ -184,18 +185,30 @@ export function Weather(){
      <View pointerEvents="none" style={{position:'absolute',inset:0,flexDirection:'row'}}>
        {Array.from({length:40},(_,i)=><View key={i} style={{flex:1,backgroundColor:'#092240',opacity:0.76*Math.min(1,(40-i)/22)}}/>)}
      </View>
-     <View style={{paddingHorizontal:14,paddingVertical:8,gap:2,width:'70%',flexGrow:1}}>
+     <View style={{paddingHorizontal:18,paddingVertical:12,gap:4,width:'72%',flexGrow:1,justifyContent:'center'}}>
        <Line>
          <Pressable accessibilityRole="button" accessibilityLabel="Hava durumu konumunu değiştir" onPress={()=>open(true)} style={{flex:1,minHeight:30,justifyContent:'center'}}>
-           <T color="#FFF4E6" kind="small" bold>{place?.name==='Bulunduğun konum'?'Konum seç':place?.name||'Bugünün havası'}</T>
+           <Line wrap>
+             <T color="#FFFFFF" kind="section">{place?.name==='Bulunduğun konum'?'Konum seç':place?.name.split(',')[0]||'Bugünün havası'}</T>
+             {forecast&&<T kind="title" color="#FFFFFF">{Math.round(forecast.temperature)}°</T>}
+           </Line>
          </Pressable>
        </Line>
-       {forecast&&style?<><Line><Glyph name={style.icon} size={24} color="#FFD166"/><T kind="section" color="#FFFFFF">{Math.round(forecast.temperature)}°</T><View style={{flex:1}}><T color="#FFFFFF" bold>{style.name}</T><T color="#E1EBF5" kind="tiny">{Math.round(forecast.low)}° / {Math.round(forecast.high)}° · Yağış %{Math.round(forecast.rain)}</T></View></Line>
-         <T color="#FFFFFF" kind="tiny">{style.note}</T>
+       {forecast&&style?<><Line>
+         <Glyph name={style.icon} size={24} color="#FFFFFF"/>
+         <View style={{flex:1}}>
+           <T color="#FFFFFF" bold>{style.name}</T>
+           <T color="#FFFFFF" kind="tiny">{Math.round(forecast.low)}° / {Math.round(forecast.high)}° · Yağış %{Math.round(forecast.rain)}</T>
+         </View>
+       </Line>
        </>:<><T color="#FFFFFF" bold>{place?(error?'Hava durumu alınamadı':'Hava durumu yükleniyor…'):'Okula çıkmadan hava durumuna göz at.'}</T>
        {!place&&<Pressable accessibilityRole="button" onPress={()=>open(true)} style={{minHeight:32,justifyContent:'center'}}><T color="#FFD166" bold>Konum veya şehir seç →</T></Pressable>}</>}
      </View>
    </View>
+   {style&&<Line>
+     <Glyph name={wet?'umbrella-outline':style.icon==='snow-outline'?'shirt-outline':'bulb-outline'} size={21} color={c.night?c.sunshine:'#CD680B'}/>
+     <T kind="small">{style.note}</T>
+   </Line>}
    {sheet&&<Sheet title="Hava durumu" close={()=>open(false)}>
      <T kind="small">Yaklaşık konumun hava tahmini almak için hava servisiyle paylaşılır. Şehir görseli için gerektiğinde il adı Wikipedia’ya gönderilir. Görsel Wikimedia Commons’tan alınır.</T>
      <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL('https://open-meteo.com/').catch(()=>{})}><T kind="tiny" color={c.muted}>Hava verisi: Open-Meteo</T></Pressable>

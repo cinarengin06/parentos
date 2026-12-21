@@ -19,7 +19,7 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 },
 const colors = tokens.colors;
 export const light = {
   night:false, ocean:'#385F83', lemon:'#FFE6A9', active:'#B63830', dayTile:'#FFF4E6', peachPanel:'#FFDBBD', onAccent:'#0F2B4C', holiday:'#FFE2DB', bg:colors.background, surface:colors.surface, ink:colors.primary, green:colors.primary,
-  muted:'#52647A', sage:colors.muted, border:'#C6D6DF', accent:colors.accent,
+  muted:'#52647A', sage:colors.muted, border:'#E3E6EB', accent:colors.accent,
   gold:'#91421F', sand:'#FFE6CF', danger:'#A12827', hero:'#385F83',
   white:'#FFFFFF', inverse:'#FFF4E6', secondary:colors.peach, sunshine:colors.sunshine
 };
@@ -62,7 +62,7 @@ export const glyphs: Record<string, string> = {
   Proje: 'layers-outline',
   Hatırlatma: 'alarm-outline',
 };
-const scale = { title: 29, section: 21, body: 16, small: 14, tiny: 12 };
+const scale = { title: 25, section: 19, body: 16, small: 14, tiny: 12 };
 export function T({
   children,
   kind = 'body',
@@ -83,7 +83,7 @@ export function T({
         fontSize: scale[kind],
         lineHeight: Math.round(scale[kind] * 1.35),
         color: color || c.ink,
-        fontFamily: heading ? 'Nunito' : bold ? 'InterBold' : 'Inter',
+        fontFamily: heading ? tokens.fonts.heading : bold ? 'InterBold' : 'Inter',
         letterSpacing: heading ? -0.45 : 0,
         flexShrink: 1,
       }}
@@ -95,7 +95,7 @@ export function T({
 export function Box({ children, tone = 'surface' }: { children: ReactNode; tone?: keyof typeof light }) {
   const c = useColors();
   return (
-    <View style={{ backgroundColor: c[tone], gap: 10, padding: space.lg, borderRadius: radius.card, shadowColor:c.ink, shadowOpacity:c.night?0:0.10, shadowRadius:10, shadowOffset:{width:0,height:4}, elevation:c.night?0:1 }}>
+    <View style={{ backgroundColor: c[tone], gap: 10, padding: space.lg, borderRadius: radius.card, shadowColor:c.ink, shadowOpacity:c.night?0:0.05, shadowRadius:7, shadowOffset:{width:0,height:4}, elevation:c.night?0:1 }}>
       {children}
     </View>
   );
@@ -150,7 +150,7 @@ export function ChoiceGrid({items,value,onChange}:{items:{label:string;icon:stri
  return <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
  {items.map(item=><Pressable key={item.label} accessibilityRole="button" accessibilityState={{selected:item.label===value}}
    onPress={()=>onChange(item.label)} style={({pressed})=>({flexBasis:'47%',flexGrow:1,paddingHorizontal:12,paddingVertical:10,gap:7,minHeight:58,
-     flexDirection:'row',alignItems:'center',borderRadius:radius.control,backgroundColor:item.label===value?c.sand:c.sage,borderWidth:item.label===value?1.5:0,borderColor:item.label===value?c.accent:c.border,opacity:pressed?0.7:1})}>
+     flexDirection:'row',alignItems:'center',borderRadius:radius.control,backgroundColor:item.label===value?c.sand:c.surface,borderWidth:item.label===value?1.5:1,borderColor:item.label===value?c.accent:c.border,opacity:pressed?0.7:1})}>
    <View style={{padding:6,borderRadius:11,backgroundColor:c.surface}}><Glyph name={item.icon} color={item.color||c.ink} size={19}/></View><T kind="small" bold>{item.label}</T>
  </Pressable>)}
  </View>;

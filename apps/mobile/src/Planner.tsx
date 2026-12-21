@@ -456,7 +456,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         onPress={on}
         style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
       >
-        <Glyph name={name} color={name==='notifications-outline'?c.inverse:c.green} />
+        <Glyph name={name} color={c.ink} />
       </Pressable>
     );
   }
@@ -552,27 +552,15 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               onPress={() => setDay(d)}
               style={{
                 flex: 1,
-                minHeight: 62,
-                paddingVertical: 7,
-                borderRadius: 13,
-                alignItems: 'center',
-                backgroundColor: selected ? c.accent : closed ? c.holiday : c.dayTile,
+                minHeight: 62, alignItems:'center',
               }}
             >
-              <T kind="tiny" color={selected ? c.onAccent : c.muted}>
-                {tr(d, { weekday: 'short' })}
-              </T>
-              <T bold color={selected ? c.onAccent : c.ink}>
-                {Number(d.slice(-2))}
-              </T>
-              <View
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: closed ? (selected?c.onAccent:c.danger) : mark ? (selected ? c.onAccent : c.gold) : 'transparent',
-                }}
-              />
+              <T kind="tiny" color={closed?c.danger:c.muted}>{tr(d,{weekday:'short'})}</T>
+              <View style={{width:38,maxWidth:'100%',minHeight:38,borderRadius:24,alignItems:'center',justifyContent:'center',
+                backgroundColor:selected?c.accent:closed?c.holiday:'transparent'}}>
+                <T bold color={selected?c.white:c.ink}>{Number(d.slice(-2))}</T>
+              </View>
+              <View style={{width:4,height:4,borderRadius:2,backgroundColor:mark&&!selected?c.active:'transparent'}}/>
             </Pressable>
           );
         })}
@@ -584,14 +572,13 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   );
   const selectedSchoolDay=schoolDay(book,students,day);
   const hasLessons=selectedSchoolDay.items.some(item=>item.lessons.length>0);
+  const daily=open.filter(r=>onDay(r,day)).sort((a,b)=>(a.details?.time||'99').localeCompare(b.details?.time||'99'));
   const todayView = (
     <>
-      <View style={{backgroundColor:c.ocean,marginHorizontal:-18,marginTop:-8,paddingHorizontal:16,
-        paddingTop:14,paddingBottom:16,gap:10,borderBottomLeftRadius:34,borderBottomRightRadius:34}}>
       <Line>
         <View style={{flex:1}}>
-          <T kind="title" color={c.inverse}>{familyName&&familyName.trim()!=='Ailem'?`Merhaba ${familyName.trim().replace(/\s+ailesi?$/i,'')} ailesi`:'Merhaba'}</T>
-          <T kind="small" color={c.inverse}>{tr(day,{weekday:'long',day:'numeric',month:'long'})}</T>
+          <T kind="title">{familyName&&familyName.trim()!=='Ailem'?`Merhaba ${familyName.trim().replace(/\s+ailesi?$/i,'')} ailesi`:'Merhaba'}</T>
+          <T kind="small" color={c.muted}>{tr(day,{weekday:'long',day:'numeric',month:'long'})}</T>
         </View>
         <View>
           {icon('notifications-outline',()=>dialog('Yaklaşan bildirimler'),'Bildirimler · '+near.length+' yaklaşan kayıt')}
@@ -599,36 +586,28 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         </View>
       </Line>
       <Weather/>
-      </View>
-      <View style={{gap:10}}>
+      <View style={{gap:10,marginTop:12}}>
         <Line>
           <View style={{flex:1}}><T kind="section">Önümüzdeki 7 gün</T></View>
           {profiles.length===1?<T kind="small" bold>{profiles[0].display_name}</T>:studentButton}
         </Line>
         {strip(today)}
       </View>
-      {enabled(0)&&<View style={{backgroundColor:c.peachPanel,borderRadius:22}}>
-        <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:16,paddingVertical:5}}>
-          <View style={{flex:1}}>
-        {heading('Günün planı','Tümü →',()=>{
-          go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');
-        })}
-          </View>
-          <View style={{backgroundColor:c.surface,borderRadius:11,padding:6,transform:[{rotate:'10deg'}]}}>
-            <Glyph name="calendar-outline" size={28} color={c.active}/>
-          </View>
-        </View>
-        <View style={{backgroundColor:c.surface,borderRadius:21,minHeight:58,justifyContent:'center'}}>
-        {list(open.filter(r=>onDay(r,day)).sort((a,b)=>(a.details?.time||'99').localeCompare(b.details?.time||'99')),'Bu gün için planlanmış iş yok.','daily')}
-        </View>
-      </View>}
-      <>
-        {heading('Yaklaşanlar','Tümü →',()=>{go(1);view('Ajanda');setDay(today);category('');status('Bekleyen');})}
-        <T kind="tiny" color={c.muted}>{dayLabel(today)} – {dayLabel(offset(today,7))}</T>
-        {list(upcoming,'Önümüzdeki 7 günde başka plan yok.','next')}
-      </>
+      {enabled(0)&&daily.length>0&&<>
+        {heading('Günün planı','Tümü ›',()=>{go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');})}
+        {list(daily,undefined,'daily')}
+      </>}
+      {upcoming.length>0&&<>
+        {heading('Yaklaşanlar','Tümü ›',()=>{go(1);view('Ajanda');setDay(today);category('');status('Bekleyen');})}
+        {list(upcoming,undefined,'next')}
+      </>}
+      {!daily.length&&!upcoming.length&&day===today&&<Line>
+        <Glyph name="checkmark-circle-outline" size={24} color="#42BAA5"/>
+        <T kind="small">Bugün ve önümüzdeki 7 gün için plan yok.</T>
+      </Line>}
+      {enabled(0)&&!daily.length&&(day!==today||upcoming.length>0)&&<T kind="small" color={c.muted}>Seçili gün için plan yok.</T>}
       {enabled(1)&&<>
-      {heading('Ders programı', 'Takvime git →', () => calendar(day))}
+      {heading('Ders programı', 'Takvim ›', () => calendar(day))}
       {bookReady&&hasLessons
         ? <SchoolDays lessonDate={day} book={book} students={students} start={day} count={1} lessonsOnly/>
         : <T kind="small" color={c.muted}>{bookReady?'Bu gün için ders programı yok.':'Ders programı yükleniyor…'}</T>}
@@ -967,8 +946,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <View
         style={{
           flexDirection: 'row',
-          backgroundColor: c.ocean,
-          paddingVertical: 5,
+          backgroundColor: c.bg,
+          paddingVertical: 2,
           borderTopWidth: 1,
           borderColor: c.border,
         }}
@@ -990,8 +969,10 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <Glyph name={icons[i]} color={tab === i ? c.accent : c.inverse} size={24} />
-            <T kind="tiny" bold={tab === i} color={tab === i ? c.secondary : c.inverse}>
+            <View style={{width:27,height:27,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:i===2?c.accent:'transparent'}}>
+              <Glyph name={i===2?'add':icons[i]} color={i===2?c.white:tab===i?c.accent:c.ink} size={22}/>
+            </View>
+            <T kind="tiny" bold={tab === i} color={tab===i?c.active:c.ink}>
               {label}
             </T>
           </Pressable>

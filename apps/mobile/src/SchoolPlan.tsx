@@ -191,19 +191,26 @@ export function SchoolDays({book,students,start,count,agenda=false,lessonDate=st
     if(agenda&&date!==lessonDate&&!h&&!items.some(x=>x.events.some(e=>e.from===date||date===start)))return null;
     if(lessonsOnly&&!items.some(x=>x.lessons.length))return null;
     if(!lessonsOnly&&!h&&!items.some(x=>x.events.length||(date===lessonDate&&x.lessons.length)))return null;
-    if(lessonsOnly)return <Box key={date}>
-      {items.filter(item=>item.lessons.length).map(({p,lessons})=><View key={p.id} style={{gap:6}}>
+    if(lessonsOnly)return <View key={date} style={{gap:10}}>
+      {items.filter(item=>item.lessons.length).map(({p,lessons})=><View key={p.id}>
         {students.length>1&&<T bold>{p.display_name}</T>}
-        <Line wrap>{lessons.map((lesson,index)=><View key={lesson.time+'-'+index}
-          style={{backgroundColor:[c.sand,c.lemon,c.sage][index%3],borderRadius:14,paddingHorizontal:12,paddingVertical:7,maxWidth:'100%'}}>
-          <Line>
-            <Glyph name={lessonIcon(lesson.title)} size={18} color={(c.night?[c.secondary,c.sunshine,'#A5E2FF']:['#B83B32','#845417','#215E91'])[index%3]}/>
-            <T bold kind="small">{lesson.title}</T>
-          </Line>
-          <T kind="tiny">{lesson.time}</T>
-        </View>)}</Line>
+        {lessons.map((lesson,index)=>{
+          const icon=lessonIcon(lesson.title);
+          const tone=icon==='color-palette'?1:icon==='calculator'?2:icon==='flask'?3:0;
+          const title=lesson.title.trim();
+          const label=title===title.toLocaleUpperCase('tr-TR')&&title.length>4
+            ?title.slice(0,1)+title.slice(1).toLocaleLowerCase('tr-TR'):title;
+          return <View key={lesson.time+'-'+index} style={{flexDirection:'row',alignItems:'center',gap:12,
+            paddingVertical:6,minHeight:45,borderTopWidth:index?0.5:0,borderColor:c.border}}>
+            <View style={{minWidth:50,maxWidth:'32%'}}><T kind="small" color={c.muted}>{lesson.time}</T></View>
+            <View style={{padding:7,borderRadius:11,backgroundColor:c.night?c.sage:['#E5F0FA','#FDEEE2','#E0F5F1','#ECECFB'][tone]}}>
+              <Glyph name={icon+'-outline'} size={19} color={c.night?c.inverse:['#396B98','#B95622','#138977','#575BA0'][tone]}/>
+            </View>
+            <T>{label}</T>
+          </View>;
+        })}
       </View>)}
-    </Box>;
+    </View>;
     return <Box key={date}>
       <T bold>{weekdays[(new Date(date).getUTCDay()+6)%7]} · {dayLabel(date)}</T>
       {!lessonsOnly&&!!h&&<T color={c.danger} bold>{h}</T>}

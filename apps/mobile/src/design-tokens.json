@@ -1,17 +1,17 @@
 {
   "colors": {
-    "primary": "#0F2B4C",
+    "primary": "#172846",
     "accent": "#FF6F61",
     "peach": "#FFB27D",
     "sunshine": "#FFD166",
-    "background": "#DCEBF6",
-    "muted": "#C9DFF1",
-    "surface": "#FFF5E8",
-    "text": "#0F2B4C",
-    "actionText": "#0F2B4C"
+    "background": "#FFFCFA",
+    "muted": "#EBF3FB",
+    "surface": "#FFFFFF",
+    "text": "#172846",
+    "actionText": "#172846"
   },
   "fonts": {
-    "heading": "Nunito",
+    "heading": "InterBold",
     "body": "Inter"
   },
   "spacing": [
@@ -25,8 +25,8 @@
     40
   ],
   "radius": {
-    "card": 22,
-    "button": 16
+    "card": 16,
+    "button": 13
   },
   "minTouchTarget": 48
 }
