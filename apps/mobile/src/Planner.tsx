@@ -593,19 +593,12 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         </Line>
         {strip(today)}
       </View>
-      {enabled(0)&&daily.length>0&&<>
-        {heading('Günün planı','Tümü ›',()=>{go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');})}
-        {list(daily,undefined,'daily')}
+      {enabled(0)&&<>
+        {heading(day===today?'Bugünün planı':'Seçili günün planı','Tümü ›',()=>{go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');})}
+        {daily.length ? list(daily,undefined,'daily') : <T kind="small" color={c.muted}>{day===today?'Bugün için plan yok.':'Seçili gün için plan yok.'}</T>}
       </>}
-      {upcoming.length>0&&<>
-        {heading('Yaklaşanlar','Tümü ›',()=>{go(1);view('Ajanda');setDay(today);category('');status('Bekleyen');})}
-        {list(upcoming,undefined,'next')}
-      </>}
-      {!daily.length&&!upcoming.length&&day===today&&<Line>
-        <Glyph name="checkmark-circle-outline" size={24} color="#42BAA5"/>
-        <T kind="small">Bugün ve önümüzdeki 7 gün için plan yok.</T>
-      </Line>}
-      {enabled(0)&&!daily.length&&(day!==today||upcoming.length>0)&&<T kind="small" color={c.muted}>Seçili gün için plan yok.</T>}
+      {heading('Yaklaşanlar','Tümü ›',()=>{go(1);view('Ajanda');setDay(today);category('');status('Bekleyen');})}
+      {upcoming.length ? list(upcoming,undefined,'next') : <T kind="small" color={c.muted}>Önümüzdeki 7 günde başka plan yok.</T>}
       {enabled(1)&&<>
       {heading('Ders programı', 'Takvim ›', () => calendar(day))}
       {bookReady&&hasLessons
