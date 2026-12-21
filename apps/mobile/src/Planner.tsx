@@ -180,7 +180,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const [now, tick] = useState(Date.now),
     today = new Date(now + 10800000).toISOString().slice(0, 10);
   const [day, setDay] = useState(today),
-    [period, view] = useState('Ay'),
+    [period, view] = useState('Hafta'),
+    [collapsedDate,collapseDate] = useState(''),
     [filter, status] = useState('Bekleyen'),
     [kind, category] = useState('');
   const [sheet, dialog] = useState(''),
@@ -534,7 +535,14 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <View style={{paddingHorizontal:panel==='daily'?14:0}}><T color={c.muted}>{empty}</T></View>
     );
   }
-  function strip(start: string) {
+  function eventColor(category:string){
+    if(category==='Sınav')return '#897BFF';
+    if(category==='Ödev')return '#38B992';
+    if(category==='Tatil')return c.accent;
+    if(category==='Toplantı'||category==='Etkinlik')return '#FA8155';
+    return '#588BD1';
+  }
+  function strip(start: string, records:Row[]=open, includeSchool=true) {
     return (
       <View style={{ flexDirection: 'row', gap: 3 }}>
         {Array.from({ length: 7 }, (_, i) => {
@@ -542,7 +550,9 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
             selected = day === d,
             school = schoolDay(book,students,d),
             closed = school.h || school.items.some(x=>x.events.some(e=>e.kind==='Tatil')),
-            mark = open.some((r) => onDay(r, d)) || school.items.some(x=>x.events.length);
+            marks = new Set(records.filter(r=>onDay(r,d)).map(r=>eventColor(r.category)));
+          if(includeSchool)school.items.forEach(x=>x.events.forEach(e=>marks.add(eventColor(e.kind))));
+          const mark=marks.size>0;
           return (
             <Pressable
               key={d}
@@ -560,7 +570,9 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                 backgroundColor:selected?c.accent:closed?c.holiday:'transparent'}}>
                 <T bold color={selected?c.white:c.ink}>{Number(d.slice(-2))}</T>
               </View>
-              <View style={{width:4,height:4,borderRadius:2,backgroundColor:mark&&!selected?c.active:'transparent'}}/>
+              <View style={{flexDirection:'row',gap:3,height:7}}>
+                {!selected&&Array.from(marks).slice(0,3).map(color=><View key={color} style={{width:6,height:6,borderRadius:3,backgroundColor:color}}/>)}
+              </View>
             </Pressable>
           );
         })}
@@ -629,6 +641,44 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         (r.end_date || r.due_date) >= start) ||
       onDay(r, day),
   );
+  const showSchool=!kind&&filter==='Bekleyen';
+  function calendarRows(date:string,compact=false){
+    const records=byDate.filter(r=>onDay(r,date)&&(!compact||(!onDay(r,day)&&(r.due_date===date||date===start))))
+      .sort((a,b)=>(a.details?.time||'99').localeCompare(b.details?.time||'99'));
+    const school=schoolDay(book,students,date);
+    const events=showSchool?school.items.flatMap(({p,events})=>events
+      .filter(e=>!compact||(!(e.from<=day&&day<=e.to)&&(date===start||date===e.from)))
+      .map(e=>({title:e.title,kind:e.kind,student:p.display_name}))):[];
+    if(showSchool&&school.h)events.unshift({title:school.h,kind:'Tatil',student:''});
+    if(!records.length&&!events.length)return null;
+    function row(title:string,type:string,subtitle:string,record?:Row){
+      const color=eventColor(type);
+      return <Line>
+        <View style={{width:56}}><T kind="small" color={c.muted}>{compact?tr(date,{day:'numeric',month:'short'}):record?.details?.time||'Tüm gün'}</T></View>
+        <View style={{padding:7,borderRadius:11,backgroundColor:color+'20'}}>
+          <Glyph name={type==='Sınav'?'document-text-outline':glyphs[type]||'calendar-outline'} size={19} color={c.night?c.inverse:color}/>
+        </View>
+        <View style={{flex:1}}>
+          <T>{title}</T>
+          {!!subtitle&&<T kind="tiny" color={c.muted}>{subtitle}</T>}
+        </View>
+        <Glyph name="chevron-forward" color={c.muted} size={17}/>
+      </Line>;
+    }
+    return <View key={date}>
+      {events.map((e,i)=><Pressable key={i} accessibilityRole="button" onPress={()=>calendar(date)}
+        style={{paddingVertical:9,borderBottomWidth:0.5,borderColor:c.border}}>
+        {row(e.title,e.kind,students.length>1?e.student:'')}
+      </Pressable>)}
+      {records.map(r=><Pressable key={r.id} accessibilityRole="button" onPress={()=>detail(r)}
+        style={{paddingVertical:9,borderBottomWidth:0.5,borderColor:c.border}}>
+        {row(r.sanitized_text,r.category,[compact&&r.details?.time,students.length>1&&name(r.child_id),r.details?.amount,overdue(r)&&r.status==='confirmed'&&'Gecikti'].filter(Boolean).join(' · '),r)}
+      </Pressable>)}
+    </View>;
+  }
+  const weekDates=tab===1&&period==='Hafta'?Array.from({length:7},(_,i)=>offset(start,i)):[];
+  const remainingDays=weekDates.filter(d=>d>day).map(d=>calendarRows(d,true)).filter(Boolean);
+  const earlierDays=weekDates.filter(d=>d<day).map(d=>calendarRows(d,true)).filter(Boolean);
   const study = plan.items.length > 0 && (
     <Btn label="Haftalık çalışma planı öner" on={() => prep(plan.items, active, plan.deferred)} />
   );
@@ -663,20 +713,14 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     <>
       <Line>
         <View style={{ flex: 1 }}>
-          <T kind="title">{kind==='Ödeme'?'Ödemeler':kind==='Ödev'?'Ödevler':'Aile takvimi'}</T>
+          <T kind="title">Takvim</T>
         </View>
-        {profiles.length>1&&studentButton}
-        {icon(
-          'add-circle',
-          () => {
-            create(true);
-            edit([{ title: '', date: day, category: categories.find(k=>k===kind) || 'Hatırlatma', child_id: active }]);
-            top();
-          },
-          'Görev ekle',
-        )}
+        {profiles.length>1&&<Pressable accessibilityRole="button" onPress={()=>dialog('Öğrenci seç')} style={{maxWidth:'48%',minHeight:44,justifyContent:'center'}}>
+          <Line><T bold>{name(active)||'Aile geneli'}</T><Glyph name="chevron-down" color={c.ink} size={16}/></Line>
+        </Pressable>}
+        {icon('options-outline',()=>dialog('Filtrele'),'Filtrele')}
       </Line>
-      <Segmented values={['Gün','Hafta','Ay','Ajanda']} value={period} onChange={view}/>
+      <Segmented compact values={['Gün','Hafta','Ay','Ajanda']} value={period} onChange={view}/>
       {!!kind && <Line wrap>{['Bekleyen','Tamamlanan'].map(k=><Btn key={k} selected={filter===k} label={k} on={()=>{status(k);view('Ajanda')}}/>)}</Line>}
       {period === 'Ay' ? (
         <MonthView
@@ -694,25 +738,27 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         period !== 'Ajanda' && (
           <>
             <Line>
+              <View style={{flex:1}}><T bold>{tr(day,{month:'long',year:'numeric'})}</T></View>
+              <Btn compact label="Bugün" on={()=>setDay(today)}/>
               {icon('chevron-back', () => setDay(offset(day, period === 'Gün' ? -1 : -7)), 'Önceki')}
-              <View style={{ flex: 1 }}>
-                <Btn compact label="Bugün" on={() => setDay(today)} />
-              </View>
               {icon('chevron-forward', () => setDay(offset(day, period === 'Gün' ? 1 : 7)), 'Sonraki')}
             </Line>
-            {strip(start)}
+            {strip(start,visible,showSchool)}
           </>
         )
       )}
-      {heading(
-        period === 'Ajanda'
-          ? 'Ajanda'
-          : period === 'Hafta'
-            ? dayLabel(start) + ' haftası'
-            : dayLabel(day),
-        'Filtrele',
-        () => dialog('Filtrele'),
-      )}
+      <View style={{borderTopWidth:0.5,borderColor:c.border,paddingTop:5}}>
+        <Line>
+          <View style={{flex:1}}><T kind="section">{period==='Ajanda'?'Ajanda':tr(day,{day:'numeric',month:'long',weekday:'long'})}</T></View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Seçili güne görev ekle" onPress={() => {
+            create(true);
+            edit([{ title: '', date: day, category: categories.find(k=>k===kind) || 'Hatırlatma', child_id: active }]);
+            top();
+          }} style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}}>
+            <Glyph name="add" size={28} color={c.accent}/>
+          </Pressable>
+        </Line>
+      </View>
       {(kind || filter !== 'Bekleyen') && (
         <Btn
           label={[filter, kind, 'Temizle'].filter(Boolean).join(' · ')}
@@ -722,12 +768,32 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           }}
         />
       )}
-      {!kind&&filter==='Bekleyen'&&<>
-        {period==='Ajanda'&&<T kind="small">Okul takvimi · Önümüzdeki 30 gün</T>}
-        <SchoolDays lessonDate={day||today} book={book} students={students} start={period==='Hafta'?start:period==='Ajanda'?today:day}
-          count={period==='Hafta'?7:period==='Ajanda'?30:1} agenda={period==='Ajanda'}/>
+      {period==='Ajanda'?<>
+        {showSchool&&<>
+          <T kind="small">Akademik takvim · Önümüzdeki 30 gün</T>
+          <SchoolDays lessonDate={day} book={book} students={students} start={today} count={30} agenda/>
+        </>}
+        {list(byDate,'Bu seçimde başka plan kaydı yok.')}
+      </>:<>
+        {calendarRows(day)??<T kind="small" color={c.muted}>Bu gün için plan yok.</T>}
+        {showSchool&&hasLessons&&<>
+          <Pressable accessibilityRole="button" accessibilityState={{expanded:collapsedDate!==day}}
+            onPress={()=>collapseDate(collapsedDate===day?'':day)}
+            style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:44}}>
+            <T kind="section">Ders programı</T>
+            <Glyph name={collapsedDate===day?'chevron-down':'chevron-up'} color={c.ink}/>
+          </Pressable>
+          {collapsedDate!==day&&<SchoolDays book={book} students={students} start={day} count={1} lessonsOnly/>}
+        </>}
+        {!!remainingDays.length&&<>
+          <T kind="section">Haftanın devamı</T>
+          {remainingDays}
+        </>}
+        {!!earlierDays.length&&<>
+          <T kind="section">Haftanın önceki günleri</T>
+          {earlierDays}
+        </>}
       </>}
-      {list(byDate,'Bu seçimde başka plan kaydı yok.')}
       <Btn
         label="Haftalık özet ve gelecek hafta"
         on={() => {

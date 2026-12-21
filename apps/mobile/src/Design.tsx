@@ -136,11 +136,11 @@ const actions:Record<string,{text:string;icon?:string;only?:boolean}>={
  'Düzenlemeyi bitir':{text:'Bitti',icon:'checkmark'},
  'Düzenle':{text:'Düzenle',icon:'create-outline',only:true},
 };
-export function Segmented({values,value,onChange}:{values:string[];value:string;onChange:(v:string)=>void}){
+export function Segmented({values,value,onChange,compact=false}:{compact?:boolean;values:string[];value:string;onChange:(v:string)=>void}){
  const c=useColors();
- return <View style={{flexDirection:'row',padding:4,borderRadius:16,backgroundColor:c.sage}}>
+ return <View style={{flexDirection:'row',padding:compact?3:4,borderRadius:compact?12:16,backgroundColor:compact&&!c.night?'#F0EEF0':c.sage}}>
    {values.map(v=><Pressable key={v} accessibilityRole="tab" accessibilityState={{selected:v===value}}
-     onPress={()=>onChange(v)} style={{flex:1,minHeight:48,paddingHorizontal:4,borderRadius:12,alignItems:'center',justifyContent:'center',backgroundColor:v===value?c.surface:'transparent'}}>
+     onPress={()=>onChange(v)} style={{flex:1,minHeight:compact?38:48,paddingHorizontal:4,borderRadius:compact?10:12,shadowColor:c.ink,shadowOpacity:compact&&v===value?0.12:0,shadowRadius:3,shadowOffset:{width:0,height:1},alignItems:'center',justifyContent:'center',backgroundColor:v===value?c.surface:'transparent'}}>
      <T kind="small" bold={v===value}>{v}</T>
    </Pressable>)}
  </View>;
