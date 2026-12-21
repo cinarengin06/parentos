@@ -24,21 +24,21 @@ export const light = {
   white:'#FFFFFF', inverse:'#FFF4E6', secondary:colors.peach, sunshine:colors.sunshine
 };
 export const dark:typeof light = {
-  ...light, night:true, ocean:'#183654', lemon:'#574422', active:'#FF978C', dayTile:'#21334A', peachPanel:'#583929', bg:'#0C192B', surface:'#152940', ink:'#FFF6E9', green:'#FFF6E9',
-  muted:'#B9C9DC', sage:'#233D58', border:'#354C65', gold:'#FFC291', sand:'#503427',
+  ...light, night:true, ocean:'#315679', lemon:'#445678', active:'#FF978C', dayTile:'#304E6C', peachPanel:'#416387', bg:'#1C354F', surface:'#284663', ink:'#FFF6E9', green:'#FFF6E9',
+  muted:'#B9C9DC', sage:'#365878', border:'#496A89', gold:'#FFC291', sand:'#3B5274',
   danger:'#FFABA2', hero:'#315784', holiday:'#572F3A',
 };
 export type Mode='Sistem'|'Açık'|'Koyu';
-const Theme=React.createContext({colors:light,mode:'Sistem' as Mode,setMode:(_mode:Mode)=>{}});
+const Theme=React.createContext({colors:light,mode:'Açık' as Mode,setMode:(_mode:Mode)=>{}});
 export const useTheme=()=>React.useContext(Theme);
 export const useColors=()=>useTheme().colors;
 export function ThemeProvider({children}:{children:ReactNode}){
   const system=useColorScheme();
-  const [mode,change]=React.useState<Mode>('Sistem');
+  const [mode,change]=React.useState<Mode>('Açık');
   const key='parentos-theme';
   React.useEffect(()=>{
     if(Platform.OS!=='web') SecureStore.getItemAsync(key).then(m=>{
-      if(m==='Koyu'||m==='Açık')change(m);
+      if(m==='Sistem'||m==='Koyu'||m==='Açık')change(m);
     }).catch(()=>{});
   },[]);
   function setMode(m:Mode){

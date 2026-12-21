@@ -5,7 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import {Btn,Field,Line,Sheet,State,T,useColors} from './Design';
 import {Glyph} from './Glyph';
 
-type Place={latitude:number;longitude:number;name:string;city?:string};
+type Place={latitude:number;longitude:number;name:string;city?:string;province?:string};
 type Forecast={temperature:number;code:number;high:number;low:number;rain:number;wind:number;date:string;updated:number};
 const key='planimo.weather.place';
 const autoRefreshMs=8*60*60*1000;
@@ -17,24 +17,29 @@ async function json(url:string){
  try{const r=await fetch(url,{signal:controller.signal});if(!r.ok)throw Error();return await r.json()}finally{clearTimeout(timer)}
 }
 type Scene={place:Place;uri:string;credit:string};
-async function cityScene(place:Place):Promise<Scene|null>{
- let region=place.city;
- if(!region&&!place.name.includes(',')){
+async function provinceName(place:Place){
+ const parts=place.name.split(',').map(x=>x.trim());
+ let region=place.province||parts[1];
+ if(!region&&place.latitude>39.75&&place.latitude<40.1&&place.longitude>32.45&&place.longitude<33.05)return 'Ankara';
+ if(!region&&place.latitude>40.85&&place.latitude<41.3&&place.longitude>28.5&&place.longitude<29.4)return 'İstanbul';
+ if(!region){
    try{
      const {granted}=await Location.getForegroundPermissionsAsync();
      if(granted){
-       const [address]=await Location.reverseGeocodeAsync({latitude:place.latitude,longitude:place.longitude});
-       region=address?.region||address?.city||undefined;
+       const [address]=await Location.reverseGeocodeAsync(place);
+       region=address?.region||address?.city||'';
      }
    }catch{}
  }
- const titles=[...new Set([region,...place.name.split(',').slice(0,2),region?.replace(/ Province$/i,'') ]
-   .map(t=>t?.trim()).filter(t=>t&&t!=='Konum seç'&&t!=='Bulunduğun konum'))];
+ return (region||place.city||parts[0]).replace(/ (Province|İli)$/i,'').trim();
+}
+async function cityScene(place:Place,province:string):Promise<Scene|null>{
+ const titles=[province].filter(t=>t&&t!=='Konum seç'&&t!=='Bulunduğun konum');
  if(!titles.length)return null;
  for(const language of ['tr','en']){
    const url='https://'+language+'.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=coordinates%7Cpageimages&piprop=thumbnail%7Cname&pithumbsize=960&pilicense=free&titles='+encodeURIComponent(titles.join('|'));
    const result=await json(url);
-   let nearest=100;
+   let nearest=300;
    let best:Scene|null=null;
    for(const page of result.query?.pages||[]){
      const point=page.coordinates?.[0],uri=page.thumbnail?.source;
@@ -121,13 +126,14 @@ export function Weather(){
      const position=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced});
      if(!live.current)return;
      const latitude=Math.round(position.coords.latitude*100)/100,longitude=Math.round(position.coords.longitude*100)/100;
-     let name='Konum seç';
+     let name='Konum seç',province:string|undefined;
      try{
        const [address]=await Location.reverseGeocodeAsync({latitude,longitude});
+       province=address?.region||undefined;
        name=[address?.city||address?.subregion||address?.district,address?.region].filter((v,i,a)=>v&&a.indexOf(v)===i).join(', ')||name;
      }catch{}
      if(!live.current)return;
-     await choose({latitude,longitude,name});
+     await choose({latitude,longitude,name,province});
    }catch{if(live.current)fail('Konum alınamadı. Şehir seçebilirsin.')}
    finally{if(live.current)work(false)}
  }
@@ -137,19 +143,30 @@ export function Weather(){
    try{
      const data=await json('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(query.trim())+'&count=5&language=tr');
      if(!live.current||id!==request.current)return;
-     const places=(data.results||[]).map((r:{latitude:number;longitude:number;name:string;admin1?:string;country?:string})=>({latitude:r.latitude,longitude:r.longitude,city:r.name,name:[r.name,r.admin1,r.country].filter(Boolean).join(', ')})).filter(validPlace);
+     const places=(data.results||[]).map((r:{latitude:number;longitude:number;name:string;admin1?:string;country?:string})=>({latitude:r.latitude,longitude:r.longitude,city:r.name,province:r.admin1||r.name,name:[r.name,r.admin1,r.country].filter(Boolean).join(', ')})).filter(validPlace);
      setResults(places);if(!places.length)fail('Şehir bulunamadı.');
    }catch{if(live.current&&id===request.current)fail('Şehir aranamadı. Tekrar dene.')}
    finally{if(live.current)work(false)}
  }
- const istanbul=!!place&&place.latitude>40.8&&place.latitude<41.33&&place.longitude>28.15&&place.longitude<29.65;
+ const [local,setLocal]=useState<{place:Place;asset:number}|null>(null);
  const [scene,setScene]=useState<Scene|null>(null);
  useEffect(()=>{
    let active=true;
    setScene(null);
-   if(place&&!istanbul)void cityScene(place).then(value=>{if(active)setScene(value)}).catch(()=>{});
+   setLocal(null);
+   if(place)void provinceName(place).then(async province=>{
+     if(!active)return;
+     const name=province.toLowerCase().normalize('NFD').replace(/\u0307/g,'');
+     if(name==='ankara'||name==='istanbul'){
+       setLocal({place,asset:name==='ankara'?require('../assets/ankara.png'):require('../assets/istanbul.png')});
+       return;
+     }
+     const value=await cityScene(place,province);
+     if(active)setScene(value);
+   }).catch(()=>{});
    return ()=>{active=false};
- },[place,istanbul]);
+ },[place]);
+ const asset=local&&local.place===place?local.asset:null;
  const photo=scene&&scene.place===place?scene:null;
  const style=forecast?condition(forecast):null;
  const code=forecast?.code??-1;
@@ -159,12 +176,15 @@ export function Weather(){
  const sky=code>=95?'#243451':snow?'#BFD9F3':wet?'#365675':fog?'#B5BBC6':code>=2?'#71889F':'#FFBC60';
  return <>
    <View style={{borderRadius:20,overflow:'hidden',minHeight:106,backgroundColor:style?.tone||'#284D68'}}>
-     <Image key={photo?.uri||String(istanbul)} source={istanbul?require('../assets/istanbul.png'):photo?{uri:photo.uri}:require('../assets/school.jpg')}
+     <Image key={photo?.uri||String(asset)} source={asset??(photo?{uri:photo.uri}:require('../assets/school.jpg'))}
        onError={()=>{if(photo)setScene(current=>current===photo?null:current)}}
        style={{position:'absolute',width:'100%',height:'100%',opacity:0.94}}/>
      <View pointerEvents="none" style={{position:'absolute',inset:0,backgroundColor:sky,opacity:snow||fog?0.52:wet?0.45:code>=2?0.26:0.08}}/>
      {(wet||snow)&&<Rain snow={snow}/>}
-     <View style={{paddingHorizontal:14,paddingVertical:8,gap:2,backgroundColor:'#0F2B4CBA',width:'72%',flexGrow:1,borderTopRightRadius:18,borderBottomRightRadius:18}}>
+     <View pointerEvents="none" style={{position:'absolute',inset:0,flexDirection:'row'}}>
+       {Array.from({length:40},(_,i)=><View key={i} style={{flex:1,backgroundColor:'#092240',opacity:0.76*Math.min(1,(40-i)/22)}}/>)}
+     </View>
+     <View style={{paddingHorizontal:14,paddingVertical:8,gap:2,width:'70%',flexGrow:1}}>
        <Line>
          <Pressable accessibilityRole="button" accessibilityLabel="Hava durumu konumunu değiştir" onPress={()=>open(true)} style={{flex:1,minHeight:30,justifyContent:'center'}}>
            <T color="#FFF4E6" kind="small" bold>{place?.name==='Bulunduğun konum'?'Konum seç':place?.name||'Bugünün havası'}</T>
@@ -177,7 +197,7 @@ export function Weather(){
      </View>
    </View>
    {sheet&&<Sheet title="Hava durumu" close={()=>open(false)}>
-     <T kind="small">Yaklaşık konumun hava tahmini almak için hava servisiyle paylaşılır. Şehir görseli için yer adı Wikipedia’ya gönderilir. Görsel Wikimedia Commons’tan alınır.</T>
+     <T kind="small">Yaklaşık konumun hava tahmini almak için hava servisiyle paylaşılır. Şehir görseli için gerektiğinde il adı Wikipedia’ya gönderilir. Görsel Wikimedia Commons’tan alınır.</T>
      <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL('https://open-meteo.com/').catch(()=>{})}><T kind="tiny" color={c.muted}>Hava verisi: Open-Meteo</T></Pressable>
      {photo&&<Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(photo.credit).catch(()=>{})}><T kind="small" color={c.active}>Şehir fotoğrafı · Eser sahibi ve lisans ↗</T></Pressable>}
      <Btn label="Konumumu kullan" icon="location-outline" disabled={busy} on={()=>void locate()}/>

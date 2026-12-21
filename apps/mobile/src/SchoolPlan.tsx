@@ -1,4 +1,5 @@
 import React, {useEffect,useState} from 'react';
+import {Glyph} from './Glyph';
 import {View} from 'react-native';
 import {Box, Btn, Field, Line, State, T, Segmented, useColors} from './Design';
 import {readOriginal, canReadNotice, type InputMode} from './readNotice';
@@ -169,6 +170,18 @@ function Editor({book,students,p,today,demo,save,mode,initialInput}:{
   </>;
 }
 
+function lessonIcon(title:string){
+  const name=title.toLocaleLowerCase('tr-TR');
+  if(/beden|spor/.test(name))return 'football';
+  if(/görsel|resim|sanat/.test(name))return 'color-palette';
+  if(/matematik|geometri/.test(name))return 'calculator';
+  if(/fen|kimya|fizik|biyoloji/.test(name))return 'flask';
+  if(/müzik/.test(name))return 'musical-notes';
+  if(/bilişim|kodlama/.test(name))return 'laptop';
+  if(/sosyal|coğrafya|ingilizce/.test(name))return 'globe';
+  return 'book';
+}
+
 export function SchoolDays({book,students,start,count,agenda=false,lessonDate=start,lessonsOnly=false}:{
   book:Book;students:Student[];start:string;count:number;agenda?:boolean;lessonDate?:string;lessonsOnly?:boolean
 }){
@@ -183,7 +196,10 @@ export function SchoolDays({book,students,start,count,agenda=false,lessonDate=st
         {students.length>1&&<T bold>{p.display_name}</T>}
         <Line wrap>{lessons.map((lesson,index)=><View key={lesson.time+'-'+index}
           style={{backgroundColor:[c.sand,c.lemon,c.sage][index%3],borderRadius:14,paddingHorizontal:12,paddingVertical:7,maxWidth:'100%'}}>
-          <T bold kind="small">{lesson.title}</T>
+          <Line>
+            <Glyph name={lessonIcon(lesson.title)} size={18} color={(c.night?[c.secondary,c.sunshine,'#A5E2FF']:['#B83B32','#845417','#215E91'])[index%3]}/>
+            <T bold kind="small">{lesson.title}</T>
+          </Line>
           <T kind="tiny">{lesson.time}</T>
         </View>)}</Line>
       </View>)}
