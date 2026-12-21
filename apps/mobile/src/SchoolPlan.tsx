@@ -178,6 +178,16 @@ export function SchoolDays({book,students,start,count,agenda=false,lessonDate=st
     if(agenda&&date!==lessonDate&&!h&&!items.some(x=>x.events.some(e=>e.from===date||date===start)))return null;
     if(lessonsOnly&&!items.some(x=>x.lessons.length))return null;
     if(!lessonsOnly&&!h&&!items.some(x=>x.events.length||(date===lessonDate&&x.lessons.length)))return null;
+    if(lessonsOnly)return <Box key={date}>
+      {items.filter(item=>item.lessons.length).map(({p,lessons})=><View key={p.id} style={{gap:6}}>
+        {students.length>1&&<T bold>{p.display_name}</T>}
+        <Line wrap>{lessons.map((lesson,index)=><View key={lesson.time+'-'+index}
+          style={{backgroundColor:[c.sand,c.lemon,c.sage][index%3],borderRadius:14,paddingHorizontal:12,paddingVertical:7,maxWidth:'100%'}}>
+          <T bold kind="small">{lesson.title}</T>
+          <T kind="tiny">{lesson.time}</T>
+        </View>)}</Line>
+      </View>)}
+    </Box>;
     return <Box key={date}>
       <T bold>{weekdays[(new Date(date).getUTCDay()+6)%7]} · {dayLabel(date)}</T>
       {!lessonsOnly&&!!h&&<T color={c.danger} bold>{h}</T>}

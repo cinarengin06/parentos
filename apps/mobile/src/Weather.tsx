@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {AccessibilityInfo,Animated,AppState,Linking,Platform,Pressable,View} from 'react-native';
+import {AccessibilityInfo,Animated,AppState,Image,Linking,Platform,Pressable,View} from 'react-native';
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 import {Btn,Field,Line,Sheet,State,T,useColors} from './Design';
@@ -108,22 +108,25 @@ export function Weather(){
    }catch{if(live.current&&id===request.current)fail('Şehir aranamadı. Tekrar dene.')}
    finally{if(live.current)work(false)}
  }
+ const istanbul=!!place&&(/istanbul/i.test(place.name.toLocaleLowerCase('tr-TR'))||
+   (place.latitude>40.8&&place.latitude<41.33&&place.longitude>28.15&&place.longitude<29.65));
  const style=forecast?condition(forecast):null;
  return <>
-   <Pressable accessibilityRole="button" accessibilityHint="Konumu değiştir"
-     onPress={()=>open(true)} style={{borderRadius:22,overflow:'hidden',backgroundColor:c.sage,
-       flexDirection:'row',alignItems:'center',paddingVertical:10,paddingHorizontal:16,gap:15}}>
+   <View style={{borderRadius:20,overflow:'hidden',minHeight:88,backgroundColor:style?.tone||'#284D68'}}>
+     <Image source={istanbul?require('../assets/istanbul.png'):require('../assets/school.jpg')} style={{position:'absolute',width:'100%',height:'100%',opacity:istanbul?(style?.rain?0.32:0.78):0.24}}/>
      {!!style?.rain&&<Rain snow={style.icon==='snow-outline'}/>}
-     <Glyph name={style?.icon||'location-outline'} size={42} color={style?.icon.includes('sunny')?c.sunshine:c.ink}/>
-     <View style={{flex:1,borderLeftWidth:1,borderColor:c.night?c.muted:'#B7CBE0',paddingLeft:14}}>
-       <T bold kind="small">{place?.name==='Bulunduğun konum'?'Konum seç':place?.name||'Konum veya şehir seç'}</T>
-       {forecast&&style?<>
-         <Line><T kind="section">{Math.round(forecast.temperature)}°</T><T>{style.name}</T></Line>
-         <T kind="tiny" color={c.muted}>{Math.round(forecast.low)}° / {Math.round(forecast.high)}° · Yağış %{Math.round(forecast.rain)}</T>
-         {style.note!=='Günün planına hazırsınız.'&&<T kind="small" bold>{style.note}</T>}
-       </>:<T kind="small">{place?(error?'Hava durumu alınamadı':'Hava durumu yükleniyor…'):'Okula çıkmadan hava durumuna göz at.'}</T>}
+     <View style={{paddingHorizontal:14,paddingVertical:8,gap:2,backgroundColor:istanbul?'#0F2B4C44':'transparent'}}>
+       <Line>
+         <Pressable accessibilityRole="button" accessibilityLabel="Hava durumu konumunu değiştir" onPress={()=>open(true)} style={{flex:1,minHeight:30,justifyContent:'center'}}>
+           <T color="#FFF4E6" kind="small" bold>{place?.name==='Bulunduğun konum'?'Konum seç':place?.name||'Bugünün havası'}</T>
+         </Pressable>
+       </Line>
+       {forecast&&style?<><Line><Glyph name={style.icon} size={24} color="#FFD166"/><T kind="section" color="#FFFFFF">{Math.round(forecast.temperature)}°</T><View style={{flex:1}}><T color="#FFFFFF" bold>{style.name}</T><T color="#E1EBF5" kind="tiny">{Math.round(forecast.low)}° / {Math.round(forecast.high)}° · Yağış %{Math.round(forecast.rain)}</T></View></Line>
+         <T color="#FFFFFF" kind="tiny">{style.note}</T>
+       </>:<><T color="#FFFFFF" bold>{place?(error?'Hava durumu alınamadı':'Hava durumu yükleniyor…'):'Okula çıkmadan hava durumuna göz at.'}</T>
+       {!place&&<Pressable accessibilityRole="button" onPress={()=>open(true)} style={{minHeight:32,justifyContent:'center'}}><T color="#FFD166" bold>Konum veya şehir seç →</T></Pressable>}</>}
      </View>
-   </Pressable>
+   </View>
    {sheet&&<Sheet title="Hava durumu" close={()=>open(false)}>
      <T kind="small">Yaklaşık konumun hava tahmini almak için hava servisiyle paylaşılır. Konum yalnızca bu cihazda saklanır.</T>
      <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL('https://open-meteo.com/').catch(()=>{})}><T kind="tiny" color={c.muted}>Hava verisi: Open-Meteo</T></Pressable>

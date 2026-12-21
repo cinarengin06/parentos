@@ -456,7 +456,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         onPress={on}
         style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
       >
-        <Glyph name={name} color={c.green} />
+        <Glyph name={name} color={name==='notifications-outline'?c.inverse:c.green} />
       </Pressable>
     );
   }
@@ -472,7 +472,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   }
   function list(items: Row[], empty = 'Bu seçim için kayıt yok.', panel: 'daily'|'next'|'default'='default') {
     return items.length ? (
-      <View style={{ backgroundColor: panel==="next"?c.sage:c.surface, borderRadius: 21, paddingHorizontal: 14 }}>
+      <View style={{ backgroundColor: c.surface, shadowColor:c.ink,shadowOpacity:c.night?0:0.08,shadowRadius:8,shadowOffset:{width:0,height:3}, borderRadius: 21, paddingHorizontal: 14 }}>
         {items.map((r, i) => {
           const warm = ['Sınav', 'Ödeme', 'Etkinlik'].includes(r.category);
           return (
@@ -497,7 +497,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   minHeight: 58,
                 }}
               >
-                <View style={{ backgroundColor: panel==="next"?c.surface:warm ? c.sand : c.sage, borderRadius: 13, padding: 9 }}>
+                <View style={{ backgroundColor: panel==="next"?c.sand:warm ? c.lemon : i%2?c.lemon:c.sand, borderRadius: 13, padding: 9 }}>
                   <Glyph
                     name={glyphs[r.category] || 'calendar-outline'}
                     size={20}
@@ -586,10 +586,12 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const hasLessons=selectedSchoolDay.items.some(item=>item.lessons.length>0);
   const todayView = (
     <>
+      <View style={{backgroundColor:c.ocean,marginHorizontal:-18,marginTop:-8,paddingHorizontal:16,
+        paddingTop:14,paddingBottom:16,gap:10,borderBottomLeftRadius:34,borderBottomRightRadius:34}}>
       <Line>
         <View style={{flex:1}}>
-          <T kind="title">{familyName&&familyName.trim()!=='Ailem'?`Merhaba ${familyName.trim().replace(/\s+ailesi?$/i,'')} ailesi`:'Merhaba'}</T>
-          <T kind="small" color={c.muted}>{tr(day,{weekday:'long',day:'numeric',month:'long'})}</T>
+          <T kind="title" color={c.inverse}>{familyName&&familyName.trim()!=='Ailem'?`Merhaba ${familyName.trim().replace(/\s+ailesi?$/i,'')} ailesi`:'Merhaba'}</T>
+          <T kind="small" color={c.inverse}>{tr(day,{weekday:'long',day:'numeric',month:'long'})}</T>
         </View>
         <View>
           {icon('notifications-outline',()=>dialog('Yaklaşan bildirimler'),'Bildirimler · '+near.length+' yaklaşan kayıt')}
@@ -597,6 +599,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         </View>
       </Line>
       <Weather/>
+      </View>
       <View style={{gap:10}}>
         <Line>
           <View style={{flex:1}}><T kind="section">Önümüzdeki 7 gün</T></View>
@@ -964,7 +967,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <View
         style={{
           flexDirection: 'row',
-          backgroundColor: c.bg,
+          backgroundColor: c.ocean,
           paddingVertical: 5,
           borderTopWidth: 1,
           borderColor: c.border,
@@ -987,8 +990,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <Glyph name={icons[i]} color={tab === i ? c.accent : c.ink} size={24} />
-            <T kind="tiny" bold={tab === i} color={tab === i ? c.active : c.ink}>
+            <Glyph name={icons[i]} color={tab === i ? c.accent : c.inverse} size={24} />
+            <T kind="tiny" bold={tab === i} color={tab === i ? c.secondary : c.inverse}>
               {label}
             </T>
           </Pressable>

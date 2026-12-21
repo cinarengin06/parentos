@@ -18,13 +18,13 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 },
   radius = { control: tokens.radius.button, card: tokens.radius.card, pill: 40 };
 const colors = tokens.colors;
 export const light = {
-  night:false, active:'#B63830', dayTile:'#FCEEE1', peachPanel:'#FFDBBD', onAccent:'#0F2B4C', holiday:'#FFE2DB', bg:colors.background, surface:colors.surface, ink:colors.primary, green:colors.primary,
-  muted:'#52647A', sage:colors.muted, border:'#F0DFD4', accent:colors.accent,
-  gold:'#91421F', sand:'#FFE6CF', danger:'#A12827', hero:colors.primary,
+  night:false, ocean:'#385F83', lemon:'#FFE6A9', active:'#B63830', dayTile:'#FFF4E6', peachPanel:'#FFDBBD', onAccent:'#0F2B4C', holiday:'#FFE2DB', bg:colors.background, surface:colors.surface, ink:colors.primary, green:colors.primary,
+  muted:'#52647A', sage:colors.muted, border:'#C6D6DF', accent:colors.accent,
+  gold:'#91421F', sand:'#FFE6CF', danger:'#A12827', hero:'#385F83',
   white:'#FFFFFF', inverse:'#FFF4E6', secondary:colors.peach, sunshine:colors.sunshine
 };
 export const dark:typeof light = {
-  ...light, night:true, active:'#FF978C', dayTile:'#21334A', peachPanel:'#583929', bg:'#0C192B', surface:'#152940', ink:'#FFF6E9', green:'#FFF6E9',
+  ...light, night:true, ocean:'#183654', lemon:'#574422', active:'#FF978C', dayTile:'#21334A', peachPanel:'#583929', bg:'#0C192B', surface:'#152940', ink:'#FFF6E9', green:'#FFF6E9',
   muted:'#B9C9DC', sage:'#233D58', border:'#354C65', gold:'#FFC291', sand:'#503427',
   danger:'#FFABA2', hero:'#315784', holiday:'#572F3A',
 };
@@ -95,7 +95,7 @@ export function T({
 export function Box({ children, tone = 'surface' }: { children: ReactNode; tone?: keyof typeof light }) {
   const c = useColors();
   return (
-    <View style={{ backgroundColor: c[tone], gap: 10, padding: space.lg, borderRadius: radius.card, shadowColor:c.ink, shadowOpacity:c.night?0:0.055, shadowRadius:10, shadowOffset:{width:0,height:4}, elevation:c.night?0:1 }}>
+    <View style={{ backgroundColor: c[tone], gap: 10, padding: space.lg, borderRadius: radius.card, shadowColor:c.ink, shadowOpacity:c.night?0:0.10, shadowRadius:10, shadowOffset:{width:0,height:4}, elevation:c.night?0:1 }}>
       {children}
     </View>
   );
@@ -178,7 +178,7 @@ export function Btn({
   const only=action?.only&&!!symbol;
   const inputMethod=['Kamera','Galeri','Dosya seç','PDF / Dosya','Yaz','Dosya','Dosyalar','Yazarak'].includes(label);
   const c = useColors(),
-    color = primary ? c.onAccent : selected ? c.white : c.green;
+    color = primary ? c.onAccent : selected ? c.white : compact ? c.active : c.green;
   return (
     <Pressable
       accessibilityRole="button"
@@ -187,7 +187,7 @@ export function Btn({
       disabled={disabled}
       onPress={on}
       style={({ pressed }) => ({
-        backgroundColor: primary ? c.accent : selected ? c.hero : inputMethod ? c.sage : 'transparent',
+        backgroundColor: primary ? c.accent : selected ? c.hero : inputMethod ? c.surface : 'transparent',
         opacity: disabled ? 0.5 : pressed ? 0.72 : 1,
         borderRadius: radius.control,
         borderWidth:!inputMethod&&(!primary&&!selected&&!compact&&!only)?1:0, borderColor:c.border,
