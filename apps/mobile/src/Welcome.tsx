@@ -46,6 +46,7 @@ export function Welcome({finish,demo}:{finish:()=>void;demo:()=>void}){
        <View accessibilityLabel={(step+1)+' / '+pages.length+' adım'} style={{flexDirection:'row',gap:6,justifyContent:'center',paddingVertical:6}}>
          {pages.map((p,i)=><View key={p.title} style={{height:5,width:i===step?24:7,borderRadius:4,backgroundColor:i===step?c.accent:c.border}}/>)}
        </View>
+       <Btn label="Örnek kullanım senaryoları" icon="play-circle-outline" on={demo}/>
        <Btn primary label={step===pages.length-1?'E-posta ile başla':'Devam'} icon="arrow-forward" on={()=>step===pages.length-1?finish():set(n=>n+1)}/>
        <Line>
          <View style={{flex:1}}>{step>0&&<Btn compact label="Geri" on={()=>set(n=>n-1)}/>}</View>

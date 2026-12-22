@@ -1,3 +1,5 @@
+import {DemoGuide,sampleBook,samplePlans} from './DemoGuide';
+import {DemoFooter} from './Design';
 import {Legal} from './Legal';
 import {useEdgeBack} from './useEdgeBack';
 import {DeleteAccount} from './DeleteAccount';
@@ -58,49 +60,7 @@ const tr = (d: string, options: Intl.DateTimeFormatOptions) =>
 const current = () => new Date(Date.now() + 10800000).toISOString().slice(0, 10);
 export function demoStore(): Store {
   const today = current();
-  let rows: Row[] = [
-    {
-      id: 'e',
-      sanitized_text: 'SEBİT SDU-2',
-      due_date: '2026-12-08',
-      end_date: '2026-12-09',
-      category: 'Sınav',
-      status: 'confirmed',
-      child_id: 'a',
-    },
-    {
-      id: 'm',
-      sanitized_text: 'Matematik yazılısı',
-      due_date: offset(today, 4),
-      category: 'Sınav',
-      status: 'confirmed',
-      child_id: 'a',
-    },
-    {
-      id: 'p',
-      sanitized_text: 'Gezi izin formunu imzala',
-      due_date: today,
-      category: 'İzin',
-      status: 'confirmed',
-      child_id: 'a',
-    },
-    {
-      id: 'f',
-      sanitized_text: 'Bilim şenliği',
-      due_date: offset(today, 2),
-      category: 'Etkinlik',
-      status: 'confirmed',
-      child_id: 'b',
-    },
-    {
-      id: 't',
-      sanitized_text: 'Gezi ücretini kontrol et',
-      due_date: null,
-      category: 'Ödeme',
-      status: 'confirmed',
-      child_id: 'b',
-    },
-  ];
+  let rows=samplePlans(today);
   let seq = 0;
   return {
     list: async () => rows.filter((r) => r.status !== 'dismissed'),
@@ -202,7 +162,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const [canScroll,allowScroll]=useState(true);
   const [avatarId,editAvatar]=useState('');
   const [showPrivacy,privacy]=useState(false);
-  const [book,setBook]=useState(emptyBook);
+  const [book,setBook]=useState(()=>demo?sampleBook(today):emptyBook());
+  const [guide,setGuide]=useState(demo);
   const [bookReady,setBookReady]=useState(demo);
   const [bookError,bookWarning]=useState('');
   const writing=useRef(false);
@@ -957,8 +918,16 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   },tab!==0||drafts.length>0);
   useLaunchReady(loaded||failed);
   if(!loaded&&!failed)return null;
+  if(demo&&guide)return <View style={{flex:1,backgroundColor:c.bg}}>
+    <DemoGuide today={today} rows={rows} book={book} visit={(target,date,child,item)=>{
+      go(target);setDay(date);select(child);view('Hafta');category('');status('Bekleyen');
+      detail(item);setGuide(false);
+    }}/>
+    <DemoFooter/>
+  </View>;
   return (
     <View {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
+      {demo&&<Btn compact icon="chevron-back" label="Örnek kullanım senaryoları" on={()=>setGuide(true)}/>}
       {tab === 2 && loaded ? (
         <Inbox
           schoolImport={(mode,input,text,onProgress)=>importSchoolMaterial({
@@ -1066,6 +1035,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         ))}
       </View>
       </View>
+      <DemoFooter/>
       {!!sheet && (
         <Sheet title={sheet} close={() => dialog('')}>
           {sheet==='Takvimi yönet'?<>

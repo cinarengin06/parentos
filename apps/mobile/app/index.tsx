@@ -1,3 +1,4 @@
+import {DemoLogin} from '../src/Design';
 import {useLaunchReady} from '../src/Brand';
 import { useColors } from '../src/Design';
 import { Welcome } from '../src/Welcome';
@@ -102,7 +103,7 @@ function Login() {
     setIntro(false);
     try {if(Platform.OS==='web')globalThis.localStorage?.setItem('intro.v2','done');else SecureStore.setItem('intro.v2','done');}catch{}
   }
-  const [store] = useState(demoStore);
+  const [store,resetStore] = useState(demoStore);
   const [email, setEmail] = useState(''),
     [code, setCode] = useState(''),
     [sent, setSent] = useState('');
@@ -130,16 +131,21 @@ function Login() {
       const { error, data } = await supabase.auth.verifyOtp({ email: sent, token: code, type: 'email' });
       if (error || !data.session) throw error;
     }, 'Kod doğrulanamadı. Bağlantını kontrol et ve en son gelen kodu kullan.');
-  if (demo) return <Planner demo store={store} exit={() => setDemo(false)} />;
+  function startLogin(){
+    finish();
+    setDemo(false);
+    resetStore(demoStore());
+  }
+  if (demo) return <DemoLogin.Provider value={startLogin}><Planner demo familyName="Yıldız" store={store} exit={startLogin} /></DemoLogin.Provider>;
   if (!EMAIL_LOGIN_ENABLED) return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
       <Text style={s.brand}>Plan<Text style={{color:c.accent}}>imo</Text></Text>
       <Text style={s.title}>Giriş geçici olarak kapalı</Text>
       <Text style={s.body}>E-posta ile giriş Planimo’da şimdilik kullanılamıyor.</Text>
-      <Action quiet disabled={busy} label="Hesapsız dene" onPress={() => setDemo(true)} />
+      <Action quiet disabled={busy} label="Örnek kullanım senaryoları" onPress={() => setDemo(true)} />
     </ScrollView>
   );
-  if (intro && !sent) return <Welcome finish={finish} demo={()=>{finish();setDemo(true)}}/>;
+  if (intro && !sent) return <Welcome finish={finish} demo={()=>setDemo(true)}/>;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
       <Text style={s.brand}>Plan<Text style={{color:c.accent}}>imo</Text></Text>
@@ -204,7 +210,7 @@ function Login() {
       )}
       <Action quiet label="Gizlilik politikası" onPress={()=>void Linking.openURL('https://ntorkbwhqizxmptdknib.supabase.co/functions/v1/public-info/privacy/').catch(()=>setError('Gizlilik sayfası açılamadı. lunaacademy2026@gmail.com adresinden ulaşabilirsin.'))}/>
       <Action quiet label="Destek" onPress={()=>void Linking.openURL('https://ntorkbwhqizxmptdknib.supabase.co/functions/v1/public-info/support/').catch(()=>setError('Destek sayfası açılamadı. lunaacademy2026@gmail.com adresinden ulaşabilirsin.'))}/>
-      {!sent && <Action quiet disabled={busy} label="Hesapsız dene"  onPress={() => setDemo(true)} />}
+      {!sent && <Action quiet disabled={busy} label="Örnek kullanım senaryoları"  onPress={() => setDemo(true)} />}
     </ScrollView>
   );
 }

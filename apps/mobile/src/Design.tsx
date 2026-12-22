@@ -255,6 +255,13 @@ export function State({
     </View>
   );
 }
+export const DemoLogin=React.createContext<(()=>void)|undefined>(undefined);
+export function DemoFooter(){
+  const login=React.useContext(DemoLogin);
+  return login?<View style={{paddingHorizontal:12,paddingVertical:4}}>
+    <Btn primary label="Sen de Hemen Akıllı Planlamaya Başla" on={login}/>
+  </View>:null;
+}
 export function Sheet({
   scrollEnabled=true,
   title,
@@ -291,6 +298,7 @@ export function Sheet({
             <Btn compact label="Kapat" on={close} />
           </Line>
           <ScrollView scrollEnabled={scrollEnabled} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>{children}</ScrollView>
+          <DemoFooter/>
         </View>
       </KeyboardAvoidingView>
     </Modal>
