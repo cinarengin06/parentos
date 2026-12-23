@@ -210,9 +210,14 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
   }
   function start(mode?: InputMode, sample?: string, approved?: string, setting = choice) {
     return run(async () => {
-      setStage(0);
+      setStage(mode ? -1 : 0);
       if (mode) {
-        const result = await readOriginal(mode, setProgress);
+        // The native picker must finish before any analysis UI appears.
+        const result = await readOriginal(mode, message => {
+          if (!live.current) return;
+          setStage(0);
+          setProgress(message);
+        });
         if (!result) return;
         if (!live.current) {
           result.release?.();
@@ -313,7 +318,9 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
   const busy = !!progress;
   const status = (
     <>
-      {busy&&!schoolImporting && <Sheet title="Planimo" close={()=>{}}><AnalysisFlow stage={stage}/></Sheet>}
+      {busy && !schoolImporting && stage >= 0 && (
+        stage === 1 ? <AnalysisFlow stage={stage}/> : <State busy text={progress}/>
+      )}
       {!!error && <State error text={error} />}
     </>
   );
@@ -359,6 +366,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
           {label:'Ders programı',icon:'book-outline',color:'#4D79C7'},{label:'Akademik takvim',icon:'calendar-outline',color:'#D58A35'},
           {label:'Duyuru yükle',icon:'megaphone-outline',color:'#E66B62'},{label:'Sınav konuları',icon:'school-outline',color:'#8B69B3'},
         ]} value={contentType} onChange={label=>{
+          if (busy) return;
           setContentType(label);setWriting(false);setInput('');
         }}/>
         {!!contentType&&<Box>

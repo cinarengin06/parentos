@@ -454,7 +454,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   }
   function list(items: Row[], empty = 'Bu seçim için kayıt yok.', panel: 'daily'|'next'|'default'='default') {
     return items.length ? (
-      <View style={{ backgroundColor: c.surface, shadowColor:c.ink,shadowOpacity:c.night?0:0.08,shadowRadius:8,shadowOffset:{width:0,height:3}, borderRadius: 21, paddingHorizontal: 14 }}>
+      <View style={{ backgroundColor: c.surface, shadowColor:c.ink,shadowOpacity:c.night?0:0.08,shadowRadius:8,shadowOffset:{width:0,height:3}, borderRadius: tab===0?15:21, paddingHorizontal: tab===0?10:14 }}>
         {items.map((r, i) => {
           const warm = ['Sınav', 'Ödeme', 'Etkinlik'].includes(r.category);
           return (
@@ -472,14 +472,14 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                 onPress={() => detail(r)}
                 style={{
                   flex: 1,
-                  paddingVertical: 12,
+                  paddingVertical: tab===0?6:12,
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 10,
-                  minHeight: 58,
+                  minHeight: tab===0?48:58,
                 }}
               >
-                <View style={{ backgroundColor: panel==="next"?c.sand:warm ? c.lemon : i%2?c.lemon:c.sand, borderRadius: 13, padding: 9 }}>
+                <View style={{ backgroundColor: panel==="next"?c.sand:warm ? c.lemon : i%2?c.lemon:c.sand, borderRadius: tab===0?10:13, padding: tab===0?6:9 }}>
                   <Glyph
                     name={glyphs[r.category] || 'calendar-outline'}
                     size={20}
@@ -547,9 +547,9 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               }}
             >
               <T kind="tiny" color={closed?c.danger:c.muted}>{tr(d,{weekday:'short'})}</T>
-              <View style={{width:38,maxWidth:'100%',minHeight:38,borderRadius:24,alignItems:'center',justifyContent:'center',
+              <View style={{width:tab===0?34:38,maxWidth:'100%',minHeight:tab===0?34:38,borderRadius:24,alignItems:'center',justifyContent:'center',
                 backgroundColor:selected?c.accent:closed?c.holiday:'transparent'}}>
-                <T bold color={selected?c.white:c.ink}>{Number(d.slice(-2))}</T>
+                <Text style={{fontFamily:'InterBold',fontSize:tab===0?19:16,color:selected?c.white:c.ink}}>{Number(d.slice(-2))}</Text>
               </View>
               <View style={{flexDirection:'row',gap:3,height:7}}>
                 {!selected&&Array.from(marks).slice(0,3).map(color=><View key={color} style={{width:6,height:6,borderRadius:3,backgroundColor:color}}/>)}
@@ -571,7 +571,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <Line>
         <View style={{flex:1}}>
           <T kind="title">{familyName&&familyName.trim()!=='Ailem'?`Merhaba ${familyName.trim().replace(/\s+ailesi?$/i,'')} ailesi`:'Merhaba'}</T>
-          <T kind="small" color={c.muted}>{tr(day,{weekday:'long',day:'numeric',month:'long'})}</T>
+          <T bold color={c.muted}>{tr(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</T>
         </View>
         <View>
           {icon('notifications-outline',()=>dialog('Yaklaşan bildirimler'),'Bildirimler · '+near.length+' yaklaşan kayıt')}
