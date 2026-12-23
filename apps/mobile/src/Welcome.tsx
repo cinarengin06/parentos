@@ -1,3 +1,4 @@
+import {motto} from './Brand';
 import {InputArt,CalendarArt} from './OnboardingArt';
 import React,{useEffect,useRef,useState} from 'react';
 import {Animated,PanResponder,AccessibilityInfo,Image,ScrollView,View,Pressable} from 'react-native';
@@ -39,7 +40,7 @@ export function Welcome({finish,demo}:{finish:()=>void;demo:()=>void}){
          <T kind="tiny" color={c.muted}>{step+1} / {pages.length}</T>
          <T kind="title">{page.title}</T>
          <T>{page.text}</T>
-         <Line><Glyph name="checkmark-circle-outline" color={c.gold} size={18}/><T kind="small" color={c.muted}>{page.hint}</T></Line>
+         <Line><Glyph name="checkmark-circle-outline" color={c.gold} size={18}/><T kind="small" color={c.muted}>{step===0?motto():page.hint}</T></Line>
        </View>
      </Animated.View>
      <View style={{gap:12}}>

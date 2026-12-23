@@ -60,7 +60,15 @@
 		917BE8EB994661A350B55F02 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		99A506AB54A85C352DDA8248 /* Widget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Widget.entitlements; sourceTree = "<group>"; };
 		9B8B74140D5AB5B7B209DFB4 /* Pods-ParentOS.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ParentOS.release.xcconfig"; path = "Target Support Files/Pods-ParentOS/Pods-ParentOS.release.xcconfig"; sourceTree = "<group>"; };
-		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = ParentOS/SplashScreen.storyboard; sourceTree = "<group>"; };
+		CD391ACD005FEEDABC000000 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = "ParentOS/Base.lproj/SplashScreen.storyboard"; sourceTree = "<group>"; };
+		CD391ACD005FEEDABC000001 /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = "ParentOS/tr.lproj/SplashScreen.strings"; sourceTree = "<group>"; };
+		CD391ACD005FEEDABC000002 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = "ParentOS/en.lproj/SplashScreen.strings"; sourceTree = "<group>"; };
+		CD391ACD005FEEDABC000003 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = "ParentOS/de.lproj/SplashScreen.strings"; sourceTree = "<group>"; };
+		CD391ACD005FEEDABC000004 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = "ParentOS/fr.lproj/SplashScreen.strings"; sourceTree = "<group>"; };
+		CD391ACD005FEEDABC000005 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = "ParentOS/es.lproj/SplashScreen.strings"; sourceTree = "<group>"; };
+		CD391ACD005FEEDABC000006 /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = "ParentOS/it.lproj/SplashScreen.strings"; sourceTree = "<group>"; };
+		CD391ACD005FEEDABC000007 /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pt; path = "ParentOS/pt.lproj/SplashScreen.strings"; sourceTree = "<group>"; };
+		CD391ACD005FEEDABC000008 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = "ParentOS/ar.lproj/SplashScreen.strings"; sourceTree = "<group>"; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
 		D5AE60E807C391B017B3AF97 /* PlanimoWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlanimoWidget.swift; sourceTree = "<group>"; };
 		EADCCE884EBDA5884065E750 /* ShareController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareController.swift; sourceTree = "<group>"; };
@@ -221,6 +229,15 @@
 		};
 /* End PBXGroup section */
 
+/* Begin PBXVariantGroup section */
+        AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {
+            isa = PBXVariantGroup;
+            children = (CD391ACD005FEEDABC000000, CD391ACD005FEEDABC000001, CD391ACD005FEEDABC000002, CD391ACD005FEEDABC000003, CD391ACD005FEEDABC000004, CD391ACD005FEEDABC000005, CD391ACD005FEEDABC000006, CD391ACD005FEEDABC000007, CD391ACD005FEEDABC000008,);
+            name = SplashScreen.storyboard;
+            sourceTree = "<group>";
+        };
+/* End PBXVariantGroup section */
+
 /* Begin PBXNativeTarget section */
 		13B07F861A680F5B00A75B9A /* ParentOS */ = {
 			isa = PBXNativeTarget;
@@ -301,6 +318,14 @@
 			knownRegions = (
 				en,
 				Base,
+				tr,
+				de,
+				fr,
+				es,
+				it,
+				pt,
+				ar,
+
 			);
 			mainGroup = 83CBB9F61A601CBA00E9B192;
 			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
