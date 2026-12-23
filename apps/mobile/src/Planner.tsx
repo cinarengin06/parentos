@@ -163,7 +163,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const [avatarId,editAvatar]=useState('');
   const [showPrivacy,privacy]=useState(false);
   const [book,setBook]=useState(()=>demo?sampleBook(today):emptyBook());
-  const [guide,setGuide]=useState(demo);
+  const [guide,setGuide]=useState(false);
   const [bookReady,setBookReady]=useState(demo);
   const [bookError,bookWarning]=useState('');
   const writing=useRef(false);
@@ -927,7 +927,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   </View>;
   return (
     <View {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
-      {demo&&<Btn compact icon="chevron-back" label="Örnek kullanım senaryoları" on={()=>setGuide(true)}/>}
+      {demo&&<Btn compact icon="list-outline" label="Senaryoları keşfet" on={()=>setGuide(true)}/>}
       {tab === 2 && loaded ? (
         <Inbox
           schoolImport={(mode,input,text,onProgress)=>importSchoolMaterial({
