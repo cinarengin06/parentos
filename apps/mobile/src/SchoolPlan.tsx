@@ -1,3 +1,4 @@
+import {CalendarField} from './CalendarField';
 import React, {useEffect,useState} from 'react';
 import {Glyph} from './Glyph';
 import {View} from 'react-native';
@@ -141,8 +142,8 @@ function Editor({book,students,p,today,demo,save,mode,initialInput}:{
     <Field label="Sınıf öğretmeni" value={teacher} onChangeText={setTeacher}/>
     <Segmented values={['Ders programı','Akademik takvim']} value={weekly?'Ders programı':'Akademik takvim'} onChange={label=>{if(!busy){choose(label==='Ders programı');fail('')}}}/>
     {weekly&&<>
-      <Field label="Ders başlangıcı · GG.AA.YYYY" value={from} onChangeText={setFrom}/>
-      <Field label="Ders bitişi · GG.AA.YYYY" value={to} onChangeText={setTo}/>
+      <CalendarField optional={false} label="Ders başlangıcı" value={from} onChangeText={setFrom}/>
+      <CalendarField optional={false} label="Ders bitişi" value={to} onChangeText={setTo}/>
     </>}
     <Line wrap>{canReadNotice()&&<>{(['file','gallery','camera'] as const).map((mode,i)=><Btn key={mode} disabled={busy} label={['PDF / Dosya','Galeri','Kamera'][i]} on={()=>void load(mode)}/>)}</>}</Line>
     {(writing||!!raw)&&<Field multiline label="Belgeden okunan metin veya yapıştır" value={raw} maxLength={20000} onChangeText={source}/>}

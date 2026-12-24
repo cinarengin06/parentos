@@ -8,7 +8,7 @@ final class ShareController: UIViewController {
   override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = .systemBackground
-    message.text = "Planimo · Duyuru cihazda okunuyor…"
+    message.text = "PlanO · Duyuru cihazda okunuyor…"
     message.textAlignment = .center
     message.numberOfLines = 0
     done.setTitle("Bitti", for: .normal)
@@ -68,7 +68,7 @@ final class ShareController: UIViewController {
       query[kSecValueData as String] = Data(text.utf8)
       saved = SecItemAdd(query as CFDictionary,nil) == errSecSuccess
     }
-    let result = saved ? "Duyuru alındı. İncelemek için 24 saat içinde Planimo’yu aç." :
+    let result = saved ? "Duyuru alındı. İncelemek için 24 saat içinde PlanO’yu aç." :
       "Paylaşım alınamadı. Metin, bağlantı veya en fazla 10 MB ve 6 sayfalık bir belge dene."
     DispatchQueue.main.async { self.message.text = result; self.done.isHidden = false }
   }

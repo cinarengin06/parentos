@@ -139,17 +139,17 @@ function Login() {
   if (demo) return <DemoLogin.Provider value={startLogin}><Planner demo familyName="Yıldız" store={store} exit={startLogin} /></DemoLogin.Provider>;
   if (!EMAIL_LOGIN_ENABLED) return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
-      <Text style={s.brand}>Plan<Text style={{color:c.accent}}>imo</Text></Text>
+      <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
       <Text style={s.title}>Giriş geçici olarak kapalı</Text>
-      <Text style={s.body}>E-posta ile giriş Planimo’da şimdilik kullanılamıyor.</Text>
+      <Text style={s.body}>E-posta ile giriş PlanO’da şimdilik kullanılamıyor.</Text>
       <Action quiet disabled={busy} label="Örnek kullanım senaryoları" onPress={() => setDemo(true)} />
     </ScrollView>
   );
   if (intro && !sent) return <Welcome finish={finish} demo={()=>setDemo(true)}/>;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
-      <Text style={s.brand}>Plan<Text style={{color:c.accent}}>imo</Text></Text>
-      <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'Planimo’ya hoş geldin'}</Text>
+      <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
+      <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'PlanO’ya hoş geldin'}</Text>
       <Text style={s.body}>
         {sent
           ? sent +
@@ -271,7 +271,7 @@ function Household({ owner }: { owner: string }) {
     }, 'Çıkış yapılamadı. Lütfen tekrar dene.');
   useLaunchReady(failed||!!families&&!families.length);
   if(!families&&!failed)return null;
-  if(!families&&failed)return <View style={s.content}><Text style={s.title}>Planimo</Text><Text style={s.body}>Aile bilgilerine ulaşılamadı.</Text><Action label="Tekrar dene" onPress={reload}/></View>;
+  if(!families&&failed)return <View style={s.content}><Text style={s.title}>PlanO</Text><Text style={s.body}>Aile bilgilerine ulaşılamadı.</Text><Action label="Tekrar dene" onPress={reload}/></View>;
   if (families?.length) {
     const f = families[0];
     return (

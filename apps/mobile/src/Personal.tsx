@@ -1,3 +1,4 @@
+import {CalendarField} from './CalendarField';
 import React,{useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,Animated,PanResponder,Pressable,View,Text,Easing} from 'react-native';
 import {offset,dayLabel} from '../../../packages/contracts/calendar';
@@ -128,7 +129,10 @@ export function MoveDate({date,onMove,scroll}:{date:string;onMove:(d:string)=>vo
     onPanResponderTerminationRequest:()=>false,
   }),[week,scroll,point]);
   return <View style={{gap:8}}>
-    <T bold>Tarihi değiştir</T>
+    <CalendarField label="Tarihi değiştir" value={dayLabel(choice||date)} optional={false} onChangeText={v=>{
+      const d=v.split('.').reverse().join('-');
+      choose(d);setWeek(offset(d,-((new Date(d).getUTCDay()+6)%7)));
+    }}/>
     <T kind="small">Alttaki kartı güne sürükle veya bir gün seç.</T>
     <Line>
       <Btn compact label="‹ Hafta" on={()=>{setWeek(offset(week,-7));choose('')}}/>

@@ -62,7 +62,7 @@ export function DemoGuide({today,book,rows,visit}:{today:string;book:Book;rows:R
  const [icon,title,copy,ids]=examples[chosen];
  return <ScrollView ref={scroll} contentContainerStyle={{gap:14,padding:18,maxWidth:620,width:'100%',alignSelf:'center'}}>
   <T kind="title">Örnek kullanım senaryoları</T>
-  <T kind="small" color={c.muted}>Deniz ve Ekin’in ailesiyle Planimo’yu keşfet. Okul bilgileri ve kayıtlar örnektir. Değişikliklerin denemede kalır.</T>
+  <T kind="small" color={c.muted}>Deniz ve Ekin’in ailesiyle PlanO’yu keşfet. Okul bilgileri ve kayıtlar örnektir. Değişikliklerin denemede kalır.</T>
   <View style={{gap:10,padding:16,borderRadius:20,backgroundColor:c.sage}}>
    <Line><Glyph name={icon} color={c.active}/><T kind="section">{title}</T></Line>
    <T kind="small">{copy}</T>

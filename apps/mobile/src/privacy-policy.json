@@ -5,11 +5,11 @@
   },
   {
     "heading": false,
-    "text": "Planimo, velilerin okul duyurularını ve aile hazırlıklarını yönetmesine yardımcı olur."
+    "text": "PlanO, velilerin okul duyurularını ve aile hazırlıklarını yönetmesine yardımcı olur."
   },
   {
     "heading": false,
-    "text": "Bu politika Planimo mobil uygulamasını ve bu bilgilendirme sitesini kapsar. Yayıncı ve veri sorumlusu Murat Engin’dir. Gizlilik sorularınız için lunaacademy2026@gmail.com adresinden iletişime geçebilirsiniz."
+    "text": "Bu politika PlanO mobil uygulamasını ve bu bilgilendirme sitesini kapsar. Yayıncı ve veri sorumlusu Murat Engin’dir. Gizlilik sorularınız için lunaacademy2026@gmail.com adresinden iletişime geçebilirsiniz."
   },
   {
     "heading": true,
@@ -57,7 +57,7 @@
   },
   {
     "heading": false,
-    "text": "Belge analizi izninizi verdiğinizde metin, Supabase işlevleri üzerinden Google Gemini’ye gönderilir. Planimo öğrenci adlarını ve bazı iletişim bilgilerini maskelemeye çalışır, fakat bütün kişisel bilgilerin gizlendiği garanti edilemez. Sağlık, kimlik veya başka hassas bilgileri eklemeyin."
+    "text": "Belge analizi izninizi verdiğinizde metin, Supabase işlevleri üzerinden Google Gemini’ye gönderilir. PlanO öğrenci adlarını ve bazı iletişim bilgilerini maskelemeye çalışır, fakat bütün kişisel bilgilerin gizlendiği garanti edilemez. Sağlık, kimlik veya başka hassas bilgileri eklemeyin."
   },
   {
     "heading": false,
@@ -65,7 +65,7 @@
   },
   {
     "heading": false,
-    "text": "Google’ın işlediği veriler kendi hizmet şartları ve saklama uygulamalarına da tabidir. Planimo bu sağlayıcının hesabına veya sunucu ayarlarına erişim politikasını kullanıcı adına değiştirmez. Gemini API şartları ve Google gizlilik politikası."
+    "text": "Google’ın işlediği veriler kendi hizmet şartları ve saklama uygulamalarına da tabidir. PlanO bu sağlayıcının hesabına veya sunucu ayarlarına erişim politikasını kullanıcı adına değiştirmez. Gemini API şartları ve Google gizlilik politikası."
   },
   {
     "heading": true,
@@ -105,7 +105,7 @@
   },
   {
     "heading": false,
-    "text": "Planimo velilere yöneliktir. Çocuklar için doğrudan hesap oluşturulması amaçlanmaz. Çocuğun tam adı yerine takma ad kullanabilirsiniz. Yalnız yönetmeye yetkili olduğunuz bilgileri ekleyin."
+    "text": "PlanO velilere yöneliktir. Çocuklar için doğrudan hesap oluşturulması amaçlanmaz. Çocuğun tam adı yerine takma ad kullanabilirsiniz. Yalnız yönetmeye yetkili olduğunuz bilgileri ekleyin."
   },
   {
     "heading": true,

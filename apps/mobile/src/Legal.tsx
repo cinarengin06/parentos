@@ -14,12 +14,12 @@ export function Legal({support=false}:{support?:boolean}){
   <T kind="section">Destek</T>
   <T>Yayıncı ve veri sorumlusu · Murat Engin</T>
   <T>{email}</T>
-  <Btn label="Destek e-postası yaz" icon="mail-outline" on={()=>void open('mailto:'+email+'?subject=Planimo%20destek')}/>
+  <Btn label="Destek e-postası yaz" icon="mail-outline" on={()=>void open('mailto:'+email+'?subject=PlanO%20destek')}/>
   <T kind="small">Mesajına sorunun hangi adımda olduğunu ve telefon modelini ekleyebilirsin. Şifre, doğrulama kodu veya çocuklara ait hassas belge gönderme.</T>
   {base&&<Btn label="Destek sayfası" icon="open-outline" on={()=>void open(base+'/support/')}/>}
   <T kind="section">Uygulamaya erişemiyorsan</T>
   <T kind="small">Hesabında kullandığın e-posta adresinden hesap silme talebi gönderebilirsin. Hesap sahipliğini doğrulamamız gerekebilir.</T>
-  <Btn label="Silme talebi e-postası" on={()=>void open('mailto:'+email+'?subject=Planimo%20hesap%20silme%20talebi')}/>
+  <Btn label="Silme talebi e-postası" on={()=>void open('mailto:'+email+'?subject=PlanO%20hesap%20silme%20talebi')}/>
   {!!message&&<State text={message}/>}
  </>;
  return <>
@@ -30,7 +30,7 @@ export function Legal({support=false}:{support?:boolean}){
     <Btn label="Analiz iznimi geri al" on={()=>void revokeAiConsent().then(()=>setMessage('Belge analizi izni geri alındı.')).catch(()=>setMessage('İzin tercihi güncellenemedi.'))}/>
    </Box>
    {base&&<Btn label="Web gizlilik politikası" icon="open-outline" on={()=>void open(base+'/privacy/')}/>}
-   <Btn label="Gizlilik talebi gönder" icon="mail-outline" on={()=>void open('mailto:'+email+'?subject=Planimo%20gizlilik%20talebi')}/>
+   <Btn label="Gizlilik talebi gönder" icon="mail-outline" on={()=>void open('mailto:'+email+'?subject=PlanO%20gizlilik%20talebi')}/>
    {!!message&&<State text={message}/>}
  </>;
 }

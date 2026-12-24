@@ -46,7 +46,7 @@ export async function notificationAction(response:N.NotificationResponse){
    else if(tr.getUTCHours()<8){tr.setUTCHours(8,0,0,0);at=new Date(tr.getTime()-10800000);}
    await N.cancelScheduledNotificationAsync('planimo-snooze-'+row.id);
    await N.scheduleNotificationAsync({identifier:'planimo-snooze-'+row.id,
-     content:{title:'Planimo · Hatırlatma',body:row.sanitized_text,categoryIdentifier:'PLANIMO_ITEM',sound:'default',data:{item:row.id,day:row.due_date}},
+     content:{title:'PlanO · Hatırlatma',body:row.sanitized_text,categoryIdentifier:'PLANIMO_ITEM',sound:'default',data:{item:row.id,day:row.due_date}},
      trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:at,channelId:'family'}});
  }
 }

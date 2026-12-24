@@ -35,7 +35,7 @@ export function DeleteAccount({owner}:{owner:string}){
      try{await SecureStore.deleteItemAsync(key)}catch{localFailed=true}
     }
    }
-   if(localFailed)Alert.alert('Hesabın silindi','Bu cihazdaki bazı kayıtlar temizlenemedi. Planimo’yu kaldırarak cihazdaki kalan yerel verileri de temizleyebilirsin.');
+   if(localFailed)Alert.alert('Hesabın silindi','Bu cihazdaki bazı kayıtlar temizlenemedi. PlanO’yu kaldırarak cihazdaki kalan yerel verileri de temizleyebilirsin.');
    await supabase.auth.signOut({scope:'local'});
   }catch(e){fail(e instanceof Error?e.message:'Silme tamamlanamadı.')}
   finally{setBusy(false)}

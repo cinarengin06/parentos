@@ -1,3 +1,5 @@
+import {names as paletteNames} from './palettes';
+import {CalendarField} from './CalendarField';
 import {DemoGuide,sampleBook,samplePlans} from './DemoGuide';
 import {DemoFooter} from './Design';
 import {Legal} from './Legal';
@@ -9,7 +11,7 @@ import {useLaunchReady} from './Brand';
 import {enablePush} from './push';
 import {Weather} from './Weather';
 import {Avatar,avatar,MenuRow,MoveDate,Completion,symbols,tints,tintNames} from './Personal';
-import {useTheme} from './Design';
+import {useTheme,PalettePicker} from './Design';
 import {SchoolDays,importSchoolMaterial} from './SchoolPlan';
 import {emptyBook, schoolDay, type Book} from './school';
 import { Archive, loadBook, saveBook } from './Archive';
@@ -156,7 +158,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const name = (id?: string | null) => profiles.find((p) => p.id === id)?.display_name;
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const [incoming, pending] = useState<string>();
-  const {mode,setMode}=useTheme();
+  const {mode,setMode,palette}=useTheme();
   const [inviteEmail,setInviteEmail]=useState('');
   const [inviteCode,setInviteCode]=useState('');
   const [canScroll,allowScroll]=useState(true);
@@ -841,7 +843,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       </Line>
       <T kind="section">Tercihler</T>
       <Box>
-        <MenuRow icon="moon-outline" title="Görünüm" value={mode} on={()=>dialog('Görünüm')}/>
+        <MenuRow icon="moon-outline" title="Görünüm" value={paletteNames[palette]+' · '+mode} on={()=>dialog('Görünüm')}/>
         {bookReady&&<MenuRow icon="options-outline" title="Ana sayfam" on={()=>dialog('Ana sayfam')}/>}
         <MenuRow icon="notifications-outline" title="Hatırlatmalar" on={()=>dialog('Hatırlatmalar')}/>
       </Box>
@@ -1068,6 +1070,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
             {!!inviteCode&&<><T>Davet kodu 7 gün geçerli. Diğer ebeveyn hesabına giriş yaptıktan sonra Aileye katıl alanına bu kodu girebilir.</T><Text selectable style={{color:c.ink}}>{inviteCode}</Text></>}
           </>:sheet==='Görünüm'?<>
             {(['Sistem','Açık','Koyu'] as const).map(m=><Btn key={m} label={m} selected={mode===m} on={()=>setMode(m)}/>)}
+            <PalettePicker/>
           </>:sheet==='Ana sayfam'?<>
             <T kind="small">Bugünün planı her zaman görünür. Diğer bölümleri seç.</T>
             {sections.map((label,i)=><Btn key={label} selected={enabled(i)} label={label}
@@ -1271,8 +1274,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
 function DateField({ initial, change }: { initial: string | null; change: (v: string | null) => void }) {
   const [value, set] = useState(initial && initial !== 'invalid' ? dayLabel(initial) : '');
   return (
-    <Field
-      label="Tarih · GG.AA.YYYY"
+    <CalendarField
+      label="Tarih"
       value={value}
       onChangeText={(v) => {
         set(v);

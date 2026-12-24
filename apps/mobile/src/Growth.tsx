@@ -1,3 +1,4 @@
+import {CalendarField} from './CalendarField';
 import {Glyph} from './Glyph';
 import { Segmented, T, useColors } from './Design';
 import React, { useEffect, useRef, useState } from 'react';
@@ -232,14 +233,7 @@ export function Growth({
             tap={() => setDate(dayLabel(offset(today, -1)))}
           />
         </View>
-        <TextInput
-          accessibilityLabel="Gözlem tarihi"
-          placeholder="GG.AA.YYYY"
-          style={s.field}
-          value={date}
-          editable={!busy}
-          onChangeText={setDate}
-        />
+        <CalendarField label="Gözlem tarihi" max={today} optional={false} value={date} editable={!busy} onChangeText={setDate}/>
         {(!iso || iso > today) && (
           <Text style={s.note}>Geçerli bir tarih gir. İleri tarihli gözlem eklenemez.</Text>
         )}

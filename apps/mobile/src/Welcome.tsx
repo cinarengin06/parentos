@@ -1,4 +1,4 @@
-import {motto} from './Brand';
+import {greeting,motto} from './Brand';
 import {InputArt,CalendarArt} from './OnboardingArt';
 import React,{useEffect,useRef,useState} from 'react';
 import {Animated,PanResponder,AccessibilityInfo,Image,ScrollView,View,Pressable} from 'react-native';
@@ -6,7 +6,7 @@ import {Btn,Line,T,useColors} from './Design';
 import {Glyph} from './Glyph';
 
 const pages=[
- {title:'Okuldan gelenleri ekle',text:'WhatsApp’taki okul duyurusunu Paylaş → Planimo ile gönder. PDF, ekran görüntüsü veya not ekle, istersen kendin yaz.',hint:'Önemli tarihler ve yapılacaklar aile takvimine yerleşsin.',art:2},
+ {title:'Okuldan gelenleri ekle',text:'WhatsApp’taki okul duyurusunu Paylaş → PlanO ile gönder. PDF, ekran görüntüsü veya not ekle, istersen kendin yaz.',hint:'Önemli tarihler ve yapılacaklar aile takvimine yerleşsin.',art:2},
  {title:'Ders programı ve akademik takvim',text:'Ders programını ve akademik takvimi yükle. Dersleri, sınavları ve tatilleri aynı takvimde gör.',hint:'Dersler takvimde kalır. Görev listeni doldurmaz.',art:1},
  {title:'Hazırlıkları gözden kaçırma',text:'Ödevleri, ödemeleri ve yaklaşan etkinlikleri takip et. Yarın için gerekenleri tek listede kontrol et.',hint:'Hatırlatmalar için bildirim izni verebilirsin.',art:0},
  {title:'Ailece paylaş, birlikte takip et',text:'Çocuklarını ekle, diğer ebeveyni davet et. İşleri paylaşın ve tamamlananları birlikte görün.',hint:'İlk adımın ana sayfada hazır olacak.',art:3},
@@ -38,7 +38,7 @@ export function Welcome({finish,demo}:{finish:()=>void;demo:()=>void}){
        </View>}
        <View ref={heading} style={{gap:12}}>
          <T kind="tiny" color={c.muted}>{step+1} / {pages.length}</T>
-         <T kind="title">{page.title}</T>
+         <T kind="title">{step===0?greeting():page.title}</T>
          <T>{page.text}</T>
          <Line><Glyph name="checkmark-circle-outline" color={c.gold} size={18}/><T kind="small" color={c.muted}>{step===0?motto():page.hint}</T></Line>
        </View>

@@ -1,3 +1,4 @@
+import {CalendarField} from './CalendarField';
 import {AnalysisFlow,Reveal} from './AnalysisFlow';
 import {occurrences} from './recurrence';
 import { GeminiProvider, redactNotice } from '../../../packages/contracts/gemini';
@@ -392,7 +393,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
           <Btn compact disabled={busy} label="Paylaşımı kaldır" on={clearIncoming} />
         </Box>}
         <T kind="small" color={c.muted}>
-          Duyuru, sınav, etkinlik ve malzeme listesi ekle. Planimo tarihleri ve hazırlıkları aile planına dönüştürür.
+          Duyuru, sınav, etkinlik ve malzeme listesi ekle. PlanO tarihleri ve hazırlıkları aile planına dönüştürür.
         </T>
         {contentType&&canReadNotice()&&<T kind="tiny" color={c.muted}>PDF, PNG veya JPEG · En fazla 6 sayfa ve 10 MB</T>}
         {status}
@@ -513,7 +514,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
                 <Btn key={day} compact label={label(day)} selected={day===value.date}
                   on={() => patch(i,{start:label(day)})} />)}
             </Line>}
-            <Field label="Tarih · GG.AA.YYYY" value={d.start}
+            <CalendarField label="Tarih" value={d.start}
               onChangeText={start => patch(i,{start,later:false})} />
             {!d.weekday && <Btn compact label="Henüz belli değil" selected={!!d.later}
               on={() => patch(i,{start:'',end:'',later:true})} />}
@@ -556,12 +557,12 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
                   label={['Tek sefer','Her gün','Her hafta','Her ay'][n]} selected={(a.recurrence||'none')===repeat}
                   on={()=>patch(i,{a:{...a,recurrence:repeat==='none'?undefined:repeat}})}/>)}</Line>
                 {a.recurrence&&<T kind="tiny">İlk 8 tekrar eklenir. Tarihleri kaydetmeden kontrol et.</T>}
-                <Field
-                  label="Tarih · GG.AA.YYYY"
+                <CalendarField
+                  label="Tarih"
                   value={d.start}
                   onChangeText={(start) => patch(i, { start })}
                 />
-                <Field
+                <CalendarField
                   label="Bitiş · isteğe bağlı"
                   value={d.end}
                   onChangeText={(end) => patch(i, { end })}
@@ -722,7 +723,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
         {drafts.map((d, i) => !d.idea && card(d, i))}
         {!!report.suggestions.length && (
           <>
-            <T kind="section">Planimo önerileri</T>
+            <T kind="section">PlanO önerileri</T>
             <T color={c.muted}>İsteğe bağlı · Okulun talebi değil.</T>
             {drafts.map((d, i) => d.idea && card(d, i))}
           </>

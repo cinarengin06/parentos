@@ -24,10 +24,20 @@
                                 <constraint firstAttribute="height" constant="180" id="log-height-1"/>
                               </constraints>
                             </imageView>
-                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Planimo" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="Planimo-Title">
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" usesAttributedText="YES" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="Planimo-Title">
                               <rect key="frame" x="24" y="495" width="345" height="62"/>
-                              <fontDescription key="fontDescription" type="boldSystem" pointSize="48"/>
-                              <color key="textColor" red="1" green="0.9569" blue="0.902" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                              <attributedString key="attributedText">
+                                <fragment content="Plan"><attributes>
+                                  <color key="NSColor" red="1" green="0.9569" blue="0.902" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                  <font key="NSFont" size="48" type="boldSystem"/>
+                                  <paragraphStyle key="NSParagraphStyle" alignment="center"/>
+                                </attributes></fragment>
+                                <fragment content="O"><attributes>
+                                  <color key="NSColor" red="1" green="0.59" blue="0.235" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                  <font key="NSFont" size="48" type="boldSystem"/>
+                                  <paragraphStyle key="NSParagraphStyle" alignment="center"/>
+                                </attributes></fragment>
+                              </attributedString>
                               <nil key="highlightedColor"/>
                             </label>
                             <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Leave the reminders to us. Enjoy the moment!" textAlignment="center" lineBreakMode="wordWrap" numberOfLines="2" translatesAutoresizingMaskIntoConstraints="NO" id="Planimo-Motto">

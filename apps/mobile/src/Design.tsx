@@ -1,3 +1,4 @@
+import {names,palettes,symbols,tint} from './palettes';
 import React, { type ReactNode } from 'react';
 import {
 
@@ -29,26 +30,65 @@ export const dark:typeof light = {
   danger:'#FFABA2', hero:'#315784', holiday:'#572F3A',
 };
 export type Mode='Sistem'|'Açık'|'Koyu';
-const Theme=React.createContext({colors:light,mode:'Açık' as Mode,setMode:(_mode:Mode)=>{}});
+const Theme=React.createContext({colors:light,palette:0,setPalette:(_index:number)=>{},mode:'Açık' as Mode,setMode:(_mode:Mode)=>{}});
 export const useTheme=()=>React.useContext(Theme);
 export const useColors=()=>useTheme().colors;
 export function ThemeProvider({children}:{children:ReactNode}){
   const system=useColorScheme();
   const [mode,change]=React.useState<Mode>('Açık');
-  const key='parentos-theme';
+  const [palette,pick]=React.useState(0);
+  const key='parentos-theme',paletteKey='plano.palette';
+  async function read(k:string){
+    return Platform.OS==='web'?globalThis.localStorage?.getItem(k):SecureStore.getItemAsync(k);
+  }
+  async function write(k:string,v:string){
+    if(Platform.OS==='web')globalThis.localStorage?.setItem(k,v);
+    else await SecureStore.setItemAsync(k,v);
+  }
   React.useEffect(()=>{
-    if(Platform.OS!=='web') SecureStore.getItemAsync(key).then(m=>{
-      if(m==='Sistem'||m==='Koyu'||m==='Açık')change(m);
-    }).catch(()=>{});
+    read(key).then(m=>{if(m==='Sistem'||m==='Koyu'||m==='Açık')change(m)}).catch(()=>{});
+    read(paletteKey).then(v=>{if(v&&palettes[Number(v)])pick(Number(v))}).catch(()=>{});
   },[]);
   function setMode(m:Mode){
     change(m);
-    if(Platform.OS!=='web')void SecureStore.setItemAsync(key,m).catch(()=>{});
+    void write(key,m).catch(()=>{});
   }
-  const colors=mode==='Koyu'||(mode==='Sistem'&&system==='dark')?dark:light;
-  return <Theme.Provider value={{colors,mode,setMode}}>
+  function setPalette(index:number){
+    pick(index);
+    void write(paletteKey,String(index)).catch(()=>{});
+  }
+  const night=mode==='Koyu'||(mode==='Sistem'&&system==='dark');
+  const colors=React.useMemo(()=>{
+    const base=night?dark:light;
+    if(!palette)return base;
+    const {cover,ink,accent}=palettes[palette];
+    const action=night?tint(accent,cover,0.68):accent;
+    return {...base,accent:action,active:action,onAccent:night?ink:'#FFFFFF',
+      ink:night?cover:ink,green:night?cover:ink,hero:night?tint(ink,accent,0.42):ink,
+      bg:night?tint('#0C1423',ink,0.48):tint('#FFFFFF',cover,0.43),
+      surface:night?tint('#172538',ink,0.54):'#FFFFFF',
+      border:night?tint(ink,cover,0.22):tint(cover,ink,0.12),
+      sage:night?tint(ink,cover,0.15):cover,sand:night?tint(ink,accent,0.4):tint(cover,accent,0.09)};
+  },[night,palette]);
+  return <Theme.Provider value={{colors,mode,setMode,palette,setPalette}}>
     <StatusBar barStyle={colors.night?'light-content':'dark-content'}/>{children}
   </Theme.Provider>;
+}
+export function PalettePicker(){
+ const {palette,setPalette,colors:c}=useTheme();
+ return <View style={{gap:10}}>
+   <T kind="section">Uygulama teması</T>
+   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+     {palettes.map((p,i)=><Pressable accessibilityRole="button" accessibilityState={{selected:i===palette}}
+       key={names[i]} onPress={()=>setPalette(i)} style={{flexBasis:'46%',flexGrow:1,gap:6,padding:12,
+         borderRadius:16,backgroundColor:p.cover,borderWidth:2,borderColor:palette===i?p.accent:'transparent'}}>
+       <Line><Glyph name={symbols[i]} color={p.accent}/><View style={{flex:1}}/>
+         {palette===i&&<Glyph name="checkmark-circle" color={p.accent}/>}</Line>
+       <T kind="small" bold color={p.ink}>{names[i]}</T>
+     </Pressable>)}
+   </View>
+   <T kind="tiny" color={c.muted}>Tema seçimin bu cihazda saklanır.</T>
+ </View>;
 }
 export const glyphs: Record<string, string> = {
   Sınav: 'school-outline',

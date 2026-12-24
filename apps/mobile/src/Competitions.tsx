@@ -1,3 +1,4 @@
+import {CalendarField} from './CalendarField';
 import {ensureAiConsent} from './aiConsent';
 import React,{useEffect,useRef,useState} from 'react';
 import {Linking,View} from 'react-native';
@@ -138,7 +139,7 @@ export function Competitions({familyId,profiles,initial,demo,addToCalendar}:{fam
   <Line wrap>{profiles.map(p=><Btn key={p.id} label={p.display_name} selected={p.id===t.child} disabled={t.items.some(i=>i.linked)} on={()=>patch({child:p.id})}/>)}</Line>
   <Line wrap>{[...new Set(records.map(r=>r.data.team).filter(Boolean))].map(team=><Btn key={team} label={team} selected={t.team===team} disabled={busy} on={()=>patch({team})}/>)}</Line>
   <Field editable={!busy} label="Takım adı · isteğe bağlı"  maxLength={80} value={t.team} onChangeText={team=>patch({team})}/>
-  <T kind="small">Sezon ve etkinliği gir. Planimo resmî kaynakları bulup takip etsin.</T>
+  <T kind="small">Sezon ve etkinliği gir. PlanO resmî kaynakları bulup takip etsin.</T>
   <Btn icon="search-outline" label={t.tracking?.enabled?'Kaynakları yenile':'Kaynakları bul ve takip et'} disabled={busy||!t.title.trim()||!t.season.trim()||!t.event.trim()} on={()=>void run(findAndFollow)}/>
   {(t.tracking?.sources||[]).map(source=><Btn key={source.url} compact label={source.title} icon="open-outline" on={()=>void Linking.openURL(source.url).catch(()=>fail('Kaynak açılamadı.'))}/>)}
   {t.tracking?.checkedAt&&<T kind="tiny">Son kontrol · {new Date(t.tracking.checkedAt).toLocaleString('tr-TR')}</T>}
@@ -166,7 +167,7 @@ export function Competitions({familyId,profiles,initial,demo,addToCalendar}:{fam
   {t.items.map(i=><Box key={i.id}>
     <Line wrap>{kinds.map(kind=><Btn key={kind} compact label={kind} selected={kind===i.kind} disabled={i.linked} on={()=>itemPatch(i.id,{kind})}/>)}</Line>
     <Field editable={!busy&&!i.linked} label="Başlık" value={i.title} maxLength={180} onChangeText={title=>itemPatch(i.id,{title})}/>
-    <Field editable={!busy&&!i.linked} label="Tarih · GG.AA.YYYY · bilinmiyorsa boş" value={i.date} onChangeText={date=>itemPatch(i.id,{date})}/>
+    <CalendarField editable={!busy&&!i.linked} label="Tarih · bilinmiyorsa boş" value={i.date} onChangeText={date=>itemPatch(i.id,{date})}/>
     {!!i.evidence&&<T kind="tiny">Rehberden · {i.evidence}</T>}
     <Line wrap>
       {i.kind==='Hazırlık'&&<Btn icon={i.done?'checkmark-circle':'ellipse-outline'} label={i.done?'Hazır':'Hazır değil'} on={()=>itemPatch(i.id,{done:!i.done})}/>}
