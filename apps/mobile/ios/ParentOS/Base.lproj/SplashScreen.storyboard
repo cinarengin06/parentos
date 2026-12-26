@@ -24,22 +24,21 @@
                                 <constraint firstAttribute="height" constant="180" id="log-height-1"/>
                               </constraints>
                             </imageView>
-                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" usesAttributedText="YES" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="Planimo-Title">
-                              <rect key="frame" x="24" y="495" width="345" height="62"/>
-                              <attributedString key="attributedText">
-                                <fragment content="Plan"><attributes>
-                                  <color key="NSColor" red="1" green="0.9569" blue="0.902" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-                                  <font key="NSFont" size="48" type="boldSystem"/>
-                                  <paragraphStyle key="NSParagraphStyle" alignment="center"/>
-                                </attributes></fragment>
-                                <fragment content="O"><attributes>
-                                  <color key="NSColor" red="1" green="0.59" blue="0.235" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-                                  <font key="NSFont" size="48" type="boldSystem"/>
-                                  <paragraphStyle key="NSParagraphStyle" alignment="center"/>
-                                </attributes></fragment>
-                              </attributedString>
-                              <nil key="highlightedColor"/>
-                            </label>
+                            <stackView opaque="NO" contentMode="scaleToFill" alignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="Planimo-Title">
+                              <rect key="frame" x="126" y="495" width="141" height="62"/>
+                              <subviews>
+                                <label opaque="NO" userInteractionEnabled="NO" text="Plan" translatesAutoresizingMaskIntoConstraints="NO" id="Opl-AN-001">
+                                  <rect key="frame" x="0" y="2" width="103" height="58"/>
+                                  <fontDescription key="fontDescription" type="boldSystem" pointSize="48"/>
+                                  <color key="textColor" red="1" green="0.9569" blue="0.902" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                </label>
+                                <label opaque="NO" userInteractionEnabled="NO" text="O" translatesAutoresizingMaskIntoConstraints="NO" id="Opl-AN-002">
+                                  <rect key="frame" x="103" y="2" width="38" height="58"/>
+                                  <fontDescription key="fontDescription" type="boldSystem" pointSize="48"/>
+                                  <color key="textColor" red="1" green="0.59" blue="0.235" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                </label>
+                              </subviews>
+                            </stackView>
                             <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Leave the reminders to us. Enjoy the moment!" textAlignment="center" lineBreakMode="wordWrap" numberOfLines="2" translatesAutoresizingMaskIntoConstraints="NO" id="Planimo-Motto">
                               <rect key="frame" x="24" y="565" width="345" height="48"/>
                               <fontDescription key="fontDescription" type="system" pointSize="18"/>
@@ -50,11 +49,10 @@
                         <viewLayoutGuide key="safeArea" id="Rmq-lb-GrQ"/>
                         <constraints>
                             <constraint firstItem="Planimo-Title" firstAttribute="top" secondItem="EXPO-SplashScreen" secondAttribute="bottom" constant="12" id="title-top"/>
-                            <constraint firstItem="Planimo-Title" firstAttribute="leading" secondItem="EXPO-ContainerView" secondAttribute="leading" constant="24" id="title-left"/>
-                            <constraint firstItem="EXPO-ContainerView" firstAttribute="trailing" secondItem="Planimo-Title" secondAttribute="trailing" constant="24" id="title-right"/>
+                            <constraint firstItem="Planimo-Title" firstAttribute="centerX" secondItem="EXPO-ContainerView" secondAttribute="centerX" id="title-left"/>
                             <constraint firstItem="Planimo-Motto" firstAttribute="top" secondItem="Planimo-Title" secondAttribute="bottom" constant="8" id="motto-top"/>
-                            <constraint firstItem="Planimo-Motto" firstAttribute="leading" secondItem="Planimo-Title" secondAttribute="leading" id="motto-left"/>
-                            <constraint firstItem="Planimo-Motto" firstAttribute="trailing" secondItem="Planimo-Title" secondAttribute="trailing" id="motto-right"/>
+                            <constraint firstItem="Planimo-Motto" firstAttribute="leading" secondItem="EXPO-ContainerView" secondAttribute="leading" constant="24" id="motto-left"/>
+                            <constraint firstItem="Planimo-Motto" firstAttribute="trailing" secondItem="EXPO-ContainerView" secondAttribute="trailing" constant="-24" id="motto-right"/>
                             <constraint firstItem="EXPO-SplashScreen" firstAttribute="centerY" secondItem="EXPO-ContainerView" secondAttribute="centerY" constant="-60" id="0VC-Wk-OaO"/>
                             <constraint firstItem="EXPO-SplashScreen" firstAttribute="centerX" secondItem="EXPO-ContainerView" secondAttribute="centerX" id="zR4-NK-mVN"/>
                         </constraints>
