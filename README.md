@@ -11,3 +11,13 @@ Use synthetic test data only. Do not use production until privacy, deletion, RLS
 
 ## Hosted development
 The foundation migration was applied via the SQL Editor. Reconcile migration history before using db push. Never reset the hosted database. Keep the client URL and publishable key in apps/mobile/.env only. CI uses an isolated local database.
+
+## Mobile release commands
+
+Planimo's Expo project root is `apps/mobile`. Its package entry is
+`expo-router/entry`, which loads the routes in `apps/mobile/app`.
+Run EAS from that directory. From the repository root, use the workspace
+wrapper with an installed EAS CLI, for example
+`npm run eas:mobile -- build --platform ios --profile production`.
+The wrapper keeps the repository workspace and lockfile available while
+selecting the mobile project's Expo config and EAS profile.

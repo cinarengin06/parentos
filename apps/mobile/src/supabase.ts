@@ -6,9 +6,7 @@ import { Platform } from 'react-native';
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-if (!url || !key) {
-  throw new Error('Supabase configuration missing');
-}
+export const supabaseConfigured = Boolean(url && key);
 
 const storage = {
   getItem: async (key: string) => {
@@ -41,7 +39,7 @@ const storage = {
   },
 };
 
-export const supabase = createClient(url, key, {
+export const supabase = createClient(url || 'https://configuration.invalid', key || 'configuration-missing', {
   auth: {
     storage,
     flowType: 'pkce',

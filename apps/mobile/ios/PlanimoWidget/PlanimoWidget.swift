@@ -1,6 +1,6 @@
 import WidgetKit
 import SwiftUI
-private let group = "group.com.lunaacademy.planimo"
+private let group = "group.com.lunaacademy.planimo.widget"
 struct PlanEntry: TimelineEntry {
  let date: Date
  let label: String

@@ -23,7 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../src/supabase';
 import { familyInput, validEmail, validToken } from '../../../packages/contracts/onboarding';
 
-const EMAIL_LOGIN_ENABLED = false;
+const EMAIL_LOGIN_ENABLED = true;
 
 type Family = {
   id: string;

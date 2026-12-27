@@ -3,7 +3,7 @@
     "name": "PlanO",
     "icon": "./assets/icon.png",
     "version": "1.2.0",
-    "slug": "parentos",
+    "slug": "planimo",
     "scheme": "parentos",
     "plugins": [
       "expo-router",
@@ -30,10 +30,27 @@
         {
           "locationWhenInUsePermission": "Okula çıkmadan yerel hava durumunu göstermek için yaklaşık konumunu kullanabiliriz."
         }
+      ],
+      "@react-native-firebase/app",
+      "@react-native-firebase/analytics",
+      "@react-native-firebase/crashlytics",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "dynamic",
+            "deploymentTarget": "15.1"
+          }
+        }
       ]
     ],
     "ios": {
-      "bundleIdentifier": "com.lunaacademy.planimo"
+      "bundleIdentifier": "com.lunaacademy.planimo",
+      "entitlements": {
+        "aps-environment": "production",
+        "com.apple.security.application-groups": ["group.com.lunaacademy.planimo.widget"]
+      },
+      "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {
       "adaptiveIcon": {
@@ -41,7 +58,8 @@
         "backgroundColor": "#0F2B4C"
       },
       "versionCode": 3,
-      "package": "com.lunaacademy.planimo"
+      "package": "com.lunaacademy.planimo",
+      "googleServicesFile": "./google-services.json"
     },
     "platforms": [
       "ios",
@@ -51,9 +69,9 @@
     "userInterfaceStyle": "light",
     "extra": {
       "eas": {
-        "projectId": "fc3300bf-f532-4773-ab60-aeab7d8d8c0c"
+        "projectId": "b6d7e38c-7654-4cfe-9bc3-8d820c67c181"
       },
-      "remotePushEnabled": false
+      "remotePushEnabled": true
     },
     "owner": "shibashi-new"
   }
