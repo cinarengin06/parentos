@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "ios": {
+      "bundleIdentifier": "com.lunaacademy.planimo",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "b6d7e38c-7654-4cfe-9bc3-8d820c67c181"
+      }
+    }
+  }
+}

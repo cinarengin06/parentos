@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "63052824999",
+    "project_id": "plano-f92e5",
+    "storage_bucket": "plano-f92e5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:63052824999:android:84cbc58d357846567eb682",
+        "android_client_info": {
+          "package_name": "com.lunaacademy.planimo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD17R8dcoaQiHRp5YVbWHUwwohQpNc2VyE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
