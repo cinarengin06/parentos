@@ -8,3 +8,15 @@ supabase/.temp/
 **/*firebase-adminsdk*.json
 **/AuthKey_*.p8
 **/service-account*.json
+
+# Local and generated files
+.DS_Store
+*.bak
+*.backup
+*.firebase-backup
+
+# Android generated files
+apps/mobile/android/app/debug.keystore
+apps/mobile/android/app/google-services.json
+apps/mobile/modules/notice-reader/android/build/
+*.backup-*
