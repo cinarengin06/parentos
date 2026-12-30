@@ -1,3 +1,4 @@
+import {SetupFlow} from './SetupFlow';
 import { pageSize, type Journal } from './Growth';
 import type { Observation } from '../../../packages/contracts/growth';
 import {AppState} from 'react-native';
@@ -13,6 +14,8 @@ export function FamilyPlanner({
   familyName,
   reload,
   first,
+  onboardingStep,
+  onOnboardingStep,
 }: {
   owner: string;
   family: string;
@@ -20,6 +23,8 @@ export function FamilyPlanner({
   familyName: string;
   reload: () => void;
   first: boolean;
+  onboardingStep:number|null;
+  onOnboardingStep:(step:number)=>Promise<void>;
   profiles: Journal['profiles'];
 }) {
   const journal = useMemo<Journal>(
@@ -87,6 +92,11 @@ export function FamilyPlanner({
         if (error) throw error;
         return data;
       },
+      async familyCode(){
+        const {data,error}=await supabase.rpc('create_family_login_code',{p_family:family});
+        if(error)throw error;
+        return data as string;
+      },
       async invite(email){
         const {data,error}=await supabase.rpc('invite_parent',{p_family:family,p_email:email});
         if(error)throw error;
@@ -135,6 +145,7 @@ export function FamilyPlanner({
     }),
     [family],
   );
+  if(onboardingStep!==null&&onboardingStep<5)return <SetupFlow owner={owner} profiles={profiles} step={onboardingStep} advance={onOnboardingStep} store={store}/>;
   return (
     <Planner
       familyId={family}

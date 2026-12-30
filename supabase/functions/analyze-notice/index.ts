@@ -2,7 +2,8 @@ import { generate } from './model.ts';
 import { z } from 'zod';
 
 const input = z.object({
-  calendarMode:z.enum(['weekly','academic','competition']).optional(),
+  requestId:z.string().uuid().optional(),
+  calendarMode:z.enum(['weekly','academic','competition','document']).optional(),
   consent:z.literal('parent-text-v1'), text:z.string().trim().min(3).max(20000)
 }).strict();
 const respond = (data:unknown,status=200) => Response.json(data,{
@@ -35,7 +36,23 @@ Deno.serve(async (req) => {
     const count=usage.get(account.id)??0;
     if(count>=5)return fail(429);
     usage.set(account.id,count+1);
-    return respond(await generate(parsed.data.text,key,fetch,undefined,parsed.data.calendarMode));
+    const requestId=parsed.data.requestId;
+    async function notify(kind:string){
+      if(!requestId)return;
+      const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+      if(!service)return;
+      try{
+        const queued=await fetch(Deno.env.get('SUPABASE_URL')+'/rest/v1/rpc/enqueue_document_notification',{
+          method:'POST',headers:{apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'},
+          body:JSON.stringify({p_user:account.id,p_request:requestId,p_kind:kind}),signal:AbortSignal.timeout(5000)
+        });
+        if(!queued.ok)console.warn('Document notification queue',queued.status);
+      }catch{console.warn('Document notification queue unavailable')}
+    }
+    await notify('document_received');
+    const result=await generate(parsed.data.text,key,fetch,undefined,parsed.data.calendarMode);
+    await notify('analysis_ready');
+    return respond(result);
   } catch (error) {
     console.error('analyze-notice failed',error instanceof Error?error.name+': '+error.message:'unknown error');
     return fail(502);

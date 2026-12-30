@@ -10,7 +10,7 @@ privacy="""<h1>Gizlilik politikası</h1><p class="intro">PlanO, velilerin okul d
 <p>Bu politika PlanO mobil uygulamasını ve bu bilgilendirme sitesini kapsar. Yayıncı ve veri sorumlusu Murat Engin’dir. Gizlilik sorularınız için <a href="mailto:EMAIL">EMAIL</a> adresinden iletişime geçebilirsiniz.</p>
 <h2>Hangi veriler işlenir?</h2><ul>
 <li>Hesap açma ve giriş için e-posta adresi ve teknik oturum bilgileri.</li>
-<li>Sizin eklediğiniz öğrenci adı veya takma adı, sınıfı, aile üyeliği, görevler, tarihler, ödemelere ilişkin notlar ve yarışma takipleri.</li>
+<li>Sizin eklediğiniz öğrenci adı veya takma adı, isteğe bağlı okul, yaş ve sınıf bilgisi, aile üyeliği, görevler, tarihler, ödemelere ilişkin notlar ve yarışma takipleri.</li>
 <li>Analiz için seçtiğiniz duyuru ve rehber metinleri. Kamera ve galeri yalnız sizin başlattığınız işlem için kullanılır.</li>
 <li>İzin verirseniz hava durumu için yaklaşık konum, veya seçtiğiniz şehir.</li>
 <li>Bildirimleri açtığınızda cihaz bildirim kaydı. Yerel bildirimler cihazda zamanlanır. Sunucu push'u etkin bir sürümde Expo, Apple veya Google bildirim altyapısı kullanılır.</li>

@@ -1,5 +1,5 @@
 import {clearWidget} from './widget';
-import {categories,disablePush,pushRegistered,notificationAction} from './push';
+import {categories,disablePush,pushRegistered,notificationAction,ensureChannel,notificationChannel} from './push';
 import * as N from 'expo-notifications';
 import {Platform} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -9,7 +9,7 @@ const briefPrefix='parentos-brief-';
 export function briefEnabled(){return SecureStore.getItem('parentos.brief')==='yes'}
 export async function syncBrief(rows:Row[], enable=briefEnabled()){
  if(enable && !briefEnabled()){
-   if(Platform.OS==='android')await N.setNotificationChannelAsync('family',{name:'Aile planı',importance:N.AndroidImportance.DEFAULT});
+   await ensureChannel();
    if(!(await N.requestPermissionsAsync()).granted)return false;
  }
  const all=await N.getAllScheduledNotificationsAsync();
@@ -18,7 +18,7 @@ export async function syncBrief(rows:Row[], enable=briefEnabled()){
  if(enable)for(const b of briefs(rows,Date.now()).slice(0,Math.max(0,60-all.length+old.length))){
    await N.scheduleNotificationAsync({identifier:briefPrefix+b.day,content:{title:'PlanO · Günaydın',
      body:[b.due && 'Bugün '+b.due+' iş var.',b.next && 'Yarın için '+b.next+' hazırlığı kontrol et.'].filter(Boolean).join(' ')},
-     trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(b.time),channelId:'family'}});
+     trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(b.time),channelId:notificationChannel}});
  }
  SecureStore.setItem('parentos.brief',enable?'yes':'no');
  return true;
@@ -41,12 +41,12 @@ export async function clearReminders(localOnly=false){
  await Promise.all((await scheduled()).map(cancelReminder));
 }
 export async function scheduleReminder(id:string,time:number){
- if(Platform.OS==='android')await N.setNotificationChannelAsync('family',{name:'Aile planı',importance:N.AndroidImportance.DEFAULT});
+ await ensureChannel();
  const permission=await N.requestPermissionsAsync();
  if(!permission.granted)return false;
  if(time<=Date.now())return false;
  await N.scheduleNotificationAsync({identifier:prefix+id,content:{title:'PlanO',body:'Aile planındaki yaklaşan işi kontrol et.'},
-  trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(time),channelId:'family'}});
+  trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(time),channelId:notificationChannel}});
  return true;
 }
 
@@ -58,7 +58,7 @@ export async function syncUpcoming(rows:Row[],request=false){
  await Promise.all(pending.filter(n=>n.identifier.startsWith('planimo-snooze-')&&!rows.some(r=>r.id===n.content.data?.item&&r.status==='confirmed')).map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
  const permission=request?await N.requestPermissionsAsync():await N.getPermissionsAsync();
  if(!permission.granted)return false;
- if(Platform.OS==='android')await N.setNotificationChannelAsync('family',{name:'Aile planı',importance:N.AndroidImportance.DEFAULT});
+ await ensureChannel();
  const all=await N.getAllScheduledNotificationsAsync();
  const old=all.filter(n=>n.identifier.startsWith(upcomingPrefix));
  await Promise.all(old.map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
@@ -74,16 +74,16 @@ export async function syncUpcoming(rows:Row[],request=false){
    if(time<=now&&SecureStore.getItem(key))continue;
    await N.scheduleNotificationAsync({identifier,content:{title:'PlanO · '+(date===today?'Bugün':'Yarın'),
      body:[r.sanitized_text, r.category, r.due_date!.split('-').reverse().join('.'),r.details?.time,r.details?.amount].filter(Boolean).join(' · '),data:{day:r.due_date,item:r.id}},
-     trigger:time>now?{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(time),channelId:'family'}:null});
+     trigger:time>now?{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(time),channelId:notificationChannel}:null});
    if(time<=now)SecureStore.setItem(key,'yes');
  }
  return true;
 }
-export function watchCalendar(open:(day:string)=>void){
+export function watchCalendar(open:(day:string,item?:string)=>void){
  const handle=(response:N.NotificationResponse)=>{
    void notificationAction(response).catch(()=>{});
    const d=response.notification.request.content.data?.day;
-   if(typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)){open(d);void N.clearLastNotificationResponseAsync();}
+   if(typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)){open(d,typeof response.notification.request.content.data?.item==='string'?response.notification.request.content.data.item:undefined);void N.clearLastNotificationResponseAsync();}
  };
  const sub=N.addNotificationResponseReceivedListener(handle);
  void N.getLastNotificationResponseAsync().then(r=>{if(r)handle(r)}).catch(()=>{});

@@ -1,19 +1,57 @@
 import * as N from 'expo-notifications';
 import Constants from 'expo-constants';
-import {Platform} from 'react-native';
+import {AppState,Platform} from 'react-native';
 import {supabase} from './supabase';
 import * as SecureStore from 'expo-secure-store';
 const tokenKey='planimo.push.token';
-export async function enablePush(){
- if(Platform.OS==='web'||Constants.expoConfig?.extra?.remotePushEnabled!==true)return false;
- if(Platform.OS==='android')await N.setNotificationChannelAsync('family',{name:'Aile planı',importance:N.AndroidImportance.DEFAULT,sound:'default'});
- if(!(await N.requestPermissionsAsync()).granted)throw Error('Bildirim izni gerekiyor.');
+export const notificationChannel='family-updates';
+export async function ensureChannel(){
+ if(Platform.OS==='android'){
+  // Older scheduled server notifications still use this channel.
+  await N.setNotificationChannelAsync('family',{name:'Aile planı',importance:N.AndroidImportance.DEFAULT});
+  await N.setNotificationChannelAsync(notificationChannel,{
+   name:'Aile planı bildirimleri',importance:N.AndroidImportance.HIGH,sound:'default',vibrationPattern:[0,180,100,180],
+  });
+ }
+}
+async function registerCurrentToken(){
  const projectId=Constants.easConfig?.projectId||Constants.expoConfig?.extra?.eas?.projectId||process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
  if(!projectId)throw Error('Push için Expo proje kimliği henüz tanımlanmamış.');
+ const old=await SecureStore.getItemAsync(tokenKey);
  const token=(await N.getExpoPushTokenAsync({projectId})).data;
  const {error}=await supabase.rpc('register_push',{p_token:token});
  if(error)throw Error('Bildirim kaydı tamamlanamadı.');
+ if(old&&old!==token){
+  const removed=await supabase.from('push_devices').delete().eq('token',old);
+  if(removed.error)throw removed.error;
+ }
  await SecureStore.setItemAsync(tokenKey,token);
+}
+export function watchPushRegistration(){
+ if(Platform.OS==='web'||Constants.expoConfig?.extra?.remotePushEnabled!==true)return ()=>{};
+ let live=true,working=false;
+ async function refresh(){
+  if(!live||working)return;
+  working=true;
+  try{
+   const old=await SecureStore.getItemAsync(tokenKey);
+   if(!old)return;
+   const permission=await N.getPermissionsAsync();
+   if(!permission.granted){await disablePush();return}
+   await ensureChannel();
+   await registerCurrentToken();
+  }catch{}finally{working=false}
+ }
+ void refresh();
+ const state=AppState.addEventListener('change',value=>{if(value==='active')void refresh()});
+ const token=N.addPushTokenListener(()=>void refresh());
+ return ()=>{live=false;state.remove();token.remove()};
+}
+export async function enablePush(){
+ if(Platform.OS==='web'||Constants.expoConfig?.extra?.remotePushEnabled!==true)return false;
+ await ensureChannel();
+ if(!(await N.requestPermissionsAsync()).granted)throw Error('Bildirim izni gerekiyor.');
+ await registerCurrentToken();
  return true;
 }
 export async function disablePush(){
@@ -47,6 +85,6 @@ export async function notificationAction(response:N.NotificationResponse){
    await N.cancelScheduledNotificationAsync('planimo-snooze-'+row.id);
    await N.scheduleNotificationAsync({identifier:'planimo-snooze-'+row.id,
      content:{title:'PlanO · Hatırlatma',body:row.sanitized_text,categoryIdentifier:'PLANIMO_ITEM',sound:'default',data:{item:row.id,day:row.due_date}},
-     trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:at,channelId:'family'}});
+     trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:at,channelId:notificationChannel}});
  }
 }

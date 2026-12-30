@@ -21,7 +21,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../src/supabase';
-import { familyInput, validEmail, validToken } from '../../../packages/contracts/onboarding';
+import { validEmail, validToken } from '../../../packages/contracts/onboarding';
 
 const EMAIL_LOGIN_ENABLED = true;
 
@@ -95,14 +95,8 @@ function Login() {
   const c = useColors(),
     s = styles(c);
   const [demo, setDemo] = useState(false);
-  const [intro, setIntro] = useState(()=>{
-    try {return Platform.OS==='web' ? !globalThis.localStorage?.getItem('intro.v2') : !SecureStore.getItem('intro.v2');}
-    catch {return true;}
-  });
-  function finish(){
-    setIntro(false);
-    try {if(Platform.OS==='web')globalThis.localStorage?.setItem('intro.v2','done');else SecureStore.setItem('intro.v2','done');}catch{}
-  }
+  const [method,setMethod]=useState<''|'email'|'family'>('');
+  const [familyCode,setFamilyCode]=useState('');
   const [store,resetStore] = useState(demoStore);
   const [email, setEmail] = useState(''),
     [code, setCode] = useState(''),
@@ -132,20 +126,35 @@ function Login() {
       if (error || !data.session) throw error;
     }, 'Kod doğrulanamadı. Bağlantını kontrol et ve en son gelen kodu kullan.');
   function startLogin(){
-    finish();
+    setMethod('email');
     setDemo(false);
     resetStore(demoStore());
   }
   if (demo) return <DemoLogin.Provider value={startLogin}><Planner demo familyName="Yıldız" store={store} exit={startLogin} /></DemoLogin.Provider>;
   if (!EMAIL_LOGIN_ENABLED) return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+      <Action quiet label="Geri" onPress={()=>{setMethod('');setSent('');setError('')}}/>
       <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
       <Text style={s.title}>Giriş geçici olarak kapalı</Text>
       <Text style={s.body}>E-posta ile giriş PlanO’da şimdilik kullanılamıyor.</Text>
       <Action quiet disabled={busy} label="Örnek kullanım senaryoları" onPress={() => setDemo(true)} />
     </ScrollView>
   );
-  if (intro && !sent) return <Welcome finish={finish} demo={()=>setDemo(true)}/>;
+  if (!method) return <Welcome email={()=>setMethod('email')} family={()=>setMethod('family')} demo={()=>setDemo(true)}/>;
+  if(method==='family')return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+    <Action quiet label="Geri" onPress={()=>{setMethod('');setError('')}}/>
+    <Text style={s.title}>Aile kodu ile giriş</Text>
+    <Text style={s.body}>Ailenizin paylaştığı 6 haneli kodu girin.</Text>
+    <TextInput accessibilityLabel="Aile kodu" keyboardType="number-pad" maxLength={6}
+      value={familyCode} onChangeText={v=>setFamilyCode(v.replace(/\D/g,''))} editable={!busy} style={s.input}/>
+    {feedback}
+    <Action label="Aileye katıl" disabled={busy||familyCode.length!==6} onPress={()=>run(async()=>{
+      const {data,error}=await supabase.functions.invoke('family-login',{body:{pin:familyCode}});
+      if(error||!data?.access_token||!data?.refresh_token)throw error||Error('INVALID_CODE');
+      const session=await supabase.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+      if(session.error)throw session.error;
+    },'Kod kullanılamadı. Kodu ve geçerlilik süresini kontrol edin.')}/>
+  </ScrollView>;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
       <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
@@ -215,19 +224,22 @@ function Login() {
   );
 }
 function Household({ owner }: { owner: string }) {
-  const [inviteCode,setInviteCode]=useState('');
-  const [setup,setSetup]=useState(false);
-  const c = useColors(),
-    s = styles(c);
+  const base = useColors();
   const [first, setFirst] = useState(false);
+  const [onboarding,setOnboarding]=useState<number|null>(null);
   const [families, setFamilies] = useState<Family[] | null>(null);
   const [attempt, retry] = useState(0),
     [failed, setFailed] = useState(false);
   const [name, setName] = useState('Ailem'),
     [child, setChild] = useState(''),
-    [grade, setGrade] = useState(0);
+    [grade, setGrade] = useState(0),
+    [school,setSchool]=useState(''),[age,setAge]=useState('');
+  const c = families?.length ? base : {...base,bg:'#F6F5EF',surface:'#FFFFFF',ink:'#25312D',green:'#284D46',hero:'#284D46',sage:'#E4ECE4',muted:'#53645D',border:'#D8E1D8'};
+  const s=styles(c);
+  const en=(Intl.DateTimeFormat().resolvedOptions().locale||'tr').toLowerCase().startsWith('en');
   const { busy, run, feedback } = useRequest();
-  const input = familyInput(name, child, grade);
+  const input = name.trim().length>0 && name.trim().length<=100 && child.trim().length>0 && child.trim().length<=80 &&
+    (!age || (/^\d{1,2}$/.test(age)&&Number(age)<=18));
   function reload() {
     setFailed(false);
     setFamilies(null);
@@ -237,16 +249,18 @@ function Household({ owner }: { owner: string }) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
     let live = true;
-    void supabase
-      .from('families')
-      .select('id,name,children(id,display_name,grade_level)')
-      .abortSignal(controller.signal)
-      .then(({ data, error }) => {
-        clearTimeout(timeout);
-        if (!live) return;
-        if (error || !data) setFailed(true);
-        else setFamilies(data);
-      });
+    void Promise.all([
+      supabase.from('families').select('id,name,children(id,display_name,grade_level)').abortSignal(controller.signal),
+      supabase.from('profiles').select('onboarding_step').eq('user_id',owner).abortSignal(controller.signal).maybeSingle(),
+    ]).then(([familyResult,profileResult])=>{
+      clearTimeout(timeout);
+      if(!live)return;
+      if(familyResult.error||!familyResult.data||(profileResult.error&&profileResult.error.code!=='42703'))setFailed(true);
+      else{
+        setFamilies((familyResult.data as Family[]).map((f:Family)=>({...f,children:(f.children||[]).map((c:Family['children'][number])=>({...c,grade_level:c.grade_level??0}))})));
+        setOnboarding(profileResult.data?.onboarding_step??null);
+      }
+    });
     return () => {
       live = false;
       clearTimeout(timeout);
@@ -256,7 +270,9 @@ function Household({ owner }: { owner: string }) {
   const create = () =>
     run(async () => {
       if (!input) return;
-      const { error } = await supabase.rpc('create_family_with_child', input);
+      const { error } = await supabase.rpc('create_family_with_profile', {
+        p_name:name.trim(),p_child:child.trim(),p_grade:grade||null,p_school:school.trim()||null,p_age:age?Number(age):null,
+      });
       if (error && !error.message.includes('ALREADY_MEMBER')) throw error;
       setChild('');
       setGrade(0);
@@ -282,7 +298,13 @@ function Household({ owner }: { owner: string }) {
           family={f.id}
           familyName={f.name}
           profiles={f.children}
-          first={false}
+          first={first}
+          onboardingStep={onboarding}
+          onOnboardingStep={async step=>{
+            const {error}=await supabase.rpc('advance_onboarding',{p_step:step});
+            if(error)throw error;
+            setOnboarding(step);
+          }}
           exit={exit}
           reload={() => {
             setFirst(false);
@@ -292,28 +314,8 @@ function Household({ owner }: { owner: string }) {
       </>
     );
   }
-  if(families?.length===0&&!setup)return <ScrollView contentContainerStyle={[s.content,{gap:22}]}>
-    <Text style={s.title}>Hoş geldin</Text>
-    <Text style={s.body}>İlk okul kaydını ekleyerek başlayabilirsin.</Text>
-    <View style={s.card}>
-      <Text style={s.person}>Bugünün planı</Text>
-      <Text style={s.body}>Henüz bir kayıt yok. Eklediğin işler burada görünecek.</Text>
-    </View>
-    <Action label="＋ İlk kaydını ekle" onPress={()=>setSetup(true)}/>
-    <Text style={s.body}>Ders programı, akademik takvim, okul duyurusu veya sınav konuları ekleyebilirsin. Önce kaydın hangi çocuğa ait olduğunu belirleyeceğiz.</Text>
-    <Action quiet label="Davet koduyla aileye katıl" onPress={()=>setSetup(true)}/>
-  </ScrollView>;
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
-      <Action quiet label="Ana sayfaya dön" onPress={()=>setSetup(false)}/>
-      <Text style={s.title}>Bir aileye katıl</Text>
-      <TextInput style={s.input} accessibilityLabel="Ebeveyn davet kodu" placeholder="Davet kodu" value={inviteCode} onChangeText={setInviteCode} autoCapitalize="none"/>
-      <Action label="Davetle katıl" disabled={busy||!inviteCode.trim()} onPress={()=>run(async()=>{
-        const {error}=await supabase.rpc('accept_parent_invite',{p_token:inviteCode.trim()});
-        if(error)throw error;
-        reload();
-      },'Davet kabul edilemedi. Kodu, süreyi ve giriş yaptığın e-posta adresini kontrol et.')}/>
-
+    <ScrollView style={{backgroundColor:'#F6F5EF'}} keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
       {failed ? (
         <>
           <Text style={s.body}>Aile bilgilerine ulaşamadık.</Text>
@@ -323,9 +325,9 @@ function Household({ owner }: { owner: string }) {
         <ActivityIndicator accessibilityLabel="Profil yükleniyor" />
       ) : (
         <>
-          <Text style={s.title}>Aileni tanıyalım</Text>
-          <Text style={s.body}>Çocuğun için bir takma ad yeterli. Soyadı ve okul bilgisi gerekmez.</Text>
-          <Text style={s.label}>Aile adı</Text>
+          <Text style={s.title}>{en?"Let’s meet your family":"Aileni tanıyalım"}</Text>
+          <Text style={s.body}>{en?"What should we call your family? Add your child’s details.":"Ailenizi ne diye kaydedelim? Çocuğunuzun bilgilerini ekleyin."}</Text>
+          <Text style={s.label}>{en?"Family name":"Aile adı"}</Text>
           <TextInput
             accessibilityLabel="Aile adı"
             value={name}
@@ -334,16 +336,20 @@ function Household({ owner }: { owner: string }) {
             onChangeText={setName}
             style={s.input}
           />
-          <Text style={s.label}>Çocuğun takma adı</Text>
+          <Text style={s.label}>{en?"Child’s full name":"Çocuğun adı soyadı"}</Text>
           <TextInput
-            accessibilityLabel="Çocuğun takma adı"
+            accessibilityLabel="Çocuğun adı soyadı"
             value={child}
             maxLength={80}
             editable={!busy}
             onChangeText={setChild}
             style={s.input}
           />
-          <Text style={s.label}>Kaçıncı sınıfta?</Text>
+          <Text style={s.label}>{en?"School · optional":"Okulu · isteğe bağlı"}</Text>
+          <TextInput accessibilityLabel="Okulu" value={school} onChangeText={setSchool} editable={!busy} maxLength={160} style={s.input}/>
+          <Text style={s.label}>{en?"Age · optional":"Yaşı · isteğe bağlı"}</Text>
+          <TextInput accessibilityLabel="Yaşı" value={age} onChangeText={v=>setAge(v.replace(/\D/g,'').slice(0,2))} keyboardType="number-pad" editable={!busy} style={s.input}/>
+          <Text style={s.label}>{en?"Grade · optional":"Sınıfı · isteğe bağlı"}</Text>
           {[1, 5].map((start) => (
             <View style={s.row} key={start}>
               {[0, 1, 2, 3].map((i) => {
@@ -355,7 +361,7 @@ function Household({ owner }: { owner: string }) {
                     accessibilityLabel={n + '. sınıf'}
                     accessibilityState={{ selected: n === grade }}
                     disabled={busy}
-                    onPress={() => setGrade(n)}
+                    onPress={() => setGrade(grade===n?0:n)}
                     style={[s.choice, n === grade && s.selected]}
                   >
                     <Text style={n === grade ? [s.cta,{color:c.white}] : s.label}>{n}</Text>
@@ -364,7 +370,9 @@ function Household({ owner }: { owner: string }) {
               })}
             </View>
           ))}
-          <Action label="Profili oluştur" disabled={!input || busy} onPress={create} />
+          <Pressable accessibilityRole="button" disabled={!input||busy} onPress={create} style={{backgroundColor:'#284D46',padding:16,borderRadius:26,alignItems:'center',opacity:!input||busy?0.5:1}}>
+            <Text style={{color:'#FFFFFF',fontSize:17,fontWeight:'700'}}>{en?'Save profile':'Kaydet'}</Text>
+          </Pressable>
         </>
       )}
       {feedback}

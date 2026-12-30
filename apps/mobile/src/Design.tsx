@@ -33,6 +33,13 @@ export type Mode='Sistem'|'Açık'|'Koyu';
 const Theme=React.createContext({colors:light,palette:0,setPalette:(_index:number)=>{},mode:'Açık' as Mode,setMode:(_mode:Mode)=>{}});
 export const useTheme=()=>React.useContext(Theme);
 export const useColors=()=>useTheme().colors;
+export function OnboardingTheme({children}:{children:ReactNode}){
+  const theme=useTheme();
+  const colors={...theme.colors,night:false,bg:'#F6F5EF',surface:'#FFFFFF',ink:'#25312D',
+    green:'#284D46',hero:'#284D46',accent:'#284D46',onAccent:'#FFFFFF',active:'#284D46',
+    sage:'#E4ECE4',border:'#D8E1D8',muted:'#53645D',secondary:'#E9B875'};
+  return <Theme.Provider value={{...theme,colors}}>{children}</Theme.Provider>;
+}
 export function ThemeProvider({children}:{children:ReactNode}){
   const system=useColorScheme();
   const [mode,change]=React.useState<Mode>('Açık');
@@ -132,7 +139,7 @@ export function T({
     </Text>
   );
 }
-export function Box({ children, tone = 'surface' }: { children: ReactNode; tone?: keyof typeof light }) {
+export function Box({ children, tone = 'surface' }: { children: ReactNode; tone?: Exclude<keyof typeof light, 'night'> }) {
   const c = useColors();
   return (
     <View style={{ backgroundColor: c[tone], gap: 10, padding: space.lg, borderRadius: radius.card, shadowColor:c.ink, shadowOpacity:c.night?0:0.05, shadowRadius:7, shadowOffset:{width:0,height:4}, elevation:c.night?0:1 }}>

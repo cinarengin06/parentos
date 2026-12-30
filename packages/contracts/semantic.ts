@@ -43,6 +43,8 @@ export const analysisSchema = z
   .object({
     title: short,
     source: short.optional(),
+    weekly: z.array(z.string().min(1).max(350)).max(300).optional(),
+    academic: z.array(z.string().min(1).max(350)).max(300).optional(),
     tags: z.array(z.enum(categories)),
     summary: z.string().min(1).max(1100),
     insights: facts,

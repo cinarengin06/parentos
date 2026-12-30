@@ -1,7 +1,8 @@
 import {CalendarField} from './CalendarField';
 import React, {useEffect,useState} from 'react';
 import {Glyph} from './Glyph';
-import {View} from 'react-native';
+import {Platform,View} from 'react-native';
+import {retain} from './Archive';
 import {Box, Btn, Field, Line, State, T, Segmented, useColors} from './Design';
 import {readOriginal, canReadNotice, type InputMode} from './readNotice';
 import {requestGemini,supportsCloud} from './cloud';
@@ -10,7 +11,7 @@ import {dayLabel,offset} from '../../../packages/contracts/calendar';
 import type {Row} from '../../../packages/contracts/semantic';
 import {blank,iso,localDraft,parseLines,schoolDay,types,weekdays,type Book,type Student} from './school';
 
-export type SchoolImportPlan = {title:string;rows:string[];commit:()=>Promise<void>};
+export type SchoolImportPlan = {title:string;rows:string[];previous:string[];commit:()=>Promise<void>};
 
 export function SchoolEditor({book,students,initial,today,demo,save,mode='weekly',initialInput}:{
   mode?:'weekly'|'academic';initialInput?:InputMode|'write';book:Book;students:Student[];initial:string|null;today:string;demo:boolean;save:(b:Book)=>Promise<boolean>
@@ -24,8 +25,8 @@ export function SchoolEditor({book,students,initial,today,demo,save,mode='weekly
   </>;
 }
 
-export async function importSchoolMaterial({book,students,initial,today,demo,save,mode,input,text,onProgress}:{
-  book:Book;students:Student[];initial:string|null;today:string;demo:boolean;
+export async function importSchoolMaterial({book,students,initial,today,demo,save,mode,input,text,onProgress,owner}:{
+  book:Book;students:Student[];initial:string|null;today:string;demo:boolean;owner?:string;
   save:(next:Book)=>Promise<boolean>;mode:'weekly'|'academic';input:InputMode|'write';text?:string;
   onProgress:(message:string)=>void;
 }):Promise<SchoolImportPlan>{
@@ -36,6 +37,7 @@ export async function importSchoolMaterial({book,students,initial,today,demo,sav
     if(input==='write')original={text:text||''};
     else original=await readOriginal(input,onProgress)||undefined;
     if(!original?.text.trim())throw Error('Belgeden okunabilir metin alınamadı.');
+    if(owner&&!demo&&input!=='write'&&Platform.OS!=='web')await retain(owner,original);
     onProgress(mode==='weekly'?'Ders programı analiz ediliyor…':'Akademik takvim analiz ediliyor…');
     const result=await requestGemini(redactNotice(original.text,students.map(x=>x.display_name)),demo,mode);
     if(!Array.isArray(result?.lines)||!result.lines.length||!result.lines.every((line:unknown)=>typeof line==='string'))throw Error('Belgeden kayıt çıkarılamadı.');
@@ -47,9 +49,12 @@ export async function importSchoolMaterial({book,students,initial,today,demo,sav
     const rows=mode==='weekly'
       ? parsed.lessons.map(l=>weekdays[l.day]+' · '+l.time+' · '+l.title+(l.prep?' — '+l.prep:''))
       : parsed.events.map(e=>dayLabel(e.from)+(e.to!==e.from?' – '+dayLabel(e.to):'')+' · '+e.kind+' · '+e.title);
+    const previous=mode==='weekly'
+      ? old.lessons.map(l=>weekdays[l.day]+' · '+l.time+' · '+l.title+(l.prep?' — '+l.prep:''))
+      : old.events.map(e=>dayLabel(e.from)+(e.to!==e.from?' – '+dayLabel(e.to):'')+' · '+e.kind+' · '+e.title);
     return {
       title:p.display_name+' · '+(mode==='weekly'?'Ders programı':'Akademik takvim'),
-      rows,
+      rows,previous,
       async commit(){
         if(!await save({...book,schools:{...book.schools,[p.id]:next}}))throw Error('Okul bilgileri kaydedilemedi.');
       },
@@ -136,7 +141,7 @@ function Editor({book,students,p,today,demo,save,mode,initialInput}:{
     {!!error&&<State error text={error}/>}
   </>;
   return <>
-    <T kind="small">{p.display_name} · {p.grade_level}. sınıf · {demo?'Yalnızca bu oturumda saklanır.':'Bu cihazda şifreli saklanır.'}</T>
+    <T kind="small">{p.display_name} · {p.grade_level?p.grade_level+'. sınıf':'Sınıf belirtilmedi'} · {demo?'Yalnızca bu oturumda saklanır.':'Bu cihazda şifreli saklanır.'}</T>
     <Field label="Okul" value={school} onChangeText={setSchool}/>
     <Field label="Şube" value={section} onChangeText={setSection}/>
     <Field label="Sınıf öğretmeni" value={teacher} onChangeText={setTeacher}/>

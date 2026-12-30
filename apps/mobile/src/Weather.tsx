@@ -80,7 +80,7 @@ function Rain({snow}:{snow:boolean}){
    animation.start();return ()=>{animation.stop();phase.setValue(0)};
  },[motion,phase]);
  return <View pointerEvents="none" style={{position:'absolute',inset:0,overflow:'hidden'}}>
-   {Array.from({length:14},(_,i)=><Animated.View key={i} style={{position:'absolute',left:(i*7)+'%',top:((i*29)%100)-60,
+   {Array.from({length:14},(_,i)=><Animated.View key={i} style={{position:'absolute',left:`${i*7}%` as `${number}%`,top:((i*29)%100)-60,
      width:snow?5:2,height:snow?5:15,borderRadius:5,backgroundColor:'#DBF0FF',opacity:0.45,
      transform:[{translateY:phase.interpolate({inputRange:[0,1],outputRange:[0,130]})},{rotate:'16deg'}]}}/>)}
  </View>;

@@ -112,3 +112,17 @@ export function localDraft(raw:string,weekly:boolean){
   }
   return lines.join('\n');
 }
+
+export function mergeSchoolDocument(book:Book, child:string, today:string, weekly:string[], academic:string[]):Book {
+  const current=book.schools[child]??blank(today);
+  const lessons=[...current.lessons], events=[...current.events];
+  for(const lesson of parseLines(weekly.join('\n'),true).lessons){
+    const existing=lessons.find(x=>x.day===lesson.day&&x.time===lesson.time);
+    if(existing&&(existing.title!==lesson.title||existing.prep!==lesson.prep))throw Error('Bu gün ve saatte farklı bir ders kayıtlı. Takvimdeki dersi kontrol edin.');
+    if(!existing)lessons.push(lesson);
+  }
+  for(const event of parseLines(academic.join('\n'),false).events){
+    if(!events.some(x=>x.from===event.from&&x.to===event.to&&x.kind===event.kind&&x.title===event.title))events.push(event);
+  }
+  return {...book,schools:{...book.schools,[child]:{...current,lessons,events}}};
+}

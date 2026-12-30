@@ -51,6 +51,10 @@ type Draft = {
   idea: boolean;
 };
 type Props = {
+  saveSchoolRows:(child:string,weekly:string[],academic:string[])=>Promise<void>;
+  initialType?:string;
+  onApproved?:()=>Promise<void>;
+  onboarding?:boolean;
   autoSave?:(items:Selection[])=>Promise<Row[]>;
   removeSaved?:(id:string)=>Promise<void>;
   schoolImport?:(mode:'weekly'|'academic',input:InputMode|'write',text?:string,onProgress?:(message:string)=>void)=>Promise<SchoolImportPlan>;
@@ -99,7 +103,7 @@ function check(d: Draft, rows: Row[]) {
   };
   return { error, value, old };
 }
-export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearIncoming, owner, profiles, active, rows, demo, save, back, top }: Props) {
+export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,autoSave, removeSaved, schoolImport, incoming, clearIncoming, owner, profiles, active, rows, demo, save, back, top }: Props) {
   const [preview, setPreview] = useState<string>();
   const [cloud, setCloud] = useState(false);
   const canAsk = supportsCloud && (demo || !!owner);
@@ -128,7 +132,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
   const c = useColors(),
     file = useRef<Original | null>(null);
   const [added,setAdded]=useState<Row[]>([]),[showDetails,setShowDetails]=useState(false),[stage,setStage]=useState(0);
-  const [contentType,setContentType]=useState('');
+  const [contentType,setContentType]=useState(initialType||'');
   const [writing,setWriting]=useState(false);
   const [schoolImporting,setSchoolImporting]=useState(false);
   const [schoolPreview,setSchoolPreview]=useState<SchoolImportPlan>();
@@ -159,6 +163,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
       await schoolPreview.commit();
       setSchoolSaved(schoolPreview.title+' takvime eklendi.');
       setSchoolPreview(undefined);
+      if(onApproved)await onApproved();
     }catch(e){
       fail(e instanceof Error?e.message:'Okul bilgileri takvime eklenemedi.');
     }finally{setSchoolImporting(false);setProgress('')}
@@ -224,6 +229,10 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
           result.release?.();
           return;
         }
+        if(owner&&!demo&&Platform.OS!=='web'){
+          try{await retain(owner,result)}
+          catch{result.release?.();throw new NoticeError('Belge güvenli biçimde saklanamadı. Lütfen tekrar deneyin.')}
+        }
         file.current?.release?.();
         file.current = result;
       }
@@ -245,6 +254,14 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
               'Duyuru analizi tamamlanamadı. Cihazdaki sonuç korundu. Tekrar deneyebilirsin.',
             );
           });
+      } else if(canAsk){
+        try{
+          const redacted=redactNotice(text,profiles.map(p=>p.display_name));
+          doc=await analyze(redacted,new GeminiProvider(value=>requestGemini(value,demo,'document')));
+          remote=true;
+        }catch{
+          throw new NoticeError('Belge incelenemedi. Bağlantınızı kontrol edip tekrar deneyin.');
+        }
       } else {
         const result = await autoNotice(text, profiles.map(p => p.display_name), automatic,
           value => requestGemini(contentType==='Sınav konuları'?'Bu belge sınav konularıdır. Yalnızca belgede bulunan sınav tarihini ve konularını çıkar. Tarih yoksa uydurma.\n'+value:value, demo));
@@ -351,10 +368,17 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
         </View></Line>
       </Box>
       {schoolPreview.rows.map((row,index)=><Box key={index}><T>{row}</T></Box>)}
+      {!!schoolPreview.previous.length&&<Box>
+        <T bold>Mevcut kayıtlarınız</T>
+        <T kind="small">Onaylarsanız aşağıdaki mevcut program bu yüklemeyle değiştirilir.</T>
+        {schoolPreview.previous.map((row,index)=><T key={index} kind="small">{row}</T>)}
+      </Box>}
+      {schoolPreview.previous.length>0&&JSON.stringify(schoolPreview.previous)===JSON.stringify(schoolPreview.rows)&&
+        <State text="Bu program zaten kayıtlı."/>}
       <T kind="small">Onayladığında bu kayıtlar aile takvimine eklenir.</T>
       {schoolImporting&&<State busy text={progress||'Takvime ekleniyor…'}/>}
       {!!error&&<State error text={error}/>}
-      <Btn primary label="Onayla ve takvime ekle" disabled={schoolImporting} on={()=>void confirmSchoolImport()}/>
+      <Btn primary label="Onayla ve takvime ekle" disabled={schoolImporting||(schoolPreview.previous.length>0&&JSON.stringify(schoolPreview.previous)===JSON.stringify(schoolPreview.rows))} on={()=>void confirmSchoolImport()}/>
       <Btn label="Vazgeç" disabled={schoolImporting} on={()=>setSchoolPreview(undefined)}/>
     </ScrollView>;
   if (!report)
@@ -362,21 +386,21 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, gap: 14 }}>
         {header}
         {!!schoolSaved&&<Box><Line><Glyph name="checkmark-circle" color={c.green} size={24}/><T bold>{schoolSaved}</T></Line></Box>}
-        <T kind="section">Ne eklemek istersin?</T>
+        {!onboarding&&<><T kind="section">Ne eklemek istersin?</T>
         <ChoiceGrid items={[
           {label:'Ders programı',icon:'book-outline',color:'#4D79C7'},{label:'Akademik takvim',icon:'calendar-outline',color:'#D58A35'},
           {label:'Duyuru yükle',icon:'megaphone-outline',color:'#E66B62'},{label:'Sınav konuları',icon:'school-outline',color:'#8B69B3'},
         ]} value={contentType} onChange={label=>{
           if (busy) return;
           setContentType(label);setWriting(false);setInput('');
-        }}/>
+        }}/></>}
         {!!contentType&&<Box>
           <T kind="small" bold>Nasıl eklemek istersin?</T>
           <Line wrap>
-            <Btn compact iconColor="#E66B62" icon="camera-outline" label="Kamera" disabled={busy} on={()=>isSchool?void importSchool('camera'):start('camera')}/>
-            <Btn compact iconColor="#D58A35" icon="images-outline" label="Galeri" disabled={busy} on={()=>isSchool?void importSchool('gallery'):start('gallery')}/>
-            <Btn compact iconColor="#4D79C7" icon="document-attach-outline" label="Dosya" disabled={busy} on={()=>isSchool?void importSchool('file'):start('file')}/>
-            <Btn compact iconColor="#61A48D" icon="create-outline" label="Yazarak" disabled={busy} on={()=>{setWriting(true);if(isSchool)setInput('')}}/>
+            <Btn compact iconColor="#E66B62" icon="camera-outline" label="Kamera" disabled={busy} on={()=>start('camera')}/>
+            <Btn compact iconColor="#D58A35" icon="images-outline" label="Galeri" disabled={busy} on={()=>start('gallery')}/>
+            <Btn compact iconColor="#4D79C7" icon="document-attach-outline" label="Dosya" disabled={busy} on={()=>start('file')}/>
+            {!onboarding&&<Btn compact iconColor="#61A48D" icon="create-outline" label="Yazarak" disabled={busy} on={()=>{setWriting(true);if(isSchool)setInput('')}}/>}
           </Line>
           {schoolImporting&&<State busy text={progress||'Takvime ekleniyor…'}/>}
         </Box>}
@@ -415,7 +439,7 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
           label={isSchool?'Takvime eklenecekleri gör':'Duyuruyu analiz et'}
           primary={!canReadNotice() || !!input}
           disabled={busy || !input.trim()}
-          on={() => isSchool?void importSchool('write',input):start()}
+          on={() => start()}
         />}
         <T kind="section">Son analizlerden</T>
         {rows.some(r=>r.details?.sourceKey) ? rows.filter(r=>r.details?.sourceKey).slice(0,4).map(r=>
@@ -595,6 +619,21 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
       </Box>
     );
   }
+  const hasSchool=!!(report.weekly?.length||report.academic?.length);
+  async function approveSelected(){
+    if(hasSchool){
+      if(!student)throw new NoticeError('Ders ve takvim kayıtları için bir çocuk seç.');
+      await saveSchoolRows(student,report?.weekly??[],report?.academic??[]);
+      setReport(r=>r&&({...r,weekly:[],academic:[]}));
+      if(!items.length){if(onApproved)await onApproved();else reset();return;}
+    }
+    const expanded=items.flatMap(item=>occurrences(item));
+    if(expanded.length>24)throw new NoticeError('Bir seferde en fazla 24 kayıt eklenebilir. Daha az kayıt seç.');
+    if(autoSave){
+      const saved=await autoSave(expanded);setAdded(list=>[...list,...saved]);setDrafts(ds=>ds.filter(d=>!d.selected));setShowDetails(false);
+      if(onApproved&&saved.length&&!drafts.some(d=>!d.idea&&!d.selected))await onApproved();
+    }else{await save(expanded);reset();}
+  }
   if(!showDetails)return <View style={{flex:1}}>
     <ScrollView contentContainerStyle={{padding:18,gap:14}}>
       {header}
@@ -607,16 +646,27 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
           <View style={{flex:1,gap:4}}><T bold>{row.category==='Ödeme'?'Ödeme hatırlatması eklendi':'Takvime eklendi'}</T><T kind="small">{row.sanitized_text}</T>
           <T kind="tiny" color={c.muted}>{[label(row.due_date),row.details?.time,row.details?.amount,name(row.child_id||null)].filter(Boolean).join(' · ')}</T>
           {row.details?.recurrence&&<T kind="tiny" color={c.gold}>Tekrarlayan · {row.details.recurrence==='weekly'?'Her hafta':row.details.recurrence==='daily'?'Her gün':'Her ay'} · İlk 8 tekrar</T>}</View>
-          {removeSaved&&<Pressable accessibilityRole="button" accessibilityLabel={row.sanitized_text+' kaydını sil'} disabled={busy} on={()=>run(async()=>{
+          {removeSaved&&<Pressable accessibilityRole="button" accessibilityLabel={row.sanitized_text+' kaydını sil'} disabled={busy} onPress={()=>run(async()=>{
             await removeSaved(row.id);setAdded(list=>list.filter(r=>r.id!==row.id));
           })} style={{width:48,minHeight:48,alignItems:'center',justifyContent:'center'}}><Glyph name="trash-outline" color={c.danger} size={20}/></Pressable>}
         </Line>
       </Box></Reveal>)}
-      {!!drafts.length&&<><T kind="section">Netleştirilecekler</T>
-        <T kind="small">Tarih, öğrenci veya değişiklik bilgisi gereken kayıtlar henüz eklenmedi.</T>
-        <Btn label="Kayıtları düzenle" on={()=>setShowDetails(true)}/>
+      {hasSchool&&<Box><T bold>Ders programı ve akademik tarihler</T>
+        {[...(report.weekly??[]),...(report.academic??[])].map((line,i)=><T key={i}>{line.split('|').map(s=>s.trim()).filter(Boolean).join(' · ')}</T>)}
+        <Line wrap>{profiles.map(p=><Btn key={p.id} label={p.display_name} selected={student===p.id} on={()=>pick(p.id)}/>)}</Line>
+      </Box>}
+      {(!!drafts.length||hasSchool)&&<>
+        <T kind="section">Takviminize eklenecekler</T>
+        <T kind="small">Önemli tarihleri ve okul sorumluluklarını bir araya getirdik.</T>
+        {Array.from(new Set(drafts.filter(d=>!d.idea).map(d=>d.a.category))).map(category=><Box key={category}>
+          <T bold>{category}</T>
+          {drafts.filter(d=>!d.idea&&d.a.category===category).map((d,i)=><T key={i} kind="small">{d.a.title}{d.start?' · '+d.start:''}</T>)}
+        </Box>)}
+        {(invalid||drafts.some(d=>!d.idea&&!d.selected))&&<T kind="small" color={c.gold}>Bazı kayıtları eklemeden önce tarih, çocuk veya değişiklik bilgisini kontrol edin.</T>}
+        {(!!items.length||hasSchool)&&<Btn primary label="Hepsini Takvime Ekle" disabled={busy||invalid||drafts.some(d=>!d.idea&&!d.selected)||unique.size!==items.length||items.length>24} on={()=>void run(approveSelected)}/>}
+        <Btn label="Tek Tek İncele" on={()=>setShowDetails(true)}/>
       </>}
-      {!added.length&&!drafts.length&&<State text="Yeni kayıt bulunamadı veya bu duyuru zaten planında."/>}
+      {!hasSchool&&!added.length&&!drafts.length&&<State text="Yeni kayıt bulunamadı veya bu duyuru zaten planında."/>}
       {!!error&&<State error text={error}/>}
       <T kind="tiny">Takvime eklenen kayıtlar burada silmediğin sürece planında kalır.</T>
     </ScrollView>
@@ -751,15 +801,11 @@ export function Inbox({ autoSave, removeSaved, schoolImport, incoming, clearInco
             label={
               items.some((a) => a.target)
                 ? 'Onayla ve güncelle · '+items.length
-                : 'Onayla ve takvime ekle · '+items.length
+                : 'Seçtiklerimi Takvime Ekle · '+items.length
             }
             on={() =>
               run(async () => {
-                const expanded=items.flatMap(item=>occurrences(item));
-                if(expanded.length>24)throw new NoticeError('Bir seferde en fazla 24 kayıt eklenebilir. Daha az kayıt seç.');
-                if(autoSave){
-                  const saved=await autoSave(expanded);setAdded(list=>[...list,...saved]);setDrafts(ds=>ds.filter(d=>!d.selected));setShowDetails(false);
-                }else{await save(expanded);reset();}
+                await approveSelected();
               })
             }
           />

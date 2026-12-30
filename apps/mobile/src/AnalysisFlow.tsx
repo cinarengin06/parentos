@@ -14,12 +14,12 @@ export function AnalysisFlow({stage}:{stage:number}){
  },[pulse]);
  return <View style={{gap:18,paddingVertical:12}}>
    <Line><Animated.View style={{opacity:pulse,padding:14,borderRadius:18,backgroundColor:c.sage}}><Glyph name="document-text-outline" color={c.ink} size={30}/></Animated.View>
-    <View style={{flex:1,gap:4}}><T kind="section">Duyurun hazırlanıyor</T><T kind="small" color={c.muted}>Önemli tarihleri ve yapılacakları aile planına yerleştiriyoruz.</T></View>
+    <View style={{flex:1,gap:4}}><T kind="section">Belgeniz inceleniyor</T><T kind="small" color={c.muted}>Önemli bilgileri incelemeniz için hazırlıyoruz.</T></View>
    </Line>
    <Line>{[0,1,2].map(i=><Animated.View key={i} style={{height:6,flex:1,borderRadius:4,backgroundColor:stage>i?c.accent:c.sage,opacity:stage===i?pulse:1}}/>)}</Line>
-   {['Duyuru okunuyor','Tarihler ve hazırlıklar ayrılıyor','Aile takvimine ekleniyor'].map((label,i)=><Line key={label}>
+   {['Belge okunuyor','Bilgiler inceleniyor','İncelemeniz için hazırlanıyor'].map((label,i)=><Line key={label}>
      <Glyph name={stage>i?'checkmark-circle':stage===i?'time-outline':'ellipse-outline'} color={stage>=i?c.ink:c.muted}/>
-     <T kind="small" color={stage>=i?c.ink:c.muted}>{stage>i?label.replace('okunuyor','okundu').replace('ayrılıyor','ayrıldı').replace('ekleniyor','eklendi'):label}</T>
+     <T kind="small" color={stage>=i?c.ink:c.muted}>{stage>i?label.replace('okunuyor','okundu').replace('inceleniyor','incelendi').replace('hazırlanıyor','hazırlandı'):label}</T>
    </Line>)}
  </View>;
 }

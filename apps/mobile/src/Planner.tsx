@@ -1,3 +1,4 @@
+import {mergeSchoolDocument} from './school';
 import {names as paletteNames} from './palettes';
 import {CalendarField} from './CalendarField';
 import {DemoGuide,sampleBook,samplePlans} from './DemoGuide';
@@ -8,7 +9,7 @@ import {DeleteAccount} from './DeleteAccount';
 import {Competitions} from './Competitions';
 import {updateWidget} from './widget';
 import {useLaunchReady} from './Brand';
-import {enablePush} from './push';
+import {enablePush,watchPushRegistration} from './push';
 import {Weather} from './Weather';
 import {Avatar,avatar,MenuRow,MoveDate,Completion,symbols,tints,tintNames} from './Personal';
 import {useTheme,PalettePicker} from './Design';
@@ -47,6 +48,7 @@ export type Store = {
   save: (items: Selection[]) => Promise<number>;
   change: (id: string, state: string) => Promise<void>;
   invite?:(email:string)=>Promise<string>;
+  familyCode?:()=>Promise<string>;
   subscribe?:(refresh:()=>void)=>()=>void;
   members?: () => Promise<Member[]>;
   assign?: (id: string, user: string | null) => Promise<void>;
@@ -248,7 +250,9 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   }
   useEffect(()=>{
     if(demo)return;
-    return watchCalendar(d=>{calendar(d);void run(load);});
+    const stopPush=watchPushRegistration();
+    const stopCalendar=watchCalendar((d,item)=>{calendar(d);void run(async()=>{await load();if(item){const available=await store.list();const target=available.find(r=>r.id===item);if(target)detail(target);}});});
+    return ()=>{stopPush();stopCalendar()};
   },[demo]);
   const near=rows.filter(r=>r.status==='confirmed'&&r.due_date&&r.due_date<=offset(today,1)&&(r.end_date||r.due_date)>=today);
   useEffect(()=>{
@@ -818,7 +822,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               <Avatar {...avatar(book,p.id)}/>
               <View style={{ flex: 1 }}>
                 <T bold>{p.display_name}</T>
-                <T kind="small" color={c.muted}>{p.grade_level}. sınıf</T>
+                <T kind="small" color={c.muted}>{p.grade_level?p.grade_level+'. sınıf':'Sınıf belirtilmedi'}</T>
               </View>
               <Glyph name={active === p.id ? 'checkmark-circle' : 'ellipse-outline'} color={c.green} />
             </Line>
@@ -931,9 +935,9 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     <View {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
       {demo&&<Btn compact icon="list-outline" label="Senaryoları keşfet" on={()=>setGuide(true)}/>}
       {tab === 2 && loaded ? (
-        <Inbox
+        <Inbox saveSchoolRows={async(child,weekly,academic)=>{if(!await persist(mergeSchoolDocument(book,child,today,weekly,academic)))throw Error('Okul bilgileri kaydedilemedi.')}}
           schoolImport={(mode,input,text,onProgress)=>importSchoolMaterial({
-            book,students:profiles,initial:active,today,demo,mode,input,text,onProgress:onProgress||(()=>{}),
+            book,students:profiles,initial:active,today,demo,owner,mode,input,text,onProgress:onProgress||(()=>{}),
             save:async next=>{if(!await persist(next))return false;say('Okul bilgileri takvime kaydedildi.');return true;},
           })}
           incoming={incoming}
@@ -1067,7 +1071,9 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
             <T>Davet edeceğin ebeveynin giriş yapacağı e-posta adresini yaz.</T>
             <Field label="E-posta" value={inviteEmail} onChangeText={setInviteEmail} autoCapitalize="none" keyboardType="email-address"/>
             <Btn label="Davet kodu oluştur" disabled={busy} on={()=>run(async()=>{if(store.invite)setInviteCode(await store.invite(inviteEmail.trim()))})}/>
-            {!!inviteCode&&<><T>Davet kodu 7 gün geçerli. Diğer ebeveyn hesabına giriş yaptıktan sonra Aileye katıl alanına bu kodu girebilir.</T><Text selectable style={{color:c.ink}}>{inviteCode}</Text></>}
+            {!!inviteCode&&inviteCode.length!==6&&<><T>Davet kodu 7 gün geçerli. Diğer ebeveyn hesabına giriş yaptıktan sonra Aileye katıl alanına bu kodu girebilir.</T><Text selectable style={{color:c.ink}}>{inviteCode}</Text></>}
+            {store.familyCode&&<Btn label="E-posta olmadan aile kodu oluştur" disabled={busy} on={()=>run(async()=>setInviteCode(await store.familyCode!()))}/>}
+            {!!inviteCode&&inviteCode.length===6&&<><T kind="small">Tek kullanımlık kod 10 dakika geçerlidir. Kodu güvendiğiniz kişiyle paylaşın.</T><Text selectable style={{color:c.ink,fontSize:24}}>{inviteCode}</Text></>}
           </>:sheet==='Görünüm'?<>
             {(['Sistem','Açık','Koyu'] as const).map(m=><Btn key={m} label={m} selected={mode===m} on={()=>setMode(m)}/>)}
             <PalettePicker/>

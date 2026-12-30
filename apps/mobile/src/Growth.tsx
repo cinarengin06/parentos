@@ -192,7 +192,7 @@ export function Growth({
       <View style={s.stack}>
         <Text style={s.title}>Gözlem ekle</Text>
         <Text style={s.body}>
-          {profile.display_name} · {profile.grade_level}. sınıf
+          {profile.display_name} · {profile.grade_level?profile.grade_level+'. sınıf':'Sınıf belirtilmedi'}
         </Text>
         <View style={s.row}>
           {domains.map((a) => (
@@ -321,11 +321,11 @@ export function Growth({
           <Text style={s.label}>Fırsat radarı</Text>
           {onOpenRadar&&<Chip label="Tümünü gör" tap={onOpenRadar}/>}
         </View>
-        <RadarPreview today={today} grade={profile.grade_level}/>
+        <RadarPreview today={today} grade={profile.grade_level||undefined}/>
       </View>
       <Text style={s.label}>Gözlemler</Text>
       <View style={s.row}>
-        {profile && <Text style={s.body}>{profile.display_name} · {profile.grade_level}. sınıf</Text>}
+        {profile && <Text style={s.body}>{profile.display_name} · {profile.grade_level?profile.grade_level+'. sınıf':'Sınıf belirtilmedi'}</Text>}
       </View>
       {feedback}
       {failed && <Chip label="Yeniden yükle" tap={() => run(() => load())} />}
