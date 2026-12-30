@@ -16,17 +16,13 @@ export function Welcome({email,family,demo}:{email:()=>void;family:()=>void;demo
  return <ScrollView contentContainerStyle={{flexGrow:1,backgroundColor:c.bg,paddingHorizontal:24,paddingVertical:24,justifyContent:'center'}}>
   <Animated.View style={{maxWidth:480,width:'100%',alignSelf:'center',gap:20,opacity:progress,transform:[{translateY:progress.interpolate({inputRange:[0,1],outputRange:[12,0]})}]}}>
    <Text accessibilityRole="header" style={{fontSize:25,fontWeight:'800',color:c.green}}>Plan<Text style={{color:c.gold}}>O</Text></Text>
-   <View style={{flexDirection:'row',alignItems:'center',minHeight:260}}>
-    <View style={{flex:1,zIndex:1}}>
-      <Text style={{color:c.ink,fontSize:29,lineHeight:34,fontWeight:'800'}}>{en?"Let’s create your child’s school plan together":"Çocuğunuzun eğitim planını birlikte oluşturalım"}</Text>
-      <Text style={{color:'#53645D',fontSize:15,lineHeight:22,marginTop:12}}>{en?'Add school information and make PlanO your own.':'Okuldan gelen bilgileri ekleyerek PlanO’yu kişiselleştirin.'}</Text>
-    </View>
-    <Image accessible={false} source={require('../assets/onboarding-welcome.png')} resizeMode="contain" style={{width:'49%',height:230,marginLeft:-8}}/>
-   </View>
+   <Text accessibilityRole="header" style={{color:c.ink,fontSize:27,lineHeight:33,fontWeight:'800'}}>{en?"Let’s plan your child’s school life together":"Çocuğunuzun okul hayatını birlikte planlayalım."}</Text>
+   <Image accessible={false} source={require('../assets/onboarding-welcome.png')} resizeMode="contain" style={{width:'100%',height:220}}/>
+   <Text style={{color:'#53645D',fontSize:15,lineHeight:22}}>{en?'Add school information and make PlanO your own.':'Okuldan gelen bilgileri ekleyerek PlanO’yu kişiselleştirin.'}</Text>
    <View style={{gap:12}}>
     {action(en?'Continue with email':'E-posta ile giriş',email,true)}
     {action(en?'Sign in with family code':'Aile kodu ile giriş',family)}
-    {action(en?'Explore sample plans prepared by PlanO':'PlanO’nun hazırladığı örnek planlar için tıkla!',demo)}
+    {action(en?'Free demo':'Ücretsiz Demo',demo)}
    </View>
   </Animated.View>
  </ScrollView>;

@@ -1,3 +1,4 @@
+import {loadSharedSchool,saveSharedSchool} from './sharedSchool';
 import {mergeSchoolDocument} from './school';
 import React,{useEffect,useRef,useState} from 'react';
 import {Animated,Image,Platform,Pressable,ScrollView,Text,View} from 'react-native';
@@ -17,15 +18,15 @@ const pages=[
  {type:'Sınav konuları',title:'Sınav Takvimi’ni Yükleyin',body:'Sınav tarihlerini ve konularını kaydedin.',enTitle:'Upload the exam calendar',enBody:'Keep exam dates and topics together.',image:require('../assets/onboarding-exam.png')},
  {type:'Duyuru yükle',title:'Duyuruları Yükleyin',body:'Okul duyurularını kaçırmayın.',enTitle:'Upload school announcements',enBody:'Keep up with school announcements.',image:require('../assets/onboarding-notice.png')},
 ];
-export function SetupFlow({owner,profiles,step,advance,store}:{owner:string;profiles:Journal['profiles'];step:number;advance:(step:number)=>Promise<void>;store:Store}){
+export function SetupFlow({familyId,owner,profiles,step,advance,store}:{familyId:string;owner:string;profiles:Journal['profiles'];step:number;advance:(step:number)=>Promise<void>;store:Store}){
  const [upload,setUpload]=useState(false),[busy,setBusy]=useState(false),[error,fail]=useState(''),[book,setBook]=useState<Book>(),[rows,setRows]=useState<Row[]>([]);
  const opacity=useRef(new Animated.Value(0)).current;
  useLaunchReady(true);
  useEffect(()=>{
   let live=true;
-  Promise.all([loadBook(owner),store.list()]).then(([b,r])=>{if(live){setBook(b||emptyBook());setRows(r)}}).catch(()=>{if(live)fail('Kurulum bilgileri yüklenemedi.')});
+  Promise.all([loadBook(owner).then(b=>loadSharedSchool(familyId,b||emptyBook(),profiles.map(p=>p.id))),store.list()]).then(([b,r])=>{if(live){setBook(b||emptyBook());setRows(r)}}).catch(()=>{if(live)fail('Kurulum bilgileri yüklenemedi.')});
   return ()=>{live=false};
- },[owner,store]);
+ },[owner,store,familyId,profiles]);
  useEffect(()=>{
   opacity.setValue(0);Animated.timing(opacity,{toValue:1,duration:260,useNativeDriver:true}).start();
   if(Platform.OS!=='web')void import('@react-native-firebase/analytics').then(m=>m.logEvent(m.getAnalytics(),'onboarding_step',{step:Math.min(step+2,7)})).catch(()=>{});
@@ -41,10 +42,10 @@ export function SetupFlow({owner,profiles,step,advance,store}:{owner:string;prof
  const page=pages[step];
  const en=(Intl.DateTimeFormat().resolvedOptions().locale||'tr').toLowerCase().startsWith('en');
  if(upload&&page&&book)return <OnboardingTheme><View style={{flex:1,backgroundColor:'#F6F5EF'}}>
-  <Inbox saveSchoolRows={async(child,weekly,academic)=>{const next=mergeSchoolDocument(book,child,now,weekly,academic);await saveBook(owner,next);setBook(next)}} onboarding initialType={page.type} owner={owner} profiles={profiles} active={profiles[0]?.id||null}
+  <Inbox saveSchoolRows={async(child,weekly,academic)=>{const next=mergeSchoolDocument(book,child,now,weekly,academic);await saveSharedSchool(familyId,book,next);await saveBook(owner,next);setBook(next)}} onboarding initialType={page.type} owner={owner} profiles={profiles} active={profiles[0]?.id||null}
     rows={rows} demo={false} clearIncoming={()=>{}} back={()=>setUpload(false)} top={()=>{}}
     schoolImport={(mode,input,text,onProgress)=>importSchoolMaterial({book,students:profiles,initial:profiles[0]?.id||null,today:now,demo:false,owner,mode,input,text,
-      onProgress:onProgress||(()=>{}),save:async nextBook=>{await saveBook(owner,nextBook);setBook(nextBook);return true}})}
+      onProgress:onProgress||(()=>{}),save:async nextBook=>{await saveSharedSchool(familyId,book,nextBook);await saveBook(owner,nextBook);setBook(nextBook);return true}})}
     save={async items=>{await store.save(items);setRows(await store.list())}}
     autoSave={async items=>{const before=await store.list();await store.save(items);const after=await store.list();setRows(after);const ids=new Set(before.map(r=>r.id));return after.filter(r=>!ids.has(r.id))}}
     onApproved={next}/>

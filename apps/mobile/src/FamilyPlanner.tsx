@@ -66,6 +66,7 @@ export function FamilyPlanner({
     () => ({
       subscribe(refresh){
         const channel=supabase.channel('family-plan-'+family)
+          .on('postgres_changes',{event:'*',schema:'public',table:'family_school_plans',filter:'family_id=eq.'+family},refresh)
           .on('postgres_changes',{event:'*',schema:'public',table:'inbox_items',filter:'family_id=eq.'+family},refresh)
           .on('postgres_changes',{event:'*',schema:'public',table:'family_members',filter:'family_id=eq.'+family},refresh)
           .on('postgres_changes',{event:'*',schema:'public',table:'children',filter:'family_id=eq.'+family},()=>reload())
@@ -145,7 +146,7 @@ export function FamilyPlanner({
     }),
     [family],
   );
-  if(onboardingStep!==null&&onboardingStep<5)return <SetupFlow owner={owner} profiles={profiles} step={onboardingStep} advance={onOnboardingStep} store={store}/>;
+  if(onboardingStep!==null&&onboardingStep<5)return <SetupFlow familyId={family} owner={owner} profiles={profiles} step={onboardingStep} advance={onOnboardingStep} store={store}/>;
   return (
     <Planner
       familyId={family}

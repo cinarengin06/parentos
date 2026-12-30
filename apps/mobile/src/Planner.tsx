@@ -1,3 +1,4 @@
+import {loadSharedSchool,saveSharedSchool} from './sharedSchool';
 import {mergeSchoolDocument} from './school';
 import {names as paletteNames} from './palettes';
 import {CalendarField} from './CalendarField';
@@ -171,21 +172,32 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const [bookReady,setBookReady]=useState(demo);
   const [bookError,bookWarning]=useState('');
   const writing=useRef(false);
+  const refreshSchoolRef=useRef<()=>void>(()=>{});
+  const childIds=profiles.map(p=>p.id).sort().join(',');
   const students=profiles.filter(p=>!active||p.id===active);
   useEffect(()=>{
     if(demo||!owner)return;
     let current=true;
-    loadBook(owner).then(data=>{
-      if(current){setBook(data||emptyBook());setBookReady(true);}
-    }).catch(()=>{if(current)bookWarning('Okul programı açılamadı. Mevcut kayıtlar korunuyor.');});
-    return ()=>{current=false};
-  },[owner,demo]);
+    let sequence=0;
+    function refreshSchool(){
+      const request=++sequence;
+      void (async()=>{
+        const local=await loadBook(owner!)||emptyBook();
+        const next=familyId?await loadSharedSchool(familyId,local,childIds.split(',').filter(Boolean)):local;
+        if(current&&request===sequence&&!writing.current){setBook(next);setBookReady(true);}
+      })().catch(()=>{if(current)bookWarning('Okul programı açılamadı. Mevcut kayıtlar korunuyor.');});
+    }
+    refreshSchool();
+    refreshSchoolRef.current=refreshSchool;
+    return ()=>{current=false;refreshSchoolRef.current=()=>{}};
+  },[owner,demo,familyId,childIds,store]);
   async function persist(next:Book){
     if(!bookReady||writing.current)return false;
     writing.current=true;
     try{
       if(!demo){
         if(!owner)return false;
+        if(familyId)await saveSharedSchool(familyId,book,next);
         await saveBook(owner,next);
       }
       setBook(next);bookWarning('');return true;
@@ -275,7 +287,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         finally{running=false;}
       },250);
     };
-    const stop=store.subscribe(refresh);
+    const stop=store.subscribe(()=>{refresh();refreshSchoolRef.current()});
     return ()=>{live=false;clearTimeout(timer);stop()};
   },[store]);
   async function load() {
