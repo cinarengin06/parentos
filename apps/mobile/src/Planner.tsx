@@ -1,4 +1,5 @@
 import {loadSharedSchool,saveSharedSchool} from './sharedSchool';
+import {MealCard} from './MealCard';
 import {mergeSchoolDocument} from './school';
 import {names as paletteNames} from './palettes';
 import {CalendarField} from './CalendarField';
@@ -604,6 +605,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         </Line>
         {strip(today)}
       </View>
+      {bookReady&&<MealCard book={book} students={students} date={day} today={today}/>}
       {enabled(0)&&<>
         {heading(day===today?'Bugünün planı':'Seçili günün planı','Tümü ›',()=>{go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');})}
         {daily.length ? list(daily,undefined,'daily') : <T kind="small" color={c.muted}>{day===today?'Bugün için plan yok.':'Seçili gün için plan yok.'}</T>}
@@ -947,7 +949,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     <View {...edgeBack} style={{ flex: 1, backgroundColor: c.bg }}>
       {demo&&<Btn compact icon="list-outline" label="Senaryoları keşfet" on={()=>setGuide(true)}/>}
       {tab === 2 && loaded ? (
-        <Inbox saveSchoolRows={async(child,weekly,academic)=>{if(!await persist(mergeSchoolDocument(book,child,today,weekly,academic)))throw Error('Okul bilgileri kaydedilemedi.')}}
+        <Inbox saveSchoolRows={async(child,weekly,academic,meals)=>{if(!await persist(mergeSchoolDocument(book,child,today,weekly,academic,meals)))throw Error('Okul bilgileri kaydedilemedi.')}}
           schoolImport={(mode,input,text,onProgress)=>importSchoolMaterial({
             book,students:profiles,initial:active,today,demo,owner,mode,input,text,onProgress:onProgress||(()=>{}),
             save:async next=>{if(!await persist(next))return false;say('Okul bilgileri takvime kaydedildi.');return true;},

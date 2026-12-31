@@ -42,7 +42,7 @@ export function SetupFlow({familyId,owner,profiles,step,advance,store}:{familyId
  const page=pages[step];
  const en=(Intl.DateTimeFormat().resolvedOptions().locale||'tr').toLowerCase().startsWith('en');
  if(upload&&page&&book)return <OnboardingTheme><View style={{flex:1,backgroundColor:'#F6F5EF'}}>
-  <Inbox saveSchoolRows={async(child,weekly,academic)=>{const next=mergeSchoolDocument(book,child,now,weekly,academic);await saveSharedSchool(familyId,book,next);await saveBook(owner,next);setBook(next)}} onboarding initialType={page.type} owner={owner} profiles={profiles} active={profiles[0]?.id||null}
+  <Inbox saveSchoolRows={async(child,weekly,academic,meals)=>{const next=mergeSchoolDocument(book,child,now,weekly,academic,meals);await saveSharedSchool(familyId,book,next);await saveBook(owner,next);setBook(next)}} onboarding initialType={page.type} owner={owner} profiles={profiles} active={profiles[0]?.id||null}
     rows={rows} demo={false} clearIncoming={()=>{}} back={()=>setUpload(false)} top={()=>{}}
     schoolImport={(mode,input,text,onProgress)=>importSchoolMaterial({book,students:profiles,initial:profiles[0]?.id||null,today:now,demo:false,owner,mode,input,text,
       onProgress:onProgress||(()=>{}),save:async nextBook=>{await saveSharedSchool(familyId,book,nextBook);await saveBook(owner,nextBook);setBook(nextBook);return true}})}

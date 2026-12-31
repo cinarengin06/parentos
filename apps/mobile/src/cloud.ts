@@ -2,7 +2,7 @@ import {randomUUID} from 'expo-crypto';
 import {ensureAiConsent} from './aiConsent';
 import { supabase } from './supabase';
 export const supportsCloud = true;
-export async function requestGemini(text: string, demo = false, calendarMode?:'weekly'|'academic'|'competition'|'document') {
+export async function requestGemini(text: string, demo = false, calendarMode?:'weekly'|'academic'|'competition'|'document'|'menuDocument') {
   await ensureAiConsent();
   if (demo) {
     const { data, error } = await supabase.functions.invoke('demo-notice', {

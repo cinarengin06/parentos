@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 const input = z.object({
   requestId:z.string().uuid().optional(),
-  calendarMode:z.enum(['weekly','academic','competition','document']).optional(),
+  calendarMode:z.enum(['weekly','academic','competition','document','menuDocument']).optional(),
   consent:z.literal('parent-text-v1'), text:z.string().trim().min(3).max(20000)
 }).strict();
 const respond = (data:unknown,status=200) => Response.json(data,{

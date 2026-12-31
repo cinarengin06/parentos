@@ -5,7 +5,8 @@ export const types = ['Sınav','Tatil','Toplantı','Etkinlik','Dönem','Gezi','K
 export type Student = {id:string; display_name:string; grade_level:number};
 type Lesson = {day:number; time:string; title:string; prep:string};
 type Event = {from:string; to:string; kind:string; title:string};
-export type School = {school:string; section:string; teacher:string; from:string; to:string; lessons:Lesson[]; events:Event[]};
+import type {SchoolMeal} from '../../../packages/contracts/semantic';
+export type School = {meals?:SchoolMeal[];school:string; section:string; teacher:string; from:string; to:string; lessons:Lesson[]; events:Event[]};
 export type Book = {hidden?:string[]; avatars?:Record<string,{symbol:number;tint:number}>;schools:Record<string,School>; date:string; done:string[]};
 export const emptyBook = ():Book => ({schools:{}, date:'', done:[]});
 export function blank(today:string):School {
@@ -113,7 +114,7 @@ export function localDraft(raw:string,weekly:boolean){
   return lines.join('\n');
 }
 
-export function mergeSchoolDocument(book:Book, child:string, today:string, weekly:string[], academic:string[]):Book {
+export function mergeSchoolDocument(book:Book, child:string, today:string, weekly:string[], academic:string[], meals:SchoolMeal[]=[]):Book {
   const current=book.schools[child]??blank(today);
   const lessons=[...current.lessons], events=[...current.events];
   for(const lesson of parseLines(weekly.join('\n'),true).lessons){
@@ -124,5 +125,10 @@ export function mergeSchoolDocument(book:Book, child:string, today:string, weekl
   for(const event of parseLines(academic.join('\n'),false).events){
     if(!events.some(x=>x.from===event.from&&x.to===event.to&&x.kind===event.kind&&x.title===event.title))events.push(event);
   }
-  return {...book,schools:{...book.schools,[child]:{...current,lessons,events}}};
+  const mergedMeals = new Map<string,SchoolMeal>();
+  for(const meal of [...(current.meals??[]),...meals]){
+    const key = meal.date+'|'+meal.label.trim().toLocaleLowerCase('tr');
+    mergedMeals.set(key,meal);
+  }
+  return {...book,schools:{...book.schools,[child]:{...current,lessons,events,meals:Array.from(mergedMeals.values())}}};
 }

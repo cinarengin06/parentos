@@ -39,10 +39,17 @@ export const actionSchema = z
   .strict()
   .refine((a) => !a.end || (!!a.date && a.end >= a.date));
 const facts = z.array(z.string().min(1).max(480)).max(24);
+const mealSchema = z.object({
+  date: day,
+  label: z.string().trim().min(1).max(60),
+  dishes: z.array(z.string().trim().min(1).max(120)).min(1).max(20),
+}).strict();
+export type SchoolMeal = z.infer<typeof mealSchema>;
 export const analysisSchema = z
   .object({
     title: short,
     source: short.optional(),
+    meals: z.array(mealSchema).max(150).optional(),
     weekly: z.array(z.string().min(1).max(350)).max(300).optional(),
     academic: z.array(z.string().min(1).max(350)).max(300).optional(),
     tags: z.array(z.enum(categories)),
