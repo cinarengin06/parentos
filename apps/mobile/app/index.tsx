@@ -125,8 +125,15 @@ function Login() {
       const { error, data } = await supabase.auth.verifyOtp({ email: sent, token: code, type: 'email' });
       if (error || !data.session) throw error;
     }, 'Kod doğrulanamadı. Bağlantını kontrol et ve en son gelen kodu kullan.');
+  function chooseMethod(next: 'email' | 'family' | '') {
+    setMethod(next);
+    setSent('');
+    setCode('');
+    setFamilyCode('');
+    setError('');
+  }
   function startLogin(){
-    setMethod('email');
+    chooseMethod('');
     setDemo(false);
     resetStore(demoStore());
   }
@@ -140,13 +147,15 @@ function Login() {
       <Action quiet disabled={busy} label="Örnek kullanım senaryoları" onPress={() => setDemo(true)} />
     </ScrollView>
   );
-  if (!method) return <Welcome email={()=>setMethod('email')} family={()=>setMethod('family')} demo={()=>setDemo(true)}/>;
+  if (!method) return <Welcome email={()=>chooseMethod('email')} family={()=>chooseMethod('family')} demo={()=>setDemo(true)}/>;
   if(method==='family')return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
-    <Action quiet label="Geri" onPress={()=>{setMethod('');setError('')}}/>
+    <Action quiet label="Geri" disabled={busy} onPress={()=>chooseMethod('')}/>
+    <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
     <Text style={s.title}>Aile kodu ile giriş</Text>
     <Text style={s.body}>Ailenizin paylaştığı 6 haneli kodu girin.</Text>
     <TextInput accessibilityLabel="Aile kodu" keyboardType="number-pad" maxLength={6}
-      value={familyCode} onChangeText={v=>setFamilyCode(v.replace(/\D/g,''))} editable={!busy} style={s.input}/>
+      placeholder="000000" placeholderTextColor={c.muted} autoComplete="off"
+      value={familyCode} onChangeText={v=>setFamilyCode(v.replace(/\D/g,'').slice(0,6))} editable={!busy} style={s.input}/>
     {feedback}
     <Action label="Aileye katıl" disabled={busy||familyCode.length!==6} onPress={()=>run(async()=>{
       const {data,error}=await supabase.functions.invoke('family-login',{body:{pin:familyCode}});
@@ -154,9 +163,11 @@ function Login() {
       const session=await supabase.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
       if(session.error)throw session.error;
     },'Kod kullanılamadı. Kodu ve geçerlilik süresini kontrol edin.')}/>
+    <Action quiet label="E-posta ile giriş yap" disabled={busy} onPress={()=>chooseMethod('email')}/>
   </ScrollView>;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+      <Action quiet label="Geri" disabled={busy} onPress={()=>chooseMethod('')}/>
       <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
       <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'PlanO’ya hoş geldin'}</Text>
       <Text style={s.body}>
@@ -217,6 +228,11 @@ function Login() {
           <Action label="Kod gönder" onPress={send} disabled={busy || !validEmail(email)} />
         </>
       )}
+      <View style={[s.card, {backgroundColor:c.surface, borderWidth:1, borderColor:c.border}]}>
+        <Text style={s.label}>Aile kodun var mı?</Text>
+        <Text style={s.body}>Davet edildiysen e-posta doğrulaması yerine aile kodunu kullan.</Text>
+        <Action label="Aile koduyla giriş yap" disabled={busy} onPress={()=>chooseMethod('family')}/>
+      </View>
       <Action quiet label="Gizlilik politikası" onPress={()=>void Linking.openURL('https://ntorkbwhqizxmptdknib.supabase.co/functions/v1/public-info/privacy/').catch(()=>setError('Gizlilik sayfası açılamadı. lunaacademy2026@gmail.com adresinden ulaşabilirsin.'))}/>
       <Action quiet label="Destek" onPress={()=>void Linking.openURL('https://ntorkbwhqizxmptdknib.supabase.co/functions/v1/public-info/support/').catch(()=>setError('Destek sayfası açılamadı. lunaacademy2026@gmail.com adresinden ulaşabilirsin.'))}/>
       {!sent && <Action quiet disabled={busy} label="Örnek kullanım senaryoları"  onPress={() => setDemo(true)} />}
