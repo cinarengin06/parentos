@@ -170,6 +170,9 @@ function Login() {
       <Action quiet label="Geri" disabled={busy} onPress={()=>chooseMethod('')}/>
       <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
       <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'PlanO’ya hoş geldin'}</Text>
+      <View style={[s.card, {backgroundColor:c.surface, borderWidth:1, borderColor:c.border, padding:12}]}>
+        <Action quiet label="Aile kodun var mı? Aile koduyla giriş yap" disabled={busy} onPress={()=>chooseMethod('family')}/>
+      </View>
       <Text style={s.body}>
         {sent
           ? sent +
@@ -228,11 +231,6 @@ function Login() {
           <Action label="Kod gönder" onPress={send} disabled={busy || !validEmail(email)} />
         </>
       )}
-      <View style={[s.card, {backgroundColor:c.surface, borderWidth:1, borderColor:c.border}]}>
-        <Text style={s.label}>Aile kodun var mı?</Text>
-        <Text style={s.body}>Davet edildiysen e-posta doğrulaması yerine aile kodunu kullan.</Text>
-        <Action label="Aile koduyla giriş yap" disabled={busy} onPress={()=>chooseMethod('family')}/>
-      </View>
       <Action quiet label="Gizlilik politikası" onPress={()=>void Linking.openURL('https://ntorkbwhqizxmptdknib.supabase.co/functions/v1/public-info/privacy/').catch(()=>setError('Gizlilik sayfası açılamadı. lunaacademy2026@gmail.com adresinden ulaşabilirsin.'))}/>
       <Action quiet label="Destek" onPress={()=>void Linking.openURL('https://ntorkbwhqizxmptdknib.supabase.co/functions/v1/public-info/support/').catch(()=>setError('Destek sayfası açılamadı. lunaacademy2026@gmail.com adresinden ulaşabilirsin.'))}/>
       {!sent && <Action quiet disabled={busy} label="Örnek kullanım senaryoları"  onPress={() => setDemo(true)} />}
