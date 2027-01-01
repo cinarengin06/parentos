@@ -20,6 +20,31 @@ import kotlin.math.max
 class NoticeReaderModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("NoticeReader")
+    AsyncFunction("portrait") { uri: String ->
+      val cache = requireNotNull(appContext.reactContext).cacheDir.canonicalPath
+      val file = File(requireNotNull(Uri.parse(uri).path)).canonicalFile
+      require(file.path.startsWith(cache + File.separator))
+      val options = BitmapFactory.Options().apply { inJustDecodeBounds = true; inSampleSize = 1 }
+      BitmapFactory.decodeFile(file.path,options)
+      require(options.outWidth > 0 && options.outHeight > 0)
+      while (max(options.outWidth,options.outHeight)/options.inSampleSize > 512) options.inSampleSize *= 2
+      options.inJustDecodeBounds = false
+      val source = requireNotNull(BitmapFactory.decodeFile(file.path,options))
+      val scale = minOf(1f,256f / max(source.width,source.height))
+      val matrix = android.graphics.Matrix().apply {
+        setScale(scale,scale)
+        postRotate(ExifInterface(file).rotationDegrees.toFloat())
+      }
+      val thumb = Bitmap.createBitmap(source,0,0,source.width,source.height,matrix,true)
+      try {
+        val out = java.io.ByteArrayOutputStream()
+        check(thumb.compress(Bitmap.CompressFormat.JPEG,80,out))
+        android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP)
+      } finally {
+        if (source !== thumb) source.recycle()
+        thumb.recycle()
+      }
+    }
     AsyncFunction("widgetSnapshot") { snapshot: String ->
       val context = requireNotNull(appContext.reactContext)
       require(snapshot.length < 8000)

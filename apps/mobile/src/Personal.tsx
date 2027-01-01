@@ -1,6 +1,6 @@
 import {CalendarField} from './CalendarField';
 import React,{useEffect,useRef,useState} from 'react';
-import {AccessibilityInfo,Animated,PanResponder,Pressable,View,Text,Easing} from 'react-native';
+import {Image,AccessibilityInfo,Animated,PanResponder,Pressable,View,Text,Easing} from 'react-native';
 import {offset,dayLabel} from '../../../packages/contracts/calendar';
 import {Btn,Line,T,useColors} from './Design';
 import {Glyph} from './Glyph';
@@ -13,7 +13,8 @@ export function avatar(book:Book,id:string){
   const n=Array.from(id).reduce((acc,ch)=>(acc*31+ch.charCodeAt(0))%997,0);
   return book.avatars?.[id]||{symbol:n%symbols.length,tint:n%tints.length};
 }
-export function Avatar({symbol,tint}:{symbol:number;tint:number}){
+export function Avatar({symbol,tint,photo}:{symbol:number;tint:number;photo?:string}){
+  if(photo)return <Image source={{uri:'data:image/jpeg;base64,'+photo}} style={{width:46,height:46,borderRadius:18}}/>;
   return <View style={{width:46,height:46,borderRadius:18,alignItems:'center',justifyContent:'center',backgroundColor:tints[tint]}}>
     <T kind="title">{symbols[symbol]}</T>
   </View>;

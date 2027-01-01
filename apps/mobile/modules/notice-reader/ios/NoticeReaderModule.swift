@@ -31,6 +31,21 @@ func shareQuery() throws -> [String:Any] {
 public class NoticeReaderModule: Module {
   public func definition() -> ModuleDefinition {
     Name("NoticeReader")
+    AsyncFunction("portrait") { (uri:String) throws -> String in
+      guard let url = URL(string:uri), url.isFileURL,
+            let cache = FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask).first,
+            url.resolvingSymlinksInPath().path.hasPrefix(cache.resolvingSymlinksInPath().path + "/"),
+            let source = CGImageSourceCreateWithURL(url as CFURL,nil) else { throw ReaderError.invalid }
+      let options: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceThumbnailMaxPixelSize: 256
+      ]
+      guard let thumb = CGImageSourceCreateThumbnailAtIndex(source,0,options as CFDictionary),
+            let data = UIImage(cgImage:thumb).jpegData(compressionQuality:0.8)
+            else { throw ReaderError.invalid }
+      return data.base64EncodedString()
+    }
     AsyncFunction("widgetSnapshot") { (snapshot:String) throws in
       guard snapshot.utf8.count < 8000, let defaults=UserDefaults(suiteName:"group.com.lunaacademy.planimo.widget") else {throw ReaderError.invalid}
       defaults.set(snapshot,forKey:"snapshot")

@@ -1,3 +1,4 @@
+import {usePortraits} from './portraits';
 import {isTask,canToggle} from '../../../packages/contracts/tasks';
 import * as Clipboard from 'expo-clipboard';
 import { KeyboardScrollView } from "./KeyboardForm";
@@ -191,6 +192,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const [inviteEmail,setInviteEmail]=useState('');
   const [inviteCode,setInviteCode]=useState('');
   const [canScroll,allowScroll]=useState(true);
+  const portraits=usePortraits(familyId,familySettings);
+  const childLimit=profiles.length>=3;
   const [avatarId,editAvatar]=useState('');
   const [showPrivacy,privacy]=useState(false);
   const [book,setBook]=useState(()=>demo?sampleBook(today):emptyBook());
@@ -878,15 +881,15 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       {profiles.length>1&&<Btn label="Aile geneli" selected={!active} on={() => select(null)} />}
       <Box>
         {profiles.map((p) => (
+          <Line key={p.id}>
           <Pressable
-            key={p.id}
             accessibilityRole="button"
             accessibilityState={{ selected: active === p.id }}
             onPress={() => select(p.id)}
-            style={{ minHeight: 54, justifyContent: 'center' }}
+            style={{ flex:1, minHeight: 54, justifyContent: 'center' }}
           >
             <Line>
-              <Avatar {...avatar(book,p.id)}/>
+              <Avatar photo={portraits.photos[p.id]} {...avatar(book,p.id)}/>
               <View style={{ flex: 1 }}>
                 <T bold>{p.display_name}</T>
                 <T kind="small" color={c.muted}>{p.grade_level?p.grade_level+'. sınıf':'Sınıf belirtilmedi'}</T>
@@ -894,6 +897,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               <Glyph name={active === p.id ? 'checkmark-circle' : 'ellipse-outline'} color={c.green} />
             </Line>
           </Pressable>
+          <Btn compact label="Profil" on={()=>{editAvatar(p.id);dialog('Çocuk profili')}}/>
+          </Line>
         ))}
       </Box>
       <Box>
@@ -901,10 +906,10 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         {members.map(m=><T key={m.id}>{m.label} · {m.owner?'Aile yöneticisi':'Ebeveyn'}</T>)}
         {store.invite&&members.some(m=>m.self&&m.owner)&&<Btn label="İkinci ebeveyni davet et" on={()=>dialog('Ebeveyn daveti')}/>}
       </Box>
-      {active&&bookReady&&<Btn label="Avatar ve renk seç" icon="color-palette-outline" on={()=>{editAvatar(active);dialog('Avatar ve renk')}}/>}
-      {store.add && members.some((m) => m.self && m.owner) && (
-        <Btn label="Öğrenci ekle" on={() => dialog('Öğrenci ekle')} />
-      )}
+      {!!portraits.error&&<State error text={portraits.error}/>}
+      {store.add && (childLimit
+        ? <T kind="small">Bir aileye en fazla 3 çocuk eklenebilir.</T>
+        : <Btn label="Çocuk ekle" on={()=>{setName('');setGrade(0);dialog('Çocuk ekle')}}/>)}
     </>
   );
   const profileView = (
@@ -1158,13 +1163,26 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               icon={enabled(i)?'checkmark-circle':'ellipse-outline'}
               on={()=>void persist({...book,hidden:enabled(i)?[...hidden,label]:hidden.filter(v=>v!==label)})}/>)}
             <Btn compact label="Tümünü göster" on={()=>void persist({...book,hidden:[]})}/>
-          </>:sheet==='Avatar ve renk'?<>
-            <Line><Avatar {...currentAvatar}/><T kind="section">{name(avatarId)}</T></Line>
+          </>:sheet==='Çocuk profili'?<>
+            <Line><Avatar {...currentAvatar} photo={portraits.photos[avatarId]}/><T kind="section">{name(avatarId)}</T></Line>
+            {familyId&&<>
+              <T kind="small">Seçtiğin fotoğrafın küçük bir kopyasını yalnızca ailenin aktif üyeleri görebilir.</T>
+              <Btn icon="image-outline" label={portraits.photos[avatarId]?'Fotoğrafı değiştir':'Fotoğraf ekle'}
+                disabled={portraits.pending} on={()=>void portraits.change(avatarId)}/>
+              {!!portraits.photos[avatarId]&&<Btn label="Fotoğrafı kaldır" disabled={portraits.pending}
+                on={()=>Alert.alert('Profil fotoğrafı kaldırılsın mı?','Tüm aile üyeleri yeniden avatarı görecek.',[
+                  {text:'Vazgeç',style:'cancel'},
+                  {text:'Kaldır',style:'destructive',onPress:()=>void portraits.change(avatarId,true)}
+                ])}/>}
+              {!!portraits.error&&<State error text={portraits.error}/>}
+            </>}
+            {bookReady&&!portraits.photos[avatarId]&&<>
             <Line wrap>{symbols.map((label,symbol)=><Btn key={label} label={label} selected={symbol===currentAvatar.symbol} on={()=>updateAvatar({...currentAvatar,symbol})}/>)}</Line>
             <Line wrap>{tints.map((color,tint)=><Pressable key={color} accessibilityRole="button" accessibilityLabel={tintNames[tint]} accessibilityState={{selected:tint===currentAvatar.tint}} onPress={()=>updateAvatar({...currentAvatar,tint})}
               style={{backgroundColor:color,width:48,height:48,borderRadius:24,alignItems:'center',justifyContent:'center'}}>
               {tint===currentAvatar.tint&&<Glyph name="checkmark" color={c.onAccent}/>}
             </Pressable>)}</Line>
+            </>}
           </> : sheet === 'Fırsat radarı' ? (
             <><Btn label="Katıldığımız yarışmalar" icon="trophy-outline" on={()=>dialog('Yarışmalar')}/><Radar today={today} grade={students.length===1?students[0].grade_level||undefined:undefined}
               add={(title,date)=>{go(1);create(true);edit([{title,date:date||today,category:'Hatırlatma',child_id:active}]);}}/></>
@@ -1206,7 +1224,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               </Line>
               <Btn primary label="Uygula" on={() => dialog('')} />
             </>
-          ) : sheet === 'Öğrenci ekle' ? (
+          ) : sheet === 'Çocuk ekle' ? (
             <>
               <Field label="Takma ad" value={newName} maxLength={80} onChangeText={setName} />
               <Line wrap>
@@ -1216,12 +1234,19 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               </Line>
               <Btn
                 primary
-                disabled={!grade || !newName.trim() || busy}
+                disabled={childLimit || !grade || !newName.trim() || busy}
                 label="Kaydet"
                 on={() => {
                   dialog('');
                   run(async () => {
-                    await store.add?.(newName, grade);
+                    try{await store.add?.(newName.trim(),grade);}
+                    catch(e){
+                      if((e as {message?:string})?.message==='FAMILY_CHILD_LIMIT'){
+                        Alert.alert('Çocuk sınırına ulaşıldı','Bir aileye en fazla 3 çocuk eklenebilir.');
+                        return;
+                      }
+                      throw e;
+                    }
                   });
                 }}
               />

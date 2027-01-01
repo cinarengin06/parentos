@@ -11,6 +11,7 @@ privacy="""<h1>Gizlilik politikası</h1><p class="intro">planO, velilerin okul d
 <h2>Hangi veriler işlenir?</h2><ul>
 <li>Hesap açma ve giriş için e-posta adresi ve teknik oturum bilgileri.</li>
 <li>Sizin eklediğiniz öğrenci adı veya takma adı, isteğe bağlı okul, yaş ve sınıf bilgisi, aile üyeliği, görevler, tarihler, ödemelere ilişkin notlar ve yarışma takipleri.</li>
+<li>İsteğe bağlı çocuk profil fotoğrafının en fazla 256 piksellik kopyası Supabase’de saklanır. Aktif aile üyeleri bu fotoğrafı görebilir, değiştirebilir ve kaldırabilir. Fotoğraf yapay zekâ analizine gönderilmez. Çocuk kaydı silindiğinde fotoğraf da silinir.</li>
 <li>Analiz için seçtiğiniz duyuru ve rehber metinleri. Kamera ve galeri yalnız sizin başlattığınız işlem için kullanılır.</li>
 <li>İzin verirseniz hava durumu için yaklaşık konum, veya seçtiğiniz şehir.</li>
 <li>Bildirimleri açtığınızda cihaz bildirim kaydı. Yerel bildirimler cihazda zamanlanır. Sunucu push'u etkin bir sürümde Expo, Apple veya Google bildirim altyapısı kullanılır.</li>

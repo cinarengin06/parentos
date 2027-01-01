@@ -25,6 +25,10 @@
   },
   {
     "heading": false,
+    "text": "İsteğe bağlı çocuk profil fotoğrafının en fazla 256 piksellik kopyası Supabase’de saklanır. Aktif aile üyeleri bu fotoğrafı görebilir, değiştirebilir ve kaldırabilir. Fotoğraf yapay zekâ analizine gönderilmez. Çocuk kaydı silindiğinde fotoğraf da silinir."
+  },
+  {
+    "heading": false,
     "text": "Analiz için seçtiğiniz duyuru ve rehber metinleri. Kamera ve galeri yalnız sizin başlattığınız işlem için kullanılır."
   },
   {

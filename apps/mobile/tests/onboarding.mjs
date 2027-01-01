@@ -43,16 +43,29 @@ assert.deepEqual(unwrap(await client.from('child_observations').select('id')),[]
 const plan={p_family:id,p_items:[{title:'Fen yazılısı',category:'Sınav',date:'2027-01-10'}]};
 assert.equal(unwrap(await client.rpc('save_plan',plan)),1);
 assert.equal(unwrap(await client.rpc('save_plan',plan)),0);
-const task=unwrap(await client.from('inbox_items').select('id,status,category').single());
-assert.equal(task.category,'Sınav');
-assert.equal(task.status,'confirmed');
+const exam=unwrap(await client.from('inbox_items').select('id,status,category').single());
+assert.equal(exam.category,'Sınav');
+assert.equal(exam.status,'confirmed');
+assert.equal((await client.rpc('set_plan_state',{p_item:exam.id,p_state:'completed'})).error?.message,'EVENT_NOT_COMPLETABLE');
+assert.equal(unwrap(await client.from('inbox_items').select('status').eq('id',exam.id).single()).status,'confirmed');
+assert.equal(unwrap(await client.rpc('save_plan',{p_family:id,p_items:[{title:'Fen çalış',category:'Ödev',date:'2027-01-09'}]})),1);
+const task=unwrap(await client.from('inbox_items').select('id').eq('category','Ödev').single());
 for(const state of ['completed','confirmed']){
  unwrap(await client.rpc('set_plan_state',{p_item:task.id,p_state:state}));
- assert.equal(unwrap(await client.from('inbox_items').select('status').single()).status,state);
+ assert.equal(unwrap(await client.from('inbox_items').select('status').eq('id',task.id).single()).status,state);
 }
 assert.ok((await client.rpc('save_plan',{...plan,p_family:randomUUID()})).error);
 const student=rows[0].children[0].id;
-const sibling=unwrap(await client.rpc('add_student',{p_family:id,p_name:'Sibling',p_grade:3}));
+const sibling=unwrap(await other.rpc('add_student',{p_family:id,p_name:'Sibling',p_grade:3}));
+const attempts=await Promise.all([client,other].map((actor,i)=>actor.rpc('add_student',{p_family:id,p_name:'New '+i,p_grade:4})));
+assert.equal(attempts.filter(x=>!x.error).length,1);
+assert.equal(attempts.filter(x=>x.error?.message==='FAMILY_CHILD_LIMIT').length,1);
+assert.equal(unwrap(await client.from('children').select('id')).length,3);
+const portrait={family_id:id,child_id:sibling,jpeg:'/9j/AA=='};
+unwrap(await other.from('child_portraits').upsert(portrait,{onConflict:'child_id'}));
+assert.equal(unwrap(await client.from('child_portraits').select('jpeg').single()).jpeg,portrait.jpeg);
+unwrap(await client.from('child_portraits').delete().eq('child_id',sibling));
+assert.deepEqual(unwrap(await other.from('child_portraits').select('jpeg')),[]);
 const notice={title:'SDU-2',category:'Sınav',date:'2026-12-08',end:'2026-12-09',child_id:student};
 const confirmInbox=(items,actor=client)=>actor.rpc('confirm_inbox',{p_family:id,p_items:items});
 assert.equal(unwrap(await confirmInbox([notice,{...notice,child_id:sibling}])),2);

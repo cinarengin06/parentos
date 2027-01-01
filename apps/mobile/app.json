@@ -20,7 +20,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Seçtiğin okul duyurusunu cihazında okumak için fotoğraf erişimine izin ver.",
+          "photosPermission": "Okul duyurusunu okumak veya çocuk profil fotoğrafını seçmek için fotoğraf erişimine izin ver.",
           "cameraPermission": "Okul duyurusunun fotoğrafını çekmek için kamera erişimine izin ver.",
           "microphonePermission": false
         }

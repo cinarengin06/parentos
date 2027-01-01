@@ -60,7 +60,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Allow $(PRODUCT_NAME) to access your Face ID biometric data.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Seçtiğin okul duyurusunu cihazında okumak için fotoğraf erişimine izin ver.</string>
+	<string>Okul duyurusunu okumak veya çocuk profil fotoğrafını seçmek için fotoğraf erişimine izin ver.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>
