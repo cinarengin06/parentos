@@ -4,7 +4,10 @@ import {
   type ScrollViewProps, type TextInputProps,
 } from "react-native";
 
-type Focus = { enter: (input: TextInput) => void; leave: (input: TextInput) => void };
+type ScrollHandle = React.ComponentRef<typeof ScrollView>;
+type InputHandle = React.ComponentRef<typeof TextInput>;
+type WindowMeasurer = { measureInWindow?: (callback: (x: number, y: number, width: number, height: number) => void) => void };
+type Focus = { enter: (input: InputHandle) => void; leave: (input: InputHandle) => void };
 const FocusContext = createContext<Focus | null>(null);
 
 function assignRef<T>(ref: React.ForwardedRef<T>, value: T | null) {
@@ -13,16 +16,16 @@ function assignRef<T>(ref: React.ForwardedRef<T>, value: T | null) {
 }
 
 /** Keep the focused control in the visible viewport after keyboard resize/focus changes. */
-export const KeyboardScrollView = forwardRef<ScrollView, ScrollViewProps>(function KeyboardScrollView(
+export const KeyboardScrollView = forwardRef<ScrollHandle, ScrollViewProps>(function KeyboardScrollView(
   { children, onLayout, onScroll, scrollEventThrottle = 16, automaticallyAdjustKeyboardInsets = Platform.OS === "ios", keyboardShouldPersistTaps = "handled", ...props },
   forwardedRef,
 ) {
-  const scroll = useRef<ScrollView | null>(null);
-  const focused = useRef<TextInput | null>(null);
+  const scroll = useRef<ScrollHandle | null>(null);
+  const focused = useRef<InputHandle | null>(null);
   const offset = useRef(0);
   const keyboardTop = useRef<number | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const bind = useCallback((value: ScrollView | null) => {
+  const bind = useCallback((value: ScrollHandle | null) => {
     scroll.current = value;
     assignRef(forwardedRef, value);
   }, [forwardedRef]);
@@ -30,9 +33,12 @@ export const KeyboardScrollView = forwardRef<ScrollView, ScrollViewProps>(functi
   const reveal = useCallback(() => {
     const host = scroll.current, input = focused.current;
     if (!host || !input || Platform.OS === "web") return;
-    host.measureInWindow((_x, top, _w, height) => {
+    const viewport = host.getNativeScrollRef() as unknown as WindowMeasurer | null;
+    const field = input as unknown as WindowMeasurer;
+    if (!viewport?.measureInWindow || !field.measureInWindow) return;
+    viewport.measureInWindow((_x, top, _w, height) => {
       if (!height || focused.current !== input) return;
-      input.measureInWindow((_ix, y, _iw, inputHeight) => {
+      field.measureInWindow?.((_ix, y, _iw, inputHeight) => {
         if (!inputHeight || focused.current !== input || scroll.current !== host) return;
         const margin = 18;
         const bottom = Math.min(top + height, keyboardTop.current ?? Infinity);
@@ -94,12 +100,12 @@ export const KeyboardScrollView = forwardRef<ScrollView, ScrollViewProps>(functi
   </FocusContext.Provider>;
 });
 
-export const KeyboardTextInput = forwardRef<TextInput, TextInputProps>(function KeyboardTextInput(
+export const KeyboardTextInput = forwardRef<InputHandle, TextInputProps>(function KeyboardTextInput(
   { onFocus, onBlur, ...props }, forwardedRef,
 ) {
   const context = useContext(FocusContext);
-  const input = useRef<TextInput | null>(null);
-  const bind = useCallback((value: TextInput | null) => {
+  const input = useRef<InputHandle | null>(null);
+  const bind = useCallback((value: InputHandle | null) => {
     if (!value && input.current) context?.leave(input.current);
     input.current = value;
     assignRef(forwardedRef, value);
