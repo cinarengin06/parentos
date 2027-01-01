@@ -34,8 +34,8 @@ grant execute on function
 
 
 alter table private.push_event_outbox
- add column activity_message text,
- add column activity_count integer not null default 1;
+ add column if not exists activity_message text,
+ add column if not exists activity_count integer not null default 1;
 
 create or replace function private.enqueue_plan_push()
 returns trigger language plpgsql security definer
