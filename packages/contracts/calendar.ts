@@ -7,6 +7,24 @@ export function monthGrid(month:string){
   const lead=(new Date(start).getUTCDay()+6)%7;
   return Array.from({length:42},(_,i)=>offset(start,i-lead));
 }
+
+export function planTitle(title:string){
+  const match=title.match(/^(Konuları gözden geçir|Örnek soruları çöz|Yanlışları tekrar et) · (\d+) dk — (.+) \((\d{2})[.-](\d{2})[.-](\d{4})\)$/);
+  if(!match)return title;
+  const [,action,minutes,subject,d,m,y]=match;
+  const date=new Date(`${y}-${m}-${d}T12:00:00Z`);
+  if(!Number.isFinite(date.getTime()) ||
+     date.toISOString().slice(0,10)!==`${y}-${m}-${d}`)return title;
+  const exam=subject.replace(/\s+(?:yazılısı|yazılı|sınavı|sınav)$/i,'');
+  const task=action==='Konuları gözden geçir'?'konu çalış':
+    action==='Örnek soruları çöz'?'örnek soru çöz':'yanlışları tekrar et';
+  const when=date.toLocaleDateString('tr-TR',{
+    day:'numeric',month:'long',timeZone:'UTC'
+  });
+  const suffix=['ta','ta','ta','da','ta','da','da','ta','de','de','da','ta'][date.getUTCMonth()];
+  return `${exam} yazılısı ${task} (${minutes} dk)\nSınav ${when}'${suffix}!`;
+}
+
 export function preparation(title:string,date:string,today:string){
   const subject=title.replace(/\s+/g,' ').trim().slice(0,100);
   return ['Konuları gözden geçir · 15 dk','Örnek soruları çöz · 20 dk','Yanlışları tekrar et · 10 dk']
@@ -15,7 +33,7 @@ export function preparation(title:string,date:string,today:string){
 }
 export function reminderAt(date:string,now:number){
   // Istanbul time. Prefer the prior evening, then the morning of the deadline.
-  return [offset(date,-1)+'T19:00:00+03:00',date+'T08:00:00+03:00'].map(Date.parse).find(t=>t>now);
+  return [offset(date,-1)+'T20:00:00+03:00',date+'T07:00:00+03:00'].map(Date.parse).find(t=>t>now);
 }
 
 type PlanRow={status:string;due_date:string|null;category:string;sanitized_text:string};

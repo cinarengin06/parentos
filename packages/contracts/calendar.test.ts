@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {offset,monthGrid,preparation,reminderAt} from './calendar.ts';
+import {offset,monthGrid,preparation,reminderAt,planTitle} from './calendar.ts';
 test('Monday-first grid works across a leap day and January boundary',()=>{
  assert.equal(monthGrid('2027-01')[0],'2026-12-28');
  assert.equal(offset('2028-03-01',-1),'2028-02-29');
@@ -13,9 +13,9 @@ test('only future or current prep, no work on exam day',()=>{
 });
 test('Istanbul reminders never schedule in the past',()=>{
  const date='2027-01-01';
- assert.equal(reminderAt(date,Date.parse('2026-12-31T15:00Z')),Date.parse('2026-12-31T16:00Z'));
- assert.equal(reminderAt(date,Date.parse('2026-12-31T17:00Z')),Date.parse('2027-01-01T05:00Z'));
- assert.equal(reminderAt(date,Date.parse('2027-01-01T05:00Z')),undefined);
+ assert.equal(reminderAt(date,Date.parse('2026-12-31T15:00Z')),Date.parse('2026-12-31T17:00Z'));
+ assert.equal(reminderAt(date,Date.parse('2026-12-31T17:00Z')),Date.parse('2027-01-01T04:00Z'));
+ assert.equal(reminderAt(date,Date.parse('2027-01-01T04:00Z')),undefined);
 });
 import {inWindow,studyWeek,groupName} from './calendar.ts';
 const today='2026-12-30';
@@ -76,4 +76,28 @@ test('next week spreads work when possible and skips saved steps',()=>{
  assert.deepEqual(plan.items.map(i=>i.date),[5,7,9].map(n=>offset(today,n)));
  const saved=plan.items.map(i=>({...task(0,'Ödev',i.title),due_date:i.date}));
  assert.equal(studyWeek([...rows,...saved],today,start).items.length,0);
+});
+
+test('exam preparation uses readable Turkish titles',()=>{
+  assert.equal(
+    planTitle('Konuları gözden geçir · 10 dk — Matematik (05.01.2027)'),
+    "Matematik yazılısı konu çalış (10 dk)\\nSınav 5 Ocak'ta!".replace('\\n','\n')
+  );
+});
+
+test('exam title does not repeat exam suffix',()=>{
+  assert.equal(
+    planTitle('Konuları gözden geçir · 15 dk — Matematik yazılısı (05.01.2027)'),
+    "Matematik yazılısı konu çalış (15 dk)\\nSınav 5 Ocak'ta!".replace('\\n','\n')
+  );
+});
+
+test('ordinary task titles remain unchanged',()=>{
+  const title='Kitap oku (05.01.2027)';
+  assert.equal(planTitle(title),title);
+});
+
+test('invalid exam dates remain unchanged',()=>{
+  const title='Konuları gözden geçir · 10 dk — Fen (31.02.2027)';
+  assert.equal(planTitle(title),title);
 });

@@ -65,17 +65,34 @@ export async function syncUpcoming(rows:Row[],request=false){
  if(pushRegistered())return true;
  const now=Date.now(),today=new Date(now+10800000).toISOString().slice(0,10);
  const tomorrow=new Date(Date.parse(today+'T00:00:00Z')+86400000).toISOString().slice(0,10);
- const candidates=rows.filter(r=>r.status==='confirmed'&&r.due_date&&(r.end_date||r.due_date)>=today&&r.due_date<=tomorrow);
- for(const r of candidates.slice(0,Math.max(0,60-all.length+old.length))){
-   const date=r.due_date!<=today?today:r.due_date!;
-   const time=Date.parse(date+'T08:00:00+03:00');
-   const identifier=upcomingPrefix+r.id+'-'+today;
-   const key='notified.'+r.id+'.'+today;
-   if(time<=now&&SecureStore.getItem(key))continue;
-   await N.scheduleNotificationAsync({identifier,content:{title:'PlanO · '+(date===today?'Bugün':'Yarın'),
-     body:[r.sanitized_text, r.category, r.due_date!.split('-').reverse().join('.'),r.details?.time,r.details?.amount].filter(Boolean).join(' · '),sound:'default',priority:N.AndroidNotificationPriority.HIGH,data:{day:r.due_date,item:r.id}},
-     trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(Math.max(time,now+1000)),channelId:notificationChannel}});
-   if(time<=now)SecureStore.setItem(key,'yes');
+ const candidates=rows.filter(r=>r.status==='confirmed'&&r.due_date);
+ let remaining=Math.max(0,60-all.length+old.length);
+ const slots=[today+'T07:00',today+'T20:00',tomorrow+'T07:00',tomorrow+'T20:00'];
+ for(const slot of slots){
+   const stamp=Date.parse(slot+':00+03:00');
+   if(stamp<=now||remaining<=0)continue;
+   const day=slot.slice(0,10);
+   const evening=slot.endsWith('20:00');
+   const nextDay=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+   for(const r of candidates){
+     if(remaining<=0)break;
+     const ongoing=r.due_date!<=day&&(r.end_date||r.due_date!)>=day;
+     const next=evening&&r.due_date===nextDay;
+     const followup=evening&&ongoing&&['Ödeme','Ödev','Proje','İzin ve onay'].includes(r.category);
+     if(!next&&!followup&&(evening||!ongoing))continue;
+     await N.scheduleNotificationAsync({
+       identifier:upcomingPrefix+r.id+'-'+slot,
+       content:{
+         title:'PlanO · '+(next?'Yarın':'Bugün'),
+         body:[r.sanitized_text,r.category,r.details?.time,r.details?.amount].filter(Boolean).join(' · '),
+         sound:'default',
+         priority:N.AndroidNotificationPriority.HIGH,
+         data:{day:r.due_date,item:r.id}
+       },
+       trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(stamp),channelId:notificationChannel}
+     });
+     remaining--;
+   }
  }
  return true;
 }

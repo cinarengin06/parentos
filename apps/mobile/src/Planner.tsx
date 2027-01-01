@@ -1,3 +1,4 @@
+import * as Clipboard from 'expo-clipboard';
 import { KeyboardScrollView } from "./KeyboardForm";
 import {loadSharedSchool,saveSharedSchool} from './sharedSchool';
 import {MealCard} from './MealCard';
@@ -20,7 +21,7 @@ import {SchoolDays,importSchoolMaterial} from './SchoolPlan';
 import {emptyBook, schoolDay, type Book} from './school';
 import { Archive, loadBook, saveBook } from './Archive';
 import React, { useEffect, useState, useRef } from 'react';
-import { Keyboard, ScrollView, Alert, Image, View, Text, Pressable, AppState, Platform, RefreshControl } from 'react-native';
+import { Keyboard, ScrollView, Alert, Image, View, Text, Pressable, AppState, Platform, RefreshControl, Share } from 'react-native';
 import { Btn, T, Box, State, Sheet, Line, Field, useColors, Segmented, glyphs } from './Design';
 import { Glyph } from './Glyph';
 import { Growth, sampleJournal, type Journal } from './Growth';
@@ -40,6 +41,7 @@ import {
   offset,
   preparation,
   reminderAt,
+  planTitle,
   studyWeek,
 } from '../../../packages/contracts/calendar';
 import { asISO } from '../../../packages/contracts/inbox';
@@ -514,7 +516,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <T bold>{r.child_id&&!active?symbols[avatar(book,r.child_id).symbol]+' ':''}{r.sanitized_text}</T>
+                  <T bold={tab!==0}>{r.child_id&&!active?symbols[avatar(book,r.child_id).symbol]+' ':''}{planTitle(r.sanitized_text).split('\n')[0]}</T>
+                  {planTitle(r.sanitized_text).includes('\n')&&<T kind="small" color={c.muted}>{planTitle(r.sanitized_text).split('\n')[1]}</T>}
                   <T kind="small" color={overdue(r) && r.status === 'confirmed' ? c.danger : c.muted}>
                     {[
                       overdue(r) && r.status === 'confirmed' ? 'Gecikti' : null,
@@ -1080,6 +1083,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           </>:sheet==='Gizlilik politikası'?<Legal/>:sheet==='Destek'?<Legal support/>:sheet==='Hesabımı sil'&&owner?<DeleteAccount owner={owner}/>:sheet==='Yarışmalar'?<Competitions familyId={familyId} profiles={profiles} initial={active} demo={demo}
             addToCalendar={async items=>{await store.save(items);const next=await store.list();show(next);if(!demo)void syncUpcoming(next).catch(()=>{});}}/>
           :sheet==='Yaklaşan bildirimler'?<>
+
             <T>Bugün ve yarın</T>
             {!near.length&&<State text="Bugün veya yarın için yaklaşan kayıt yok."/>}
             {near.map(r=><MenuRow key={r.id} icon={glyphs[r.category]||'calendar-outline'} title={r.sanitized_text}
@@ -1095,7 +1099,14 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
             <Btn label="Davet kodu oluştur" disabled={busy} on={()=>run(async()=>{if(store.invite)setInviteCode(await store.invite(inviteEmail.trim()))})}/>
             {!!inviteCode&&inviteCode.length!==6&&<><T>Davet kodu 7 gün geçerli. Diğer ebeveyn hesabına giriş yaptıktan sonra Aileye katıl alanına bu kodu girebilir.</T><Text selectable style={{color:c.ink}}>{inviteCode}</Text></>}
             {store.familyCode&&<Btn label="E-posta olmadan aile kodu oluştur" disabled={busy} on={()=>run(async()=>setInviteCode(await store.familyCode!()))}/>}
-            {!!inviteCode&&inviteCode.length===6&&<><T kind="small">Tek kullanımlık kod 10 dakika geçerlidir. Kodu güvendiğiniz kişiyle paylaşın.</T><Text selectable style={{color:c.ink,fontSize:24}}>{inviteCode}</Text></>}
+            {!!inviteCode&&inviteCode.length===6&&<><T kind="small">Tek kullanımlık kod 10 dakika geçerlidir. Kodu güvendiğiniz kişiyle paylaşın.</T><Text selectable style={{color:c.ink,fontSize:30,letterSpacing:5,textAlign:'center'}}>{inviteCode}</Text>
+            <Btn label="Kodu kopyala" on={()=>run(async()=>{
+              await Clipboard.setStringAsync(inviteCode);
+              say('Aile kodu kopyalandı.');
+            })}/>
+            <Btn label="Paylaş" on={()=>run(async()=>{
+              await Share.share({message:'PlanO aile katılım kodunuz: '+inviteCode+'. Kod tek kullanımlıktır ve 10 dakika geçerlidir.'});
+            })}/></>}
           </>:sheet==='Görünüm'?<>
             {(['Sistem','Açık','Koyu'] as const).map(m=><Btn key={m} label={m} selected={mode===m} on={()=>setMode(m)}/>)}
             <PalettePicker/>
@@ -1181,7 +1192,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   : 'Her kayıt için kendi cihazında hatırlatma açabilirsin.'}
               </T>
               <Box>
-                <T bold>Sabah özeti · 08.00</T>
+                <T bold>Sabah özeti · 07.00</T>
                 <T>Bugünün işleri ve yarının hazırlıkları. İstanbul saatine göre önümüzdeki 14 gün için planlanır. Plan yenilendikçe güncellenir.</T>
                 {briefs(rows,now).slice(0,2).map(b=><T key={b.day}>{dayLabel(b.day)} · {b.due} iş, {b.next} hazırlık</T>)}
                 {!demo && Platform.OS!=='web' && <Btn disabled={busy} label={morning?'Sabah özetini kapat':'Sabah özetini aç'} on={()=>run(async()=>{
@@ -1210,7 +1221,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         </Sheet>
       )}
       {focus && (
-        <Sheet scrollEnabled={canScroll} title={focus.sanitized_text} close={() => {allowScroll(true);detail(undefined)}}>
+        <Sheet scrollEnabled={canScroll} title={planTitle(focus.sanitized_text).replace('\n',' ')} close={() => {allowScroll(true);detail(undefined)}}>
           <T>{[name(focus.child_id), focus.category, dates(focus)].filter(Boolean).join(' · ')}</T>
           {[
             focus.details?.description,
@@ -1233,31 +1244,29 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   }
                 />
               )}
-              {(alarmTime || alarms.includes(focus.id)) && (
-                <Btn
-                  label={
-                    alarms.includes(focus.id)
-                      ? 'Hatırlatmayı kaldır'
-                      : (demo ? 'Hatırlatmayı dene' : 'Hatırlat') +
-                        ' · ' +
-                        new Date(alarmTime! + 10800000).toISOString().slice(0, 16).replace('T', ' ')
-                  }
-                  on={() => {
-                    detail(undefined);
-                    run(async () => {
-                      const id = focus.id;
-                      if (alarms.includes(id)) {
-                        if (!demo) await cancelReminder(id);
-                        setAlarms((a) => a.filter((v) => v !== id));
-                        say('Hatırlatma kaldırıldı.');
-                      } else if (demo || (await scheduleReminder(id, alarmTime!, {title:focus.sanitized_text,category:focus.category,date:focus.due_date,time:focus.details?.time,amount:focus.details?.amount}))) {
-                        setAlarms((a) => [...a, id]);
-                        say(demo ? 'Önizleme · Bildirim gönderilmez.' : 'Hatırlatma kuruldu.');
-                      } else say('Bildirim iznini kontrol et.');
-                    });
-                  }}
-                />
-              )}
+              <ReminderEditor
+                key={focus.id}
+                initial={alarmTime}
+                today={today}
+                active={alarms.includes(focus.id)}
+                save={time=>run(async()=>{
+                  if(!demo&&!await scheduleReminder(focus.id,time,{
+                    title:focus.sanitized_text,
+                    category:focus.category,
+                    date:focus.due_date,
+                    time:focus.details?.time,
+                    amount:focus.details?.amount
+                  }))throw Error('Bildirim iznini ve tarihi kontrol et.');
+                  setAlarms(a=>[...a.filter(id=>id!==focus.id),focus.id]);
+                  detail(undefined);
+                  say(demo?'Önizleme · Bildirim gönderilmez.':'Hatırlatma kuruldu.');
+                })}
+                remove={()=>run(async()=>{
+                  if(!demo)await cancelReminder(focus.id);
+                  setAlarms(a=>a.filter(id=>id!==focus.id));
+                  detail(undefined);
+                  say('Hatırlatma kaldırıldı.');
+                })}/>
               {!!members.length && store.assign && (
                 <>
                   <T bold>Sorumlu</T>
@@ -1311,4 +1320,21 @@ function DateField({ initial, change }: { initial: string | null; change: (v: st
       }}
     />
   );
+}
+
+
+function ReminderEditor({initial,today,active,save,remove}:{initial?:number;today:string;active:boolean;save:(time:number)=>void;remove:()=>void}){
+  const [open,setOpen]=useState(false);
+  const suggested=initial?new Date(initial+10800000).toISOString():null;
+  const [date,setDate]=useState(dayLabel(suggested?.slice(0,10)||today));
+  const [time,setTime]=useState(suggested?.slice(11,16)||'07:00');
+  const stamp=Date.parse(asISO(date)+'T'+time+':00+03:00');
+  return <><Btn label={active?'Hatırlatmayı düzenle':'Hatırlat'} on={()=>setOpen(!open)}/>
+    {open&&<Box><CalendarField label="Hatırlatma tarihi" value={date} onChangeText={setDate} optional={false}/>
+      <Line><Btn label="07:00" selected={time==='07:00'} on={()=>setTime('07:00')}/><Btn label="20:00" selected={time==='20:00'} on={()=>setTime('20:00')}/></Line>
+      <Field label="Saat (SS:DD)" value={time} onChangeText={setTime} maxLength={5} placeholder="14:30"/>
+      <Btn label="Hatırlatmayı kaydet" disabled={!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!(stamp>Date.now())} on={()=>save(stamp)}/>
+      {active&&<Btn label="Hatırlatmayı kaldır" on={remove}/>}
+    </Box>}
+  </>;
 }

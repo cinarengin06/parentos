@@ -234,6 +234,11 @@ function Login() {
 function Household({ owner }: { owner: string }) {
   const base = useColors();
   const [first, setFirst] = useState(false);
+  const [relationship,setRelationship]=useState('');
+  const [memberships,setMemberships]=useState<
+    {family_id:string;relationship:string|null}[]
+  >([]);
+
   const [onboarding,setOnboarding]=useState<number|null>(null);
   const [families, setFamilies] = useState<Family[] | null>(null);
   const [attempt, retry] = useState(0),
@@ -260,13 +265,19 @@ function Household({ owner }: { owner: string }) {
     void Promise.all([
       supabase.from('families').select('id,name,children(id,display_name,grade_level)').abortSignal(controller.signal),
       supabase.from('profiles').select('onboarding_step').eq('user_id',owner).abortSignal(controller.signal).maybeSingle(),
-    ]).then(([familyResult,profileResult])=>{
+      supabase.from('family_members')
+        .select('family_id,relationship')
+        .eq('user_id',owner)
+        .eq('status','active')
+        .abortSignal(controller.signal),
+    ]).then(([familyResult,profileResult,memberResult])=>{
       clearTimeout(timeout);
       if(!live)return;
-      if(familyResult.error||!familyResult.data||(profileResult.error&&profileResult.error.code!=='42703'))setFailed(true);
+      if(memberResult.error||familyResult.error||!familyResult.data||(profileResult.error&&profileResult.error.code!=='42703'))setFailed(true);
       else{
         setFamilies((familyResult.data as Family[]).map((f:Family)=>({...f,children:(f.children||[]).map((c:Family['children'][number])=>({...c,grade_level:c.grade_level??0}))})));
         setOnboarding(profileResult.data?.onboarding_step??null);
+        setMemberships(memberResult.data||[]);
       }
     });
     return () => {
@@ -293,11 +304,46 @@ function Household({ owner }: { owner: string }) {
       const { error } = await supabase.auth.signOut({ scope: 'local' });
       if (error) throw error;
     }, 'Çıkış yapılamadı. Lütfen tekrar dene.');
-  useLaunchReady(failed||!!families&&!families.length);
+  useLaunchReady(failed||!!families&&(
+    !families.length||
+    !memberships.find(m=>m.family_id===families[0]?.id)?.relationship
+  ));
   if(!families&&!failed)return null;
   if(!families&&failed)return <View style={s.content}><Text style={s.title}>PlanO</Text><Text style={s.body}>Aile bilgilerine ulaşılamadı.</Text><Action label="Tekrar dene" onPress={reload}/></View>;
   if (families?.length) {
     const f = families[0];
+    const membership=memberships.find(m=>m.family_id===f.id);
+
+    if(!membership?.relationship)return (
+      <KeyboardScrollView contentContainerStyle={s.content}>
+        <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
+        <Text style={s.title}>Ailedeki rolün nedir?</Text>
+        <Text style={s.body}>Aile üyelerine gönderilen bildirimlerde seni doğru tanıtalım.</Text>
+        {['Babayım','Anneyim','Çocuğum'].map(role=>
+          <Pressable key={role}
+            accessibilityRole="button"
+            accessibilityState={{selected:relationship===role}}
+            disabled={busy}
+            onPress={()=>setRelationship(role)}
+            style={[s.choice,relationship===role&&s.selected]}>
+            <Text style={relationship===role?[s.cta,{color:c.white}]:s.label}>
+              {role}
+            </Text>
+          </Pressable>
+        )}
+        {feedback}
+        <Action label="Devam et" disabled={busy||!relationship}
+          onPress={()=>run(async()=>{
+            const {error}=await supabase.rpc('set_my_family_relationship',{
+              p_family:f.id,p_relationship:relationship
+            });
+            if(error)throw error;
+            reload();
+          },'Aile ilişkin kaydedilemedi. Tekrar dene.')}/>
+        <Text style={s.body}>Bu seçim aile içindeki yetkilerini değiştirmez.</Text>
+        <Action quiet label="Çıkış yap" disabled={busy} onPress={exit}/>
+      </KeyboardScrollView>
+    );
     return (
       <>
         {feedback}
