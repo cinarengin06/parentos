@@ -1,3 +1,4 @@
+import { KeyboardScrollView } from "./KeyboardForm";
 import {CalendarField} from './CalendarField';
 import {AnalysisFlow,Reveal} from './AnalysisFlow';
 import {occurrences} from './recurrence';
@@ -11,7 +12,7 @@ import * as SecureStore from 'expo-secure-store';
 import { supportsCloud, requestGemini } from './cloud';
 import { retain } from './Archive';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Pressable, Image, Platform, ScrollView } from 'react-native';
+import { ScrollView, View, Pressable, Image, Platform } from 'react-native';
 import { Btn, Box, Line, Field, Sheet, State, T, ChoiceGrid, useColors } from './Design';
 import {
   warmReader,
@@ -361,7 +362,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
     </Line>
   );
   if(!report&&schoolPreview)
-    return <ScrollView contentContainerStyle={{padding:18,gap:14}}>
+    return <KeyboardScrollView contentContainerStyle={{padding:18,gap:14}}>
       {header}
       <Box>
         <Line><Glyph name="calendar-outline" color={c.accent} size={30}/><View style={{flex:1,gap:4}}>
@@ -383,10 +384,10 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
       {!!error&&<State error text={error}/>}
       <Btn primary label="Onayla ve takvime ekle" disabled={schoolImporting||(schoolPreview.previous.length>0&&JSON.stringify(schoolPreview.previous)===JSON.stringify(schoolPreview.rows))} on={()=>void confirmSchoolImport()}/>
       <Btn label="Vazgeç" disabled={schoolImporting} on={()=>setSchoolPreview(undefined)}/>
-    </ScrollView>;
+    </KeyboardScrollView>;
   if (!report)
     return (
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, gap: 14 }}>
+      <KeyboardScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 18, gap: 14 }}>
         {header}
         {!!schoolSaved&&<Box><Line><Glyph name="checkmark-circle" color={c.green} size={24}/><T bold>{schoolSaved}</T></Line></Box>}
         {!onboarding&&<><T kind="section">Ne eklemek istersin?</T>
@@ -461,7 +462,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
             disabled={busy}
           />
         )}
-      </ScrollView>
+      </KeyboardScrollView>
     );
   function card(d: Draft, i: number) {
     const { value, old, error: problem } = checked[i],
@@ -639,7 +640,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
     }else{await save(expanded);reset();}
   }
   if(!showDetails)return <View style={{flex:1}}>
-    <ScrollView contentContainerStyle={{padding:18,gap:14}}>
+    <KeyboardScrollView contentContainerStyle={{padding:18,gap:14}}>
       {header}
       <Box>
         <Line><Glyph name="checkmark-circle" color={c.accent} size={32}/><View style={{flex:1}}><T kind="section">{added.length?'Aile planın hazır':'Duyurun hazır'}</T><T kind="small">{added.length?added.length+' kayıt takvimde. İstemediğini kaldırabilirsin.':'Eklenebilecek kayıtları aşağıdan kontrol et.'}</T></View></Line>
@@ -674,13 +675,13 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
       {!hasSchool&&!added.length&&!drafts.length&&<State text="Yeni kayıt bulunamadı veya bu duyuru zaten planında."/>}
       {!!error&&<State error text={error}/>}
       <T kind="tiny">Takvime eklenen kayıtlar burada silmediğin sürece planında kalır.</T>
-    </ScrollView>
+    </KeyboardScrollView>
     <View style={{alignSelf:'flex-end',padding:16}}><Btn primary icon="add" label="Yeni ekle" disabled={busy} on={reset}/></View>
     {status}
   </View>;
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
+      <KeyboardScrollView
         ref={reviewScroll}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 18, gap: 12 }}
@@ -791,7 +792,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
         )}
         {unique.size !== items.length && <State error text="Aynı kayıt iki kez seçildi." />}
 
-      </ScrollView>
+      </KeyboardScrollView>
       <View style={{ paddingHorizontal: 16, paddingVertical: 8, gap:10 }}>
         <View style={{alignSelf:'flex-end',borderRadius:28,elevation:5,shadowOpacity:0.15,shadowRadius:8,shadowOffset:{width:0,height:3}}}><Btn primary icon="add" label="Yeni ekle" on={()=>{reset();setContentType('');setWriting(false)}} disabled={busy}/></View>
         {status}

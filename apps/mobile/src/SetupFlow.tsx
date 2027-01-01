@@ -1,7 +1,8 @@
+import { KeyboardScrollView } from "./KeyboardForm";
 import {loadSharedSchool,saveSharedSchool} from './sharedSchool';
 import {mergeSchoolDocument} from './school';
 import React,{useEffect,useRef,useState} from 'react';
-import {Animated,Image,Platform,Pressable,ScrollView,Text,View} from 'react-native';
+import {Animated,Image,Platform,Pressable,Text,View} from 'react-native';
 import {Inbox} from './Inbox';
 import {OnboardingTheme} from './Design';
 import {loadBook,saveBook} from './Archive';
@@ -56,7 +57,7 @@ export function SetupFlow({familyId,owner,profiles,step,advance,store}:{familyId
    <Text style={{fontSize:16,fontWeight:'700',color:primary?'#FFF':'#25312D',textAlign:'center'}}>{label}</Text>
   </Pressable>;
  }
- return <ScrollView contentContainerStyle={{flexGrow:1,backgroundColor:'#F6F5EF',padding:24,justifyContent:'center'}}>
+ return <KeyboardScrollView contentContainerStyle={{flexGrow:1,backgroundColor:'#F6F5EF',padding:24,justifyContent:'center'}}>
   <Animated.View style={{width:'100%',maxWidth:480,alignSelf:'center',gap:18,alignItems:'stretch',opacity}}>
    {step<4&&<View style={{flexDirection:'row',alignItems:'center',gap:8}}>
     <View style={{flex:1,height:5,borderRadius:3,backgroundColor:'#DFE6D9'}}><View style={{width:`${(step+1)*25}%`,height:5,borderRadius:3,backgroundColor:'#284D46'}}/></View>
@@ -76,5 +77,5 @@ export function SetupFlow({familyId,owner,profiles,step,advance,store}:{familyId
    </>}
    {!!error&&<Text accessibilityRole="alert" style={{color:'#A12827'}}>{error}</Text>}
   </Animated.View>
- </ScrollView>;
+ </KeyboardScrollView>;
 }

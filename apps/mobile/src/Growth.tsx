@@ -1,8 +1,9 @@
+import { KeyboardTextInput } from "./KeyboardForm";
 import {CalendarField} from './CalendarField';
 import {Glyph} from './Glyph';
 import { Progress, Segmented, T, useColors } from './Design';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   areas,
   cleanNote,
@@ -208,7 +209,7 @@ export function Growth({
         <Text style={s.label}>Ne gözlemledin?</Text>
         {!note &&
           areas[domain].examples.map((text) => <Chip key={text} label={text} tap={() => write(text)} />)}
-        <TextInput
+        <KeyboardTextInput
           accessibilityLabel="Gözlem notu"
           placeholder="Kısa bir örnek yaz…"
           multiline
