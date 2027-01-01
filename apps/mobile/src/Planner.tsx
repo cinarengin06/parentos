@@ -132,6 +132,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     lock = useRef(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
     return () => { show.remove(); hide.remove(); };

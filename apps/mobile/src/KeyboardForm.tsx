@@ -71,8 +71,9 @@ export const KeyboardScrollView = forwardRef<ScrollView, ScrollViewProps>(functi
   }, [schedule]);
   const focus = useMemo<Focus>(() => ({
     enter: input => {
+      if (Platform.OS === "web") return;
       focused.current = input;
-      keyboardTop.current = Keyboard.metrics()?.screenY;
+      keyboardTop.current = Keyboard.metrics?.()?.screenY;
       // Also handles platforms where adjustResize does not emit a keyboard event.
       schedule(280);
     },
