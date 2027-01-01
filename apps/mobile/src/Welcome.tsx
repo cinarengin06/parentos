@@ -21,7 +21,7 @@ export function Welcome({email,family,demo}:{email:()=>void;family:()=>void;demo
    <Text style={{color:'#53645D',fontSize:15,lineHeight:22}}>{en?'Add school information and make PlanO your own.':'Okuldan gelen bilgileri ekleyerek PlanO’yu kişiselleştirin.'}</Text>
    <View style={{gap:12}}>
     {action(en?'Continue with email':'E-posta ile giriş',email,true)}
-    {action(en?'Sign in with family code':'Aile kodu ile giriş',family)}
+    {action(en?'Have a family code? Sign in':'Aile kodun var mı? Giriş yap',family)}
     {action(en?'Free demo':'Ücretsiz Demo',demo)}
    </View>
   </Animated.View>

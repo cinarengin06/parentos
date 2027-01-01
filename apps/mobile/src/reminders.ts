@@ -17,7 +17,7 @@ export async function syncBrief(rows:Row[], enable=briefEnabled()){
  await Promise.all(old.map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
  if(enable)for(const b of briefs(rows,Date.now()).slice(0,Math.max(0,60-all.length+old.length))){
    await N.scheduleNotificationAsync({identifier:briefPrefix+b.day,content:{title:'PlanO · Günaydın',
-     body:[b.due && 'Bugün '+b.due+' iş var.',b.next && 'Yarın için '+b.next+' hazırlığı kontrol et.'].filter(Boolean).join(' ')},
+     body:[b.due && 'Bugün '+b.due+' iş var.',b.next && 'Yarın için '+b.next+' hazırlığı kontrol et.'].filter(Boolean).join(' '),sound:'default',priority:N.AndroidNotificationPriority.HIGH},
      trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(b.time),channelId:notificationChannel}});
  }
  SecureStore.setItem('parentos.brief',enable?'yes':'no');
@@ -40,12 +40,12 @@ export async function clearReminders(localOnly=false){
  await Promise.all(all.filter(n=>n.identifier.startsWith(upcomingPrefix)).map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
  await Promise.all((await scheduled()).map(cancelReminder));
 }
-export async function scheduleReminder(id:string,time:number){
+export async function scheduleReminder(id:string,time:number,details?:{title:string;category?:string;date?:string|null;time?:string;amount?:string}){
  await ensureChannel();
  const permission=await N.requestPermissionsAsync();
  if(!permission.granted)return false;
  if(time<=Date.now())return false;
- await N.scheduleNotificationAsync({identifier:prefix+id,content:{title:'PlanO',body:'Aile planındaki yaklaşan işi kontrol et.'},
+ await N.scheduleNotificationAsync({identifier:prefix+id,content:{title:'PlanO · '+(details?.category||'Hatırlatma'),body:details?[details.title,details.date?.split('-').reverse().join('.'),details.time,details.amount].filter(Boolean).join(' · '):'Aile planındaki yaklaşan işi kontrol et.',sound:'default',priority:N.AndroidNotificationPriority.HIGH,data:{item:id,...(details?.date?{day:details.date}:{})}},
   trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(time),channelId:notificationChannel}});
  return true;
 }
@@ -73,8 +73,8 @@ export async function syncUpcoming(rows:Row[],request=false){
    const key='notified.'+r.id+'.'+today;
    if(time<=now&&SecureStore.getItem(key))continue;
    await N.scheduleNotificationAsync({identifier,content:{title:'PlanO · '+(date===today?'Bugün':'Yarın'),
-     body:[r.sanitized_text, r.category, r.due_date!.split('-').reverse().join('.'),r.details?.time,r.details?.amount].filter(Boolean).join(' · '),data:{day:r.due_date,item:r.id}},
-     trigger:time>now?{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(time),channelId:notificationChannel}:null});
+     body:[r.sanitized_text, r.category, r.due_date!.split('-').reverse().join('.'),r.details?.time,r.details?.amount].filter(Boolean).join(' · '),sound:'default',priority:N.AndroidNotificationPriority.HIGH,data:{day:r.due_date,item:r.id}},
+     trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(Math.max(time,now+1000)),channelId:notificationChannel}});
    if(time<=now)SecureStore.setItem(key,'yes');
  }
  return true;

@@ -134,6 +134,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
   const [added,setAdded]=useState<Row[]>([]),[showDetails,setShowDetails]=useState(false),[stage,setStage]=useState(0);
   const [contentType,setContentType]=useState(initialType||'');
   const [writing,setWriting]=useState(false);
+  const [manualDate,setManualDate]=useState('');
   const [schoolImporting,setSchoolImporting]=useState(false);
   const [schoolPreview,setSchoolPreview]=useState<SchoolImportPlan>();
   const [schoolSaved,setSchoolSaved]=useState('');
@@ -186,7 +187,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
     keep(false);
     file.current?.release?.();
     file.current = null;
-    setInput('');
+    setInput('');setManualDate('');
     setReport(undefined);
     setDrafts([]);
     edit(-1);
@@ -277,6 +278,8 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
       const sourceKey = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256,
         text.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr'));
       if (!live.current) return;
+      setStage(2);
+      setProgress('Sonuçlar hazırlanıyor…');
       const list = [...doc.actions, ...doc.suggestions].map((a, i) => {
         const idea = i >= doc.actions.length;
         const linked = profiles.filter((p) => p.display_name === a.student);
@@ -289,7 +292,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
           child,
           idea,
           change,
-          start: label(a.date),
+          start: label(a.date) || (!idea && writing && !mode && !sample && !change ? manualDate : ''),
           end: label(a.end),
           selected: false,
         };
@@ -337,7 +340,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
   const status = (
     <>
       {busy && !schoolImporting && stage >= 0 && (
-        stage === 1 ? <AnalysisFlow stage={stage}/> : <State busy text={progress}/>
+        <AnalysisFlow stage={Math.min(stage,2)} message={progress}/>
       )}
       {!!error && <State error text={error} />}
     </>
@@ -376,7 +379,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
       {schoolPreview.previous.length>0&&JSON.stringify(schoolPreview.previous)===JSON.stringify(schoolPreview.rows)&&
         <State text="Bu program zaten kayıtlı."/>}
       <T kind="small">Onayladığında bu kayıtlar aile takvimine eklenir.</T>
-      {schoolImporting&&<State busy text={progress||'Takvime ekleniyor…'}/>}
+      {schoolImporting&&<AnalysisFlow stage={1} message={progress||'Takvime ekleniyor…'}/>}
       {!!error&&<State error text={error}/>}
       <Btn primary label="Onayla ve takvime ekle" disabled={schoolImporting||(schoolPreview.previous.length>0&&JSON.stringify(schoolPreview.previous)===JSON.stringify(schoolPreview.rows))} on={()=>void confirmSchoolImport()}/>
       <Btn label="Vazgeç" disabled={schoolImporting} on={()=>setSchoolPreview(undefined)}/>
@@ -392,7 +395,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
           {label:'Yemek listesi',icon:'restaurant-outline',color:'#68856B'},{label:'Duyuru yükle',icon:'megaphone-outline',color:'#E66B62'},{label:'Sınav konuları',icon:'school-outline',color:'#8B69B3'},
         ]} value={contentType} onChange={label=>{
           if (busy) return;
-          setContentType(label);setWriting(false);setInput('');
+          setContentType(label);setWriting(false);setInput('');setManualDate('');
         }}/></>}
         {!!contentType&&<Box>
           <T kind="small" bold>Nasıl eklemek istersin?</T>
@@ -402,7 +405,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
             <Btn compact iconColor="#4D79C7" icon="document-attach-outline" label="Dosya" disabled={busy} on={()=>start('file')}/>
             {!onboarding&&<Btn compact iconColor="#61A48D" icon="create-outline" label="Yazarak" disabled={busy} on={()=>{setWriting(true);if(isSchool)setInput('')}}/>}
           </Line>
-          {schoolImporting&&<State busy text={progress||'Takvime ekleniyor…'}/>}
+          {schoolImporting&&<AnalysisFlow stage={1} message={progress||'Takvime ekleniyor…'}/>}
         </Box>}
         {incoming && <Box>
           <T bold>Paylaşılan duyuru</T>
@@ -435,6 +438,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
             setInput(t);
           }}
         />}
+        {writing&&!isSchool&&<CalendarField label="Duyuru tarihi (metinde tarih yoksa)" value={manualDate} onChangeText={setManualDate} editable={!busy}/>}
         {(writing||!!input)&&<Btn
           label={isSchool?'Takvime eklenecekleri gör':'Duyuruyu analiz et'}
           primary={!canReadNotice() || !!input}

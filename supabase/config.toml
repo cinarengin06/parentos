@@ -251,19 +251,19 @@ otp_expiry = 3600
 # sender_name = "Admin"
 
 [auth.email.template.confirmation]
-subject = "ParentOS kayıt kodunuz"
+subject = "PlanO | Kayıt kodunuz"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.magic_link]
-subject = "ParentOS giriş kodunuz"
+subject = "PlanO | Giriş kodunuz"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.recovery]
-subject = "Planimo | Şifrenizi sıfırlayın"
+subject = "PlanO | Şifrenizi sıfırlayın"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.email_change]
-subject = "Planimo | E-posta değişikliğini doğrulayın"
+subject = "PlanO | E-posta değişikliğini doğrulayın"
 content_path = "./supabase/templates/email_change.html"
 
 # Uncomment to customize email template
