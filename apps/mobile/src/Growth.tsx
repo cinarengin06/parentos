@@ -1,8 +1,8 @@
 import {CalendarField} from './CalendarField';
 import {Glyph} from './Glyph';
-import { Segmented, T, useColors } from './Design';
+import { Progress, Segmented, T, useColors } from './Design';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   areas,
   cleanNote,
@@ -179,7 +179,7 @@ export function Growth({
   }
   const feedback = (
     <>
-      {busy && <ActivityIndicator color={c.ink} />}
+      {busy && <Progress label="Gelişim kayıtları yükleniyor…" />}
       {!!message && (
         <Text accessibilityRole="alert" style={s.note}>
           {message}

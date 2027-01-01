@@ -1,3 +1,4 @@
+import { OperationProgress, reportedPercent } from "./OperationProgress";
 import {names,palettes,symbols,tint} from './palettes';
 import React, { type ReactNode } from 'react';
 import {
@@ -8,7 +9,7 @@ import {
   TextInput,
   Modal, KeyboardAvoidingView,
   ScrollView,
-  ActivityIndicator, StatusBar, Platform, useColorScheme,
+  StatusBar, Platform, useColorScheme,
   type TextInputProps,
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -281,26 +282,19 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
     </View>
   );
 }
-export function State({
-  busy = false,
-  error = false,
-  text,
-}: {
-  busy?: boolean;
-  error?: boolean;
-  text: string;
-}) {
+export function Progress({label, large = false, stage, stages}: {label: string; large?: boolean; stage?: number; stages?: readonly string[]}) {
   const c = useColors();
-  return (
-    <View
-      accessibilityRole={error ? 'alert' : undefined}
-      accessibilityLiveRegion="polite"
-      style={{ padding: 14, backgroundColor: error ? c.sand : c.sage, borderRadius: radius.control, gap: 8 }}
-    >
-      {busy && <ActivityIndicator color={c.green} />}
-      <T color={error ? c.danger : c.green}>{text}</T>
-    </View>
-  );
+  return <OperationProgress label={label} status="İşlem sürüyor"
+    accent={c.accent} ink={c.ink} muted={c.muted} surface={c.surface} track={c.sage}
+    progress={reportedPercent(label)} large={large} stage={stage} stages={stages} />;
+}
+export function State({busy = false, error = false, text}: {busy?: boolean; error?: boolean; text: string}) {
+  const c = useColors();
+  if (busy && !error) return <Progress label={text} />;
+  return <View accessibilityRole={error ? 'alert' : undefined} accessibilityLiveRegion="polite"
+    style={{ padding: 14, backgroundColor: error ? c.sand : c.sage, borderRadius: radius.control, gap: 8 }}>
+    <T color={error ? c.danger : c.green}>{text}</T>
+  </View>;
 }
 export const DemoLogin=React.createContext<(()=>void)|undefined>(undefined);
 export function DemoFooter(){
