@@ -170,9 +170,7 @@ function Login() {
       <Action quiet label="Geri" disabled={busy} onPress={()=>chooseMethod('')}/>
       <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
       <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'PlanO’ya hoş geldin'}</Text>
-      <View style={[s.card, {backgroundColor:c.surface, borderWidth:1, borderColor:c.border, padding:12}]}>
-        <Action quiet label="Aile kodun var mı? Aile koduyla giriş yap" disabled={busy} onPress={()=>chooseMethod('family')}/>
-      </View>
+      <Action label="Aile kodun var mı? Aile koduyla giriş" disabled={busy} onPress={()=>chooseMethod('family')}/>
       <Text style={s.body}>
         {sent
           ? sent +

@@ -408,7 +408,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         const time = item.date && !item.cancel ? reminderAt(item.date, Date.now()) : undefined;
         try {
           if (!demo) await cancelReminder(id);
-          if (!time || (!demo && !(await scheduleReminder(id, time)))) {
+          if (!time || (!demo && !(await scheduleReminder(id, time, {title:item.title,category:item.category,date:item.date})))) {
             setAlarms((ids) => ids.filter((v) => v !== id));
             if (!item.cancel) warning = ' Hatırlatmayı yeniden ayarla.';
           }
@@ -1242,7 +1242,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                         if (!demo) await cancelReminder(id);
                         setAlarms((a) => a.filter((v) => v !== id));
                         say('Hatırlatma kaldırıldı.');
-                      } else if (demo || (await scheduleReminder(id, alarmTime!))) {
+                      } else if (demo || (await scheduleReminder(id, alarmTime!, {title:focus.sanitized_text,category:focus.category,date:focus.due_date,time:focus.details?.time,amount:focus.details?.amount}))) {
                         setAlarms((a) => [...a, id]);
                         say(demo ? 'Önizleme · Bildirim gönderilmez.' : 'Hatırlatma kuruldu.');
                       } else say('Bildirim iznini kontrol et.');

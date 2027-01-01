@@ -4,11 +4,11 @@ import {AppState,Platform} from 'react-native';
 import {supabase} from './supabase';
 import * as SecureStore from 'expo-secure-store';
 const tokenKey='planimo.push.token';
-export const notificationChannel='family-updates';
+export const notificationChannel='plan-o-alerts-v3';
 export async function ensureChannel(){
  if(Platform.OS==='android'){
   // Older scheduled server notifications still use this channel.
-  await N.setNotificationChannelAsync('family',{name:'Aile planı',importance:N.AndroidImportance.DEFAULT});
+  await N.setNotificationChannelAsync('family',{name:'Aile planı (eski)',importance:N.AndroidImportance.HIGH,sound:'default'});
   await N.setNotificationChannelAsync(notificationChannel,{
    name:'Aile planı bildirimleri',importance:N.AndroidImportance.HIGH,sound:'default',vibrationPattern:[0,180,100,180],
   });
