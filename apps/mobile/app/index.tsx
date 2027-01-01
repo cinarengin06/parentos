@@ -1,6 +1,6 @@
 import {DemoLogin} from '../src/Design';
 import {useLaunchReady} from '../src/Brand';
-import { useColors } from '../src/Design';
+import { Progress, useColors } from '../src/Design';
 import { Welcome } from '../src/Welcome';
 import * as SecureStore from 'expo-secure-store';
 import { clearReminders } from '../src/reminders';
@@ -8,7 +8,6 @@ import { Planner, demoStore } from '../src/Planner';
 import { FamilyPlanner } from '../src/FamilyPlanner';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -80,7 +79,7 @@ function useRequest() {
     setError,
     feedback: (
       <>
-        {busy && <ActivityIndicator color={c.ink} />}
+        {busy && <Progress label="İşlem yapılıyor…" />}
         {!!error && (
           <Text accessibilityRole="alert" style={s.error}>
             {error}
@@ -334,7 +333,7 @@ function Household({ owner }: { owner: string }) {
           <Action label="Tekrar dene" onPress={reload} />
         </>
       ) : !families ? (
-        <ActivityIndicator accessibilityLabel="Profil yükleniyor" />
+        <Progress label="Profil yükleniyor…" large />
       ) : (
         <>
           <Text style={s.title}>{en?"Let’s meet your family":"Aileni tanıyalım"}</Text>
