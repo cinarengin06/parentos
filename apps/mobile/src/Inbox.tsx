@@ -160,7 +160,8 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
     finally{setSchoolImporting(false)}
   }
   async function confirmSchoolImport(){
-    if(!schoolPreview||schoolImporting)return;
+    if(!schoolPreview||schoolImporting||lock.current)return;
+    lock.current=true;
     setSchoolImporting(true);setProgress('Takvime ekleniyor…');fail('');
     try{
       await schoolPreview.commit();
@@ -169,7 +170,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
       if(onApproved)await onApproved();
     }catch(e){
       fail(e instanceof Error?e.message:'Okul bilgileri takvime eklenemedi.');
-    }finally{setSchoolImporting(false);setProgress('')}
+    }finally{lock.current=false;setSchoolImporting(false);setProgress('')}
   }
   const live = useRef(true),
     lock = useRef(false);
@@ -362,6 +363,8 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
       <T kind="section">{report ? 'Duyuru analizi' : 'Akıllı Planlama'}</T>
     </Line>
   );
+  const sameProgram=!!schoolPreview?.previous.length&&JSON.stringify(schoolPreview.previous)===JSON.stringify(schoolPreview.rows);
+  const addProgram=<Btn primary label="Takvime Ekle" disabled={schoolImporting||sameProgram} on={()=>void confirmSchoolImport()}/>;
   if(!report&&schoolPreview)
     return <KeyboardScrollView contentContainerStyle={{padding:18,gap:14}}>
       {header}
@@ -372,18 +375,20 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
           <T kind="small">{schoolPreview.rows.length} kayıt çıkarıldı. Kaydetmeden önce gözden geçir.</T>
         </View></Line>
       </Box>
+      {!!schoolPreview.previous.length&&!sameProgram&&<T kind="small">Onayladığında mevcut program bu yüklemeyle değişecek.</T>}
+      {addProgram}
       {schoolPreview.rows.map((row,index)=><Box key={index}><T>{row}</T></Box>)}
       {!!schoolPreview.previous.length&&<Box>
         <T bold>Mevcut kayıtlarınız</T>
         <T kind="small">Onaylarsanız aşağıdaki mevcut program bu yüklemeyle değiştirilir.</T>
         {schoolPreview.previous.map((row,index)=><T key={index} kind="small">{row}</T>)}
       </Box>}
-      {schoolPreview.previous.length>0&&JSON.stringify(schoolPreview.previous)===JSON.stringify(schoolPreview.rows)&&
+      {sameProgram&&
         <State text="Bu program zaten kayıtlı."/>}
       <T kind="small">Onayladığında bu kayıtlar aile takvimine eklenir.</T>
       {schoolImporting&&<AnalysisFlow stage={1} message={progress||'Takvime ekleniyor…'}/>}
       {!!error&&<State error text={error}/>}
-      <Btn primary label="Onayla ve takvime ekle" disabled={schoolImporting||(schoolPreview.previous.length>0&&JSON.stringify(schoolPreview.previous)===JSON.stringify(schoolPreview.rows))} on={()=>void confirmSchoolImport()}/>
+      {addProgram}
       <Btn label="Vazgeç" disabled={schoolImporting} on={()=>setSchoolPreview(undefined)}/>
     </KeyboardScrollView>;
   if (!report)
@@ -636,6 +641,16 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
       if(onApproved&&saved.length&&!drafts.some(d=>!d.idea&&!d.selected))await onApproved();
     }else{await save(expanded);reset();}
   }
+  const blocked=busy||invalid||unique.size!==items.length||items.length>24;
+  const addAll=(!!items.length||hasSchool)&&(
+    <Btn primary label={report.meals?.length&&!items.length?'Onayla ve kaydet':'Takvime Ekle'}
+      disabled={blocked||drafts.some(d=>!d.idea&&!d.selected)} on={()=>void run(approveSelected)}/>
+  );
+  const addSelected=!!drafts.length&&(
+    <Btn primary disabled={!items.length||blocked}
+      label={(items.some(a=>a.target)?'Onayla ve güncelle':'Takvime Ekle')+' · '+items.length}
+      on={()=>void run(approveSelected)}/>
+  );
   if(!showDetails)return <View style={{flex:1}}>
     <KeyboardScrollView contentContainerStyle={{padding:18,gap:14}}>
       {header}
@@ -643,6 +658,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
         <Line><Glyph name="checkmark-circle" color={c.accent} size={32}/><View style={{flex:1}}><T kind="section">{added.length?'Aile planın hazır':'Duyurun hazır'}</T><T kind="small">{added.length?added.length+' kayıt takvimde. İstemediğini kaldırabilirsin.':'Eklenebilecek kayıtları aşağıdan kontrol et.'}</T></View></Line>
         <T bold>{report.title}</T>
       </Box>
+      {addAll}
       {added.map((row,index)=><Reveal key={row.id} delay={index*65}><Box>
         <Line><Glyph name={row.category==='Ödeme'?'wallet-outline':'calendar-outline'} color={c.ink} size={24}/>
           <View style={{flex:1,gap:4}}><T bold>{row.category==='Ödeme'?'Ödeme hatırlatması eklendi':'Takvime eklendi'}</T><T kind="small">{row.sanitized_text}</T>
@@ -666,7 +682,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
           {drafts.filter(d=>!d.idea&&d.a.category===category).map((d,i)=><T key={i} kind="small">{d.a.title}{d.start?' · '+d.start:''}</T>)}
         </Box>)}
         {(invalid||drafts.some(d=>!d.idea&&!d.selected))&&<T kind="small" color={c.gold}>Bazı kayıtları eklemeden önce tarih, çocuk veya değişiklik bilgisini kontrol edin.</T>}
-        {(!!items.length||hasSchool)&&<Btn primary label={report.meals?.length?"Onayla ve kaydet":"Hepsini Takvime Ekle"} disabled={busy||invalid||drafts.some(d=>!d.idea&&!d.selected)||unique.size!==items.length||items.length>24} on={()=>void run(approveSelected)}/>}
+        {addAll}
         {!!drafts.length&&<Btn label="Tek Tek İncele" on={()=>setShowDetails(true)}/>}
       </>}
       {!hasSchool&&!added.length&&!drafts.length&&<State text="Yeni kayıt bulunamadı veya bu duyuru zaten planında."/>}
@@ -684,6 +700,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
         contentContainerStyle={{ padding: 18, gap: 12 }}
       >
         {header}
+        {addSelected}
         <Btn compact label="Eklenen kayıtlar" on={()=>setShowDetails(false)}/>
         {!!incoming && <T>Yeni paylaşım bekliyor. Bu incelemeyi bitirince Yeni duyuru’ya dokun.</T>}
         <State
@@ -761,7 +778,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
           </>
         )}
         <Line><Glyph name="checkmark-circle" color={c.accent} size={26}/><T kind="section">Takvime eklenecekler · {items.length}</T></Line>
-        <T kind="small">Seçili kayıtlar, aşağıdaki onayından sonra takvime yazılır.</T>
+        <T kind="small">Seçili kayıtlar onayından sonra takvime yazılır.</T>
         {profiles.length > 1 && <>
           <T bold>Hangi çocuk için?</T>
           <Line wrap>{[...profiles,{id:null,display_name:'Aile geneli'}].map(p => <Btn key={p.id || 'family'} label={p.display_name}
@@ -796,22 +813,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
         {drafts.length > 0 && (
           <View>
           {!!invalid && <T color={c.gold}>Seçili kartlarda öğrenci, tarih ve tekrar uyarılarını kontrol et.</T>}
-          <Btn
-            primary
-            disabled={
-              !items.length || invalid || busy || items.length > 24 || unique.size !== items.length
-            }
-            label={
-              items.some((a) => a.target)
-                ? 'Onayla ve güncelle · '+items.length
-                : 'Seçtiklerimi Takvime Ekle · '+items.length
-            }
-            on={() =>
-              run(async () => {
-                await approveSelected();
-              })
-            }
-          />
+          {addSelected}
           </View>
         )}
       </View>
