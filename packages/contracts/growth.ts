@@ -6,9 +6,9 @@ export const areas = {
 };
 export type Area=keyof typeof areas;
 export const domains=Object.keys(areas) as Area[];
-export type Observation={id:string;child_id:string;observed_on:string;domain:Area;note:string};
+export type Observation={id:string;child_id:string;observed_on:string;domain:Area;note:string;canRemove?:boolean};
 export type ChildProfile={id:string;display_name:string;grade_level:number};
-export type NewObservation=Omit<Observation,'id'>;
+export type NewObservation=Omit<Observation,'id'|'canRemove'>;
 export const cleanNote=(text:string)=>text.trim().replace(/\s+/g,' ');
 export function history(rows:Observation[],child:string,area:Area|null,from:string){
  return rows.filter(r=>r.child_id===child&&(!area||r.domain===area)&&r.observed_on>=from)
@@ -31,4 +31,30 @@ export async function meetingExamples(child:string,from:string,to:string,
    return history(rows,child,area,from).filter(row=>row.observed_on<=to).slice(0,1);
  }));
  return groups.flat();
+}
+
+type ReportPlan={category:string;status:string;child_id?:string|null;due_date:string|null;end_date?:string|null;sanitized_text:string};
+export type SchoolExam={child_id:string;from:string;to:string;title:string};
+
+// Report attendance for completed tasks and exams whose calendar date has passed.
+// This is a derived display value: the calendar row itself remains unchanged.
+export function growthReport(plans:ReportPlan[],schoolExams:SchoolExam[],child:string,onlyChild:boolean,from:string,today:string){
+ const counts={'Ödev':0,'Etkinlik':0,'Sınav':0};
+ const matches=(id?:string|null)=>id===child||(onlyChild&&!id);
+ const inPeriod=(date:string|null)=>!!date&&date>=from&&date<=today;
+ const examKey=(title:string,date:string)=>date+'|'+cleanNote(title).toLocaleLowerCase('tr-TR');
+ const exams=new Set<string>();
+ for(const row of plans){
+   if(!matches(row.child_id)||!inPeriod(row.due_date))continue;
+   if(row.category==='Sınav'){
+     if(row.status==='completed'||(row.status==='confirmed'&&(row.end_date||row.due_date!)<today))
+       exams.add(examKey(row.sanitized_text,row.due_date!));
+   }else if(row.status==='completed'&&(row.category==='Ödev'||row.category==='Etkinlik'))counts[row.category]++;
+ }
+ for(const exam of schoolExams){
+   if(exam.child_id===child&&inPeriod(exam.from)&&(exam.to||exam.from)<today)
+     exams.add(examKey(exam.title,exam.from));
+ }
+ counts['Sınav']=exams.size;
+ return counts;
 }

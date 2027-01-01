@@ -62,7 +62,7 @@ export function Completion({category,title,onUndo,onClose}:{
         Animated.timing(fade,{toValue:0,duration:220,useNativeDriver:true}).start(({finished})=>{
           if(live&&finished)close.current();
         });
-      },1000);
+      },3000);
     });
     return ()=>{live=false;clearTimeout(timeout);burst.stopAnimation();badge.stopAnimation();fade.stopAnimation()};
   },[burst,badge,fade,label,title]);

@@ -36,3 +36,25 @@ test('empty meeting and failed fetch are distinct',async()=>{
  assert.deepEqual(await meetingExamples('a','','2026-12-12',async()=>[]),[]);
  await assert.rejects(meetingExamples('a','','2026-12-12',async()=>{throw Error('offline')}),/offline/);
 });
+
+import {growthReport} from './growth.ts';
+test('past exams count as done in the selected period without changing calendar status',()=>{
+ const exam={category:'Sınav',status:'confirmed',child_id:'a',due_date:'2027-01-03',sanitized_text:'Matematik yazılısı'};
+ const rows=[
+   exam,{...exam,due_date:'2027-01-06'},{...exam,due_date:'2027-01-07'},
+   {...exam,child_id:'b'},{...exam,due_date:'2026-12-01'},
+   {...exam,due_date:'2027-01-02',end_date:'2027-01-06'},
+   {...exam,due_date:'2027-01-04',status:'dismissed'},
+   {...exam,status:'completed',due_date:'2027-01-05'},
+   {...exam,category:'Ödev',status:'completed'},{...exam,category:'Ödev'},
+   {...exam,category:'Etkinlik'},
+ ];
+ const schoolExams=[{title:'  MATEMATİK yazılısı ',from:'2027-01-03',to:'2027-01-03',child_id:'a'},
+   {title:'Fen sınavı',from:'2027-01-04',to:'2027-01-04',child_id:'a'},
+   {title:'Bugünkü sınav',from:'2027-01-06',to:'2027-01-06',child_id:'a'},
+   {title:'Diğer öğrenci',from:'2027-01-05',to:'2027-01-05',child_id:'b'}];
+ assert.deepEqual(growthReport(rows,schoolExams,'a',false,'2027-01-01','2027-01-06'),{'Ödev':1,'Etkinlik':0,'Sınav':3});
+ assert.equal(exam.status,'confirmed');
+ assert.equal(growthReport([{...exam,child_id:undefined}],[],'a',true,'2027-01-01','2027-01-06')['Sınav'],1);
+ assert.equal(growthReport([{...exam,child_id:undefined}],[],'a',false,'2027-01-01','2027-01-06')['Sınav'],0);
+});

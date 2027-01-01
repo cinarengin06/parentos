@@ -49,7 +49,7 @@
   },
   {
     "heading": false,
-    "text": "Supabase, hesap ve aile planı verilerinin saklanması, giriş doğrulaması ve canlı senkronizasyon için kullanılır. Ortak takvim, öğrenciler ve yarışmalar ailenizin yetkili üyelerine görünür. Kişisel gelişim gözlemleri yazan veliye özeldir."
+    "text": "Supabase, hesap ve aile planı verilerinin saklanması, giriş doğrulaması ve canlı senkronizasyon için kullanılır. Ortak takvim, öğrenciler ve yarışmalar ailenizin yetkili üyelerine görünür. Gelişim gözlemlerini ailenizin aktif üyeleri görebilir. Bir gözlemi yalnızca yazan üye silebilir."
   },
   {
     "heading": false,

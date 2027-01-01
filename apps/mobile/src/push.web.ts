@@ -6,4 +6,4 @@ export async function notificationAction(_response:unknown){}
 
 export const notificationChannel='family-updates';
 export async function ensureChannel(){}
-export function watchPushRegistration(){return ()=>{}}
+export function watchPushRegistration(_onRegistered?:()=>void){return ()=>{}}

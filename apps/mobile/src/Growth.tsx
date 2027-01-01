@@ -10,6 +10,8 @@ import {
   domains,
   history,
   sameEntry,
+  growthReport,
+  type SchoolExam,
   type Area,
   type ChildProfile,
   type NewObservation,
@@ -22,6 +24,7 @@ import { RadarPreview } from './Radar';
 
 export type Journal = {
   profiles: ChildProfile[];
+  subscribe?: (refresh:()=>void)=>()=>void;
   list: (child: string, before: number) => Promise<Observation[]>;
   save: (item: NewObservation) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
@@ -93,6 +96,8 @@ export function Growth({
   demo,
   initial,
   plans,
+  schoolExams = [],
+  notesVersion = 0,
   onSelect,
   onOpenRadar,
   onNotesChanged,
@@ -101,6 +106,8 @@ export function Growth({
   demo: boolean;
   initial?: string | null;
   plans: Row[];
+  schoolExams?: SchoolExam[];
+  notesVersion?: number;
   onSelect?: (child: string) => void;
   onNotesChanged?: () => void;
   onOpenRadar?: () => void;
@@ -119,18 +126,17 @@ export function Growth({
     [failed, fail] = useState(false),
     [more, hasMore] = useState(false);
   const working = useRef(false);
+  const lastRead=useRef<{child:string;journal:Journal;version:number}|null>(null);
   const profile = journal.profiles.find((p) => p.id === child);
   const today = localDay();
   const [period,setPeriod]=useState('30 gün');
   const start=offset(today,1-({'7 gün':7,'30 gün':30,'1 yıl':365}[period]??30));
-  const completed=plans.filter(row=>
-    (row.child_id===child||(journal.profiles.length===1&&!row.child_id))&&
-    row.status==='completed'&&!!row.due_date&&row.due_date>=start&&row.due_date<=today);
+  const completed=growthReport(plans,schoolExams,child,journal.profiles.length===1,start,today);
   const metrics=[
     {title:'Ödev',icon:'book-outline',color:'#508EDD'},
     {title:'Etkinlik',icon:'calendar-outline',color:'#2DAF99'},
     {title:'Sınav',icon:'document-text-outline',color:'#9882DE'},
-  ].map(item=>({...item,count:completed.filter(row=>row.category===item.title).length}));
+  ].map(item=>({...item,count:completed[item.title as keyof typeof completed]}));
   const total=metrics.reduce((sum,item)=>sum+item.count,0);
   const iso = asISO(date);
   const valid = !!iso && iso <= today && !!cleanNote(note) && note.length <= 280;
@@ -161,10 +167,13 @@ export function Growth({
     }
   }
   useEffect(() => {
-    show([]);
-    hasMore(false);
+    if(!child||busy||working.current)return;
+    const previous=lastRead.current;
+    if(previous?.child===child&&previous.journal===journal&&previous.version===notesVersion)return;
+    lastRead.current={child,journal,version:notesVersion};
+    if(previous?.child!==child){show([]);hasMore(false);}
     void run(() => load());
-  }, [child, journal]);
+  }, [child, journal, notesVersion, busy]);
   if (!profile) return <Text style={s.body}>Öğrenci profili eklemek için Ayarlar bölümündeki Aile üyelerini yönet alanını aç.</Text>;
   const visible = history(entries, child, null, '');
   function open(area: Area) {
@@ -221,7 +230,7 @@ export function Growth({
           onChangeText={write}
           style={[s.field, { minHeight: 108, textAlignVertical: 'top' }]}
         />
-        <Text style={s.body}>{note.length}/280 · İsim, iletişim veya sağlık bilgisi ekleme.</Text>
+        <Text style={s.body}>{note.length}/280 · Aile üyelerin bu notu görebilir. İsim, iletişim veya sağlık bilgisi ekleme.</Text>
         <View style={s.row}>
           <Chip
             label="Bugün"
@@ -274,7 +283,7 @@ export function Growth({
       <Text style={s.body}>
         {demo
           ? 'Örnek profiller · Sayfa yenilenince kayıtlar sıfırlanır.'
-          : 'Gözlemlerini ve tamamlanan okul planlarını burada takip et.'}
+          : 'Aile gözlemlerini ve tamamlanan okul planlarını burada takip et.'}
       </Text>
       {journal.profiles.length > 1 && (
         <View style={s.row}>
@@ -295,38 +304,6 @@ export function Growth({
         </View>
       )}
 
-      <View style={s.reportCard}>
-        <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-          <Glyph name="stats-chart-outline" color={c.accent}/>
-          <T kind="section">Gelişim raporu</T>
-        </View>
-        <Segmented compact values={['7 gün','30 gün','1 yıl']} value={period} onChange={setPeriod}/>
-        <T kind="tiny" color={c.muted}>Plan tarihine göre · {dayLabel(start)} – {dayLabel(today)}</T>
-        <View style={{flexDirection:'row',gap:8,alignItems:'center'}}>
-          <T kind="title">{total}</T>
-          <T kind="small">{total?'ödev, etkinlik ve sınav tamamlandı':'Bu dönemde tamamlanan kayıt yok.'}</T>
-        </View>
-        {metrics.map(item=><View key={item.title} style={{flexDirection:'row',gap:10,alignItems:'center'}}>
-          <View style={{padding:8,borderRadius:12,backgroundColor:item.color+'22'}}>
-            <Glyph name={item.icon} color={c.night?c.inverse:item.color} size={19}/>
-          </View>
-          <View style={{flex:1,gap:5}}>
-            <View style={{flexDirection:'row',justifyContent:'space-between'}}>
-              <T kind="small">{item.title}</T><T bold>{item.count}</T>
-            </View>
-            <View accessible={false} style={{height:7,borderRadius:4,backgroundColor:c.sage}}>
-              <View style={{height:7,borderRadius:4,backgroundColor:item.color,width:total?`${100*item.count/total}%`:'0%'}}/>
-            </View>
-          </View>
-        </View>)}
-      </View>
-      <View style={{gap:8}}>
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-          <Text style={s.label}>Fırsat radarı</Text>
-          {onOpenRadar&&<Chip label="Tümünü gör" tap={onOpenRadar}/>}
-        </View>
-        <RadarPreview today={today} grade={profile.grade_level||undefined}/>
-      </View>
       <Text style={s.label}>Gözlemler</Text>
       <View style={s.row}>
         {profile && <Text style={s.body}>{profile.display_name} · {profile.grade_level?profile.grade_level+'. sınıf':'Sınıf belirtilmedi'}</Text>}
@@ -344,7 +321,7 @@ export function Growth({
             {dayLabel(item.observed_on)} · {areas[item.domain].label}
           </Text>
           <Text style={s.text}>{item.note}</Text>
-          {confirm === item.id ? (
+          {item.canRemove!==false&&(confirm === item.id ? (
             <>
               <Text style={s.note}>Bu gözlem kalıcı olarak silinsin mi?</Text>
               <View style={s.row}>
@@ -374,7 +351,7 @@ export function Growth({
             >
               <Text style={s.note}>Sil</Text>
             </Pressable>
-          )}
+          ))}
         </View>
       ))}
       {more && (
@@ -382,6 +359,39 @@ export function Growth({
       )}
       <Text style={s.body}>Veli toplantısına hazırlanmak için buraya günlük gibi notlar yazabilirsin. Öğretmene sormak istediklerini de ekleyebilirsin.</Text>
       <Chip label="Yeni gözlem/soru ekle" active disabled={busy} tap={() => open('academic')} />
+      <View style={s.reportCard}>
+        <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+          <Glyph name="stats-chart-outline" color={c.accent}/>
+          <T kind="section">Gelişim raporu</T>
+        </View>
+        <Segmented compact values={['7 gün','30 gün','1 yıl']} value={period} onChange={setPeriod}/>
+        <T kind="tiny" color={c.muted}>Plan tarihine göre · {dayLabel(start)} – {dayLabel(today)}</T>
+        <T kind="tiny" color={c.muted}>Tarihi geçen sınavlar rapora dahil edilir.</T>
+        <View style={{flexDirection:'row',gap:8,alignItems:'center'}}>
+          <T kind="title">{total}</T>
+          <T kind="small">{total?'ödev, etkinlik ve sınav tamamlandı':'Bu dönemde tamamlanan kayıt yok.'}</T>
+        </View>
+        {metrics.map(item=><View key={item.title} style={{flexDirection:'row',gap:10,alignItems:'center'}}>
+          <View style={{padding:8,borderRadius:12,backgroundColor:item.color+'22'}}>
+            <Glyph name={item.icon} color={c.night?c.inverse:item.color} size={19}/>
+          </View>
+          <View style={{flex:1,gap:5}}>
+            <View style={{flexDirection:'row',justifyContent:'space-between'}}>
+              <T kind="small">{item.title}</T><T bold>{item.count}</T>
+            </View>
+            <View accessible={false} style={{height:7,borderRadius:4,backgroundColor:c.sage}}>
+              <View style={{height:7,borderRadius:4,backgroundColor:item.color,width:total?`${100*item.count/total}%`:'0%'}}/>
+            </View>
+          </View>
+        </View>)}
+      </View>
+      <View style={{gap:8}}>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+          <Text style={s.label}>Fırsat radarı</Text>
+          {onOpenRadar&&<Chip label="Tümünü gör" tap={onOpenRadar}/>}
+        </View>
+        <RadarPreview today={today} grade={profile.grade_level||undefined}/>
+      </View>
     </View>
   );
 }

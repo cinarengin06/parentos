@@ -154,6 +154,7 @@ exception when others then
  return null;
 end $$;
 revoke all on function private.flush_family_activity() from public,anon,authenticated;
+drop trigger if exists flush_family_activity on private.push_event_outbox;
 create constraint trigger flush_family_activity after insert on private.push_event_outbox
 deferrable initially deferred for each row when (new.activity_message is not null)
 execute function private.flush_family_activity();

@@ -1,4 +1,5 @@
 import {SetupFlow} from './SetupFlow';
+import {clockTime} from '../../../packages/contracts/notifications';
 import { pageSize, type Journal } from './Growth';
 import type { Observation } from '../../../packages/contracts/growth';
 import {AppState} from 'react-native';
@@ -30,10 +31,17 @@ export function FamilyPlanner({
   const journal = useMemo<Journal>(
     () => ({
       profiles,
+      subscribe(refresh){
+        const channel=supabase.channel('family-observations-'+family)
+          .on('postgres_changes',{event:'*',schema:'public',table:'child_observations',filter:'family_id=eq.'+family},refresh)
+          .subscribe(status=>{if(status==='SUBSCRIBED')refresh()});
+        const listener=AppState.addEventListener('change',state=>{if(state==='active')refresh()});
+        return ()=>{listener.remove();void supabase.removeChannel(channel)};
+      },
       async list(child, start) {
         const { data, error } = await supabase
           .from('child_observations')
-          .select('id,child_id,domain,observed_on,note')
+          .select('id,child_id,domain,observed_on,note,author_id')
           .eq('family_id', family)
           .eq('child_id', child)
           .order('observed_on', { ascending: false })
@@ -41,7 +49,7 @@ export function FamilyPlanner({
           .order('id')
           .range(start, start + pageSize - 1);
         if (error) throw error;
-        return data as Observation[];
+        return data.map(({author_id,...item})=>({...item,canRemove:author_id===owner})) as Observation[];
       },
       async save(item) {
         const { data, error } = await supabase.rpc('record_observation', {
@@ -60,7 +68,7 @@ export function FamilyPlanner({
         return data;
       },
     }),
-    [family, profiles],
+    [family, profiles, owner],
   );
   const store = useMemo<Store>(
     () => ({
@@ -88,18 +96,13 @@ export function FamilyPlanner({
       async save(items) {
         const { data, error } = await supabase.rpc('confirm_inbox', {
           p_family: family,
-          p_items: items,
+          p_items: items.map(item=>({...item,time:clockTime(item.time)})),
         });
         if (error) throw error;
         return data;
       },
       async familyCode(){
         const {data,error}=await supabase.rpc('create_family_login_code',{p_family:family});
-        if(error)throw error;
-        return data as string;
-      },
-      async invite(email){
-        const {data,error}=await supabase.rpc('invite_parent',{p_family:family,p_email:email});
         if(error)throw error;
         return data as string;
       },
@@ -138,6 +141,10 @@ export function FamilyPlanner({
         });
         if (error) throw error;
         reload();
+      },
+      async setTime(id,time){
+        const {error}=await supabase.rpc('set_plan_time',{p_item:id,p_time:clockTime(time)});
+        if(error)throw error;
       },
       async change(id, state) {
         const { error } = await supabase.rpc('set_plan_state', { p_item: id, p_state: state });

@@ -1,8 +1,7 @@
 import {offset} from './calendar.ts';
 
-export function weekStart(today:string, day:string){
-  const distance=(Date.parse(day)-Date.parse(today))/86400000;
-  return offset(today,7*Math.floor(distance/7));
+export function homeWeekDay(today:string, picked:string){
+  return picked>=today&&picked<=offset(today,6)?picked:today;
 }
 
 type Item={

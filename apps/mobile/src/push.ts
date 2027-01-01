@@ -28,7 +28,7 @@ async function registerCurrentToken(){
  }
  await SecureStore.setItemAsync(tokenKey,token);
 }
-export function watchPushRegistration(){
+export function watchPushRegistration(onRegistered?:()=>void){
  if(Platform.OS==='web'||Constants.expoConfig?.extra?.remotePushEnabled!==true)return ()=>{};
  let live=true,working=false;
  async function refresh(){
@@ -36,11 +36,11 @@ export function watchPushRegistration(){
   working=true;
   try{
    const old=await SecureStore.getItemAsync(tokenKey);
-   if(!old)return;
    const permission=await N.getPermissionsAsync();
-   if(!permission.granted){await disablePush();return}
+   if(!permission.granted){if(old)await disablePush();return}
    await ensureChannel();
    await registerCurrentToken();
+   if(live)onRegistered?.();
   }catch{}finally{working=false}
  }
  void refresh();

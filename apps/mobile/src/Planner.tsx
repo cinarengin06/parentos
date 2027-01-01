@@ -7,6 +7,8 @@ import {MealCard} from './MealCard';
 import {mergeSchoolDocument} from './school';
 import {names as paletteNames} from './palettes';
 import {CalendarField} from './CalendarField';
+import {TimeField} from './TimeField';
+import {clockTime,hasDefaultReminder,reminderOptions,eventReminderAt,defaultReminderAt,reminderDayLabel} from '../../../packages/contracts/notifications';
 import {DemoGuide,sampleBook,samplePlans} from './DemoGuide';
 import {DemoFooter} from './Design';
 import {Legal} from './Legal';
@@ -15,7 +17,7 @@ import {DeleteAccount} from './DeleteAccount';
 import {Competitions} from './Competitions';
 import {updateWidget} from './widget';
 import {useLaunchReady} from './Brand';
-import {enablePush,watchPushRegistration} from './push';
+import {enablePush,watchPushRegistration,pushRegistered} from './push';
 import {Weather} from './Weather';
 import {Avatar,avatar,MenuRow,MoveDate,Completion,symbols,tints,tintNames} from './Personal';
 import {useTheme,PalettePicker} from './Design';
@@ -23,7 +25,7 @@ import {SchoolDays,importSchoolMaterial} from './SchoolPlan';
 import {emptyBook, schoolDay, type Book} from './school';
 import { Archive, loadBook, saveBook } from './Archive';
 import React, { useEffect, useState, useRef } from 'react';
-import { PanResponder, Keyboard, ScrollView, Alert, Image, View, Text, Pressable, AppState, Platform, RefreshControl, Share } from 'react-native';
+import { Keyboard, ScrollView, Alert, Image, View, Text, Pressable, AppState, Platform, RefreshControl, Share } from 'react-native';
 import { Btn, T, Box, State, Sheet, Line, Field, useColors, Segmented, glyphs } from './Design';
 import { Glyph } from './Glyph';
 import { Growth, sampleJournal, type Journal } from './Growth';
@@ -34,16 +36,14 @@ import { sharedText } from '../../../packages/contracts/incoming';
 const receiver = Platform.OS === 'web' ? null :
   requireOptionalNativeModule<{incoming?: () => Promise<string|null>}>('NoticeReader');
 import { MonthView } from './MonthView';
-import {meetingDays,upcomingWeek,noteAlerts,weekStart} from '../../../packages/contracts/home';
-import { syncMeetingNotes, syncUpcoming, watchCalendar, briefEnabled, syncBrief } from './reminders';
-import { briefs } from '../../../packages/contracts/brief';
-import { cancelReminder, scheduleReminder, scheduled, clearReminders } from './reminders';
+import {meetingDays,upcomingWeek,noteAlerts,homeWeekDay} from '../../../packages/contracts/home';
+import { syncMeetingNotes, syncDefaultReminders, reconcileReminders, watchCalendar, clearManualReminders } from './reminders';
+import { cancelReminder, scheduleReminder, scheduled } from './reminders';
 import {
   familyWeek,
   dayLabel,
   offset,
   preparation,
-  reminderAt,
   planTitle,
   studyWeek,
 } from '../../../packages/contracts/calendar';
@@ -55,7 +55,7 @@ export type Store = {
   list: () => Promise<Row[]>;
   save: (items: Selection[]) => Promise<number>;
   change: (id: string, state: string) => Promise<void>;
-  invite?:(email:string)=>Promise<string>;
+  setTime?: (id:string,time:string)=>Promise<void>;
   familyCode?:()=>Promise<string>;
   subscribe?:(refresh:()=>void)=>()=>void;
   members?: () => Promise<Member[]>;
@@ -79,6 +79,7 @@ export function demoStore(): Store {
     change: async (id, status) => {
       rows = rows.map((r) => (r.id === id ? { ...r, status } : r));
     },
+    setTime:async(id,time)=>{rows=rows.map(r=>r.id===id?{...r,details:{...r.details,time}}:r)},
     save: async (items) => {
       let count = 0;
       const copy = [...rows];
@@ -108,7 +109,7 @@ export function demoStore(): Store {
           sanitized_text: a.title,
           due_date: a.date,
           end_date: a.end,
-          details: a,
+          details: {...a,time:clockTime(a.time)},
           category: a.category,
           status: a.cancel ? 'dismissed' : 'confirmed',
         };
@@ -163,19 +164,13 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     [collapsedDate,collapseDate] = useState(''),
     [filter, status] = useState('Bekleyen'),
     [kind, category] = useState('');
-  const pageStart=weekStart(today,day);
+  const homeDay=homeWeekDay(today,day);
   const lastToday=useRef(today);
   useEffect(()=>{
     const previous=lastToday.current;
     lastToday.current=today;
     setDay(value=>value===previous?today:value);
   },[today]);
-  const swipeWeek=React.useMemo(()=>PanResponder.create({
-    onMoveShouldSetPanResponderCapture:(_,g)=>Math.abs(g.dx)>12 && Math.abs(g.dx)>1.6*Math.abs(g.dy),
-    onPanResponderRelease:(_,g)=>{
-      if(Math.abs(g.dx)>35)setDay(value=>offset(value,g.dx<0?7:-7));
-    },
-  }),[]);
   const [sheet, dialog] = useState(''),
     [focus, detail] = useState<Row>(),
     [weekly, report] = useState(false);
@@ -185,11 +180,11 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     [grade, setGrade] = useState(0);
   const [manual, create] = useState(false),
     [deferred, defer] = useState(0);
+  const [manualLead,setManualLead]=useState<number|null>(null);
   const name = (id?: string | null) => profiles.find((p) => p.id === id)?.display_name;
   const top = () => scroll.current?.scrollTo({ y: 0, animated: false });
   const [incoming, pending] = useState<string>();
   const {mode,setMode,palette}=useTheme();
-  const [inviteEmail,setInviteEmail]=useState('');
   const [inviteCode,setInviteCode]=useState('');
   const [canScroll,allowScroll]=useState(true);
   const portraits=usePortraits(familyId,familySettings);
@@ -238,6 +233,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     void updateWidget(rows,today,book,profiles,demo).catch(()=>{});
   },[rows,today,book,bookReady,loaded,demo,profiles]);
   const [notesVersion,refreshNotes]=useState(0);
+  useEffect(()=>journal?.subscribe?.(()=>refreshNotes(v=>v+1)),[journal]);
   useEffect(()=>{
     if(demo||!journal||!loaded||Platform.OS==='web')return;
     let live=true;
@@ -253,12 +249,17 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     void reconcile().catch(()=>{if(live)say('Veli toplantısı hatırlatması güncellenemedi.');});
     return ()=>{live=false;};
   },[demo,journal,loaded,bookReady,rows,book.schools,childIds,today,notesVersion]);
+  useEffect(()=>{
+    if(demo||!loaded||!bookReady||Platform.OS==='web')return;
+    let live=true;
+    void syncDefaultReminders(rows,book.schools,()=>live).catch(()=>{});
+    return ()=>{live=false;};
+  },[rows,loaded,bookReady,book.schools,demo,notesVersion,today]);
   const sections=['Seçili gün','Ders programı','Fırsat radarı'];
   const hidden=book.hidden||[];
   const enabled=(index:number)=>!hidden.includes(sections[index]);
   const currentAvatar=avatar(book,avatarId);
   const updateAvatar=(value:typeof currentAvatar)=>void persist({...book,avatars:{...book.avatars,[avatarId]:value}});
-  const [morning, setMorning] = useState(false);
   const reading = useRef(false);
   useEffect(() => {
     if (!loaded || incoming || !receiver?.incoming) return;
@@ -287,6 +288,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       else tabHistory.current.push(tab);
     }
     setTab(n);
+    if(n===0)setDay(value=>homeWeekDay(today,value));
     dialog('');
     detail(undefined);
     manageFamily(false);
@@ -305,13 +307,19 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     setDay(date || today);
     view(date ? 'Gün' : 'Hafta');
   }
+  function openManual(date:string,selectedCategory?:Selection['category']){
+    calendar(date);
+    create(true);
+    setManualLead(null);
+    edit([{title:'',date,category:selectedCategory||'Hatırlatma',child_id:active,time:'00:00'}]);
+    top();
+  }
   useEffect(()=>{
     if(demo)return;
-    const stopPush=watchPushRegistration();
+    const stopPush=watchPushRegistration(()=>refreshNotes(v=>v+1));
     const stopCalendar=watchCalendar((d,item)=>{calendar(d);void run(async()=>{await load();if(item){const available=await store.list();const target=available.find(r=>r.id===item);if(target)detail(target);}});},()=>go(3));
     return ()=>{stopPush();stopCalendar()};
   },[demo]);
-  const near=rows.filter(r=>r.status==='confirmed'&&r.due_date&&r.due_date<=offset(today,1)&&(r.end_date||r.due_date)>=today);
   useEffect(()=>{
     if(!store.subscribe)return;
     let live=true,dirty=false,running=false;
@@ -326,7 +334,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
             dirty=false;
             const next=await store.list();
             const nextMembers=await store.members?.();
-            if(live){show(next);if(nextMembers)setMembers(nextMembers);void syncUpcoming(next);}
+            if(live){show(next);if(nextMembers)setMembers(nextMembers);void reconcileReminders(next).then(scheduled).then(setAlarms).catch(()=>{});}
           }
         }catch{if(live)say('Canlı bağlantı kesildi. Plan yenilendiğinde tekrar bağlanır.');}
         finally{running=false;}
@@ -348,13 +356,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           setMembers([]);
         }
       try {
-        const ids = await scheduled(),
-          stale = ids.filter((id) => !list.some((r) => r.id === id && r.status === 'confirmed'));
-        await Promise.all(stale.map(cancelReminder));
-        setAlarms(ids.filter((id) => !stale.includes(id)));
-        setMorning(briefEnabled());
-        if (briefEnabled()) await syncBrief(list);
-        await syncUpcoming(list);
+        await reconcileReminders(list);
+        setAlarms(await scheduled());
       } catch {
         say('Bildirim ayarları okunamadı.');
       }
@@ -436,37 +439,34 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         void cancelReminder(r.id).catch(()=>{});
         void store.list().then(updated=>{
           show(updated);
-          void syncUpcoming(updated).catch(()=>{});
-          if(briefEnabled())void syncBrief(updated).catch(()=>{});
+          void reconcileReminders(updated).catch(()=>{});
         }).catch(()=>{});
       }
     });
   }
   async function save(items: Selection[], moving=false) {
-    const n = await store.save(items);
-    if(moving&&!n){say('Bu kayıt zaten var.');return;}
-    let warning = '';
-    for (const item of items)
-      if (item.target && alarms.includes(item.target)) {
-        const id = item.target;
-        const time = item.date && !item.cancel ? reminderAt(item.date, Date.now()) : undefined;
-        try {
-          if (!demo) await cancelReminder(id);
-          if (!time || (!demo && !(await scheduleReminder(id, time, {title:item.title,category:item.category,date:item.date})))) {
-            setAlarms((ids) => ids.filter((v) => v !== id));
-            if (!item.cancel) warning = ' Hatırlatmayı yeniden ayarla.';
-          }
-        } catch {
-          warning = ' Bildirim saatini kontrol et.';
-        }
+    const n = await store.save(items.map(item=>({...item,time:clockTime(item.time)})));
+    let reminderFailed=false;
+    if(manual&&!moving&&n&&manualLead!==null&&items.length===1){
+      const item=items[0],stamp=eventReminderAt(item.date,item.time,manualLead);
+      if(stamp!==undefined&&stamp>Date.now()&&!(hasDefaultReminder(item.category)&&manualLead===1440)){
+        try{
+          const added=(await store.list()).find(r=>r.status==='confirmed'&&r.sanitized_text===item.title.trim()&&r.due_date===item.date&&(r.child_id||null)===(item.child_id||null)&&r.category===item.category);
+          if(added){
+            if(demo)setAlarms(ids=>[...ids.filter(id=>id!==added.id),added.id]);
+            else reminderFailed=!await scheduleReminder(added.id,stamp,{title:added.sanitized_text,category:added.category,date:added.due_date,time:clockTime(item.time),leadMinutes:manualLead});
+          }else reminderFailed=true;
+        }catch{reminderFailed=true;}
       }
+    }
+    if(moving&&!n){say('Bu kayıt zaten var.');return;}
     if(moving){
       calendar(items[0].date!);
     }else{
       select(null);
       calendar();
     }
-    say((n ? n + ' kayıt işlendi.' : 'Bu kayıtlar zaten planında.') + warning);
+    say(reminderFailed?'Kayıt kaydedildi. Hatırlatma kurulamadı; bildirim iznini kontrol et.':n ? n + ' kayıt işlendi.' : 'Bu kayıtlar zaten planında.');
     try {
       await load();
     } catch {
@@ -520,6 +520,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <View style={{ backgroundColor: c.surface, shadowColor:c.ink,shadowOpacity:c.night?0:0.08,shadowRadius:8,shadowOffset:{width:0,height:3}, borderRadius: tab===0?15:21, paddingHorizontal: tab===0?10:14 }}>
         {items.map((r, i) => {
           const warm = ['Sınav', 'Ödeme', 'Etkinlik'].includes(r.category);
+          const [title,examDate]=planTitle(r.sanitized_text).split('\n');
           return (
             <View
               key={r.id}
@@ -550,8 +551,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <T bold={tab!==0}>{r.child_id&&!active?symbols[avatar(book,r.child_id).symbol]+' ':''}{planTitle(r.sanitized_text).split('\n')[0]}</T>
-                  {planTitle(r.sanitized_text).includes('\n')&&<T kind="small" color={c.muted}>{planTitle(r.sanitized_text).split('\n')[1]}</T>}
+                  <T bold={tab!==0&&!examDate}>{r.child_id&&!active?symbols[avatar(book,r.child_id).symbol]+' ':''}{title}</T>
+                  {!!examDate&&<T kind="small" color={c.muted}>{examDate}</T>}
                   <T kind="small" color={overdue(r) && r.status === 'confirmed' ? c.danger : c.muted}>
                     {[
                       overdue(r) && r.status === 'confirmed' ? 'Gecikti' : null,
@@ -592,7 +593,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <View style={{ flexDirection: 'row', gap: 3 }}>
         {Array.from({ length: 7 }, (_, i) => {
           const d = offset(start, i),
-            selected = day === d,
+            selected = (tab===0?homeDay:day) === d,
             school = schoolDay(book,students,d),
             closed = school.h || school.items.some(x=>x.events.some(e=>e.kind==='Tatil')),
             marks = new Set(records.filter(r=>onDay(r,d)).map(r=>eventColor(r.category)));
@@ -627,9 +628,9 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const studentButton = (
     <Btn label={name(active) || 'Aile geneli'} icon="chevron-down" on={() => dialog('Öğrenci seç')} />
   );
-  const selectedSchoolDay=schoolDay(book,students,day);
+  const selectedSchoolDay=schoolDay(book,students,tab===0?homeDay:day);
   const hasLessons=selectedSchoolDay.items.some(item=>item.lessons.length>0);
-  const daily=open.filter(r=>onDay(r,day)).sort((a,b)=>(a.details?.time||'99').localeCompare(b.details?.time||'99'));
+  const daily=open.filter(r=>onDay(r,homeDay)).sort((a,b)=>(a.details?.time||'99').localeCompare(b.details?.time||'99'));
   const todayView = (
     <>
       <Line>
@@ -637,37 +638,27 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           <T kind="title">{familyName&&familyName.trim()!=='Ailem'?`Merhaba ${familyName.trim().replace(/\s+ailesi?$/i,'')} ailesi`:'Merhaba'}</T>
           <T bold color={c.muted}>{tr(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</T>
         </View>
-        <View>
-          {icon('notifications-outline',()=>dialog('Yaklaşan bildirimler'),'Bildirimler · '+near.length+' yaklaşan kayıt')}
-          {!!near.length&&<View pointerEvents="none" style={{position:'absolute',right:0,top:0,minWidth:19,borderRadius:12,paddingHorizontal:4,backgroundColor:c.accent,alignItems:'center'}}><T kind="tiny" bold color={c.onAccent}>{near.length}</T></View>}
-        </View>
+        {icon('notifications-outline',()=>dialog('Bildirimler'),'Bildirimler')}
       </Line>
       <Weather/>
       <View style={{gap:10,marginTop:12}}>
         <Line>
-          <View style={{flex:1}}><T kind="section">{pageStart===today?'Önümüzdeki 7 gün':tr(pageStart,{day:'numeric',month:'short'})+' – '+tr(offset(pageStart,6),{day:'numeric',month:'short'})}</T></View>
+          <View style={{flex:1}}><T kind="section">Önümüzdeki 7 gün</T></View>
           {profiles.length===1?<T kind="small" bold>{profiles[0].display_name}</T>:studentButton}
         </Line>
-        <View {...swipeWeek.panHandlers}>
-          {strip(pageStart)}
-        </View>
-        <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-          {icon('chevron-back',()=>setDay(offset(day,-7)),'Önceki 7 gün')}
-          {day!==today&&<Btn compact label="Bugün" on={()=>setDay(today)}/>}
-          {icon('chevron-forward',()=>setDay(offset(day,7)),'Sonraki 7 gün')}
-        </View>
+        {strip(today)}
       </View>
       {enabled(0)&&<>
-        {heading(day===today?'Bugün neler var?':tr(day,{weekday:'long',day:'numeric',month:'long'}),'Tümü ›',()=>{go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');})}
-        {daily.length ? list(daily,undefined,'daily') : <T kind="small" color={c.muted}>{day===today?'Bugün için plan yok.':'Seçili gün için plan yok.'}</T>}
+        {heading(homeDay===today?'Bugün neler var?':tr(homeDay,{weekday:'long',day:'numeric',month:'long'}),'Tümü ›',()=>{go(1);view('Ajanda');setDay(homeDay);category('');status('Bekleyen');})}
+        {daily.length ? list(daily,undefined,'daily') : <T kind="small" color={c.muted}>{homeDay===today?'Bugün için plan yok.':'Seçili gün için plan yok.'}</T>}
       </>}
       {heading('Yaklaşanlar','Tümü ›',()=>{go(1);view('Ajanda');setDay(today);category('');status('Önümüzdeki 7 gün');})}
       {upcoming.length ? list(upcoming.slice(0,3),undefined,'next') : <T kind="small" color={c.muted}>Önümüzdeki 7 günde başka plan yok.</T>}
-      {bookReady&&<MealCard book={book} students={students} date={day} today={today}/>}
+      {bookReady&&<MealCard book={book} students={students} date={homeDay} today={today}/>}
       {enabled(1)&&<>
       {heading('Ders programı', 'Takvim ›', () => calendar(day))}
       {bookReady&&hasLessons
-        ? <SchoolDays lessonDate={day} book={book} students={students} start={day} count={1} lessonsOnly/>
+        ? <SchoolDays lessonDate={homeDay} book={book} students={students} start={homeDay} count={1} lessonsOnly/>
         : <T kind="small" color={c.muted}>{bookReady?'Bu gün için ders programı yok.':'Ders programı yükleniyor…'}</T>}
       </>}
       {enabled(2)&&<>
@@ -710,13 +701,15 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     if(!records.length&&!events.length)return null;
     function row(title:string,type:string,subtitle:string,record?:Row){
       const color=eventColor(type);
+      const [displayTitle,examDate]=planTitle(title).split('\n');
       return <Line>
         <View style={{width:56}}><T kind="small" color={c.muted}>{compact?tr(date,{day:'numeric',month:'short'}):record?.details?.time||'Tüm gün'}</T></View>
         <View style={{padding:7,borderRadius:11,backgroundColor:color+'20'}}>
           <Glyph name={type==='Sınav'?'document-text-outline':glyphs[type]||'calendar-outline'} size={19} color={c.night?c.inverse:color}/>
         </View>
         <View style={{flex:1}}>
-          <T>{title}</T>
+          <T>{displayTitle}</T>
+          {!!examDate&&<T kind="small" color={c.muted}>{examDate}</T>}
           {!!subtitle&&<T kind="tiny" color={c.muted}>{subtitle}</T>}
         </View>
         <Glyph name="chevron-forward" color={c.muted} size={17}/>
@@ -813,11 +806,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <View style={{borderTopWidth:0.5,borderColor:c.border,paddingTop:5}}>
         <Line>
           <View style={{flex:1}}><T kind="section">{period==='Ajanda'?'Ajanda':tr(day,{day:'numeric',month:'long',weekday:'long'})}</T></View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Seçili güne görev ekle" onPress={() => {
-            create(true);
-            edit([{ title: '', date: day, category: categories.find(k=>k===kind) || 'Hatırlatma', child_id: active }]);
-            top();
-          }} style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Seçili güne görev ekle" onPress={()=>openManual(day,categories.find(k=>k===kind))} style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}}>
             <Glyph name="add" size={28} color={c.accent}/>
           </Pressable>
         </Line>
@@ -870,7 +859,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     </>
   );
   const growthView = source
-    ? <Growth key={active || 'all'} journal={source} demo={demo} initial={active} plans={rows}
+    ? <Growth key={active || 'all'} journal={source} demo={demo} initial={active} plans={rows} schoolExams={Object.entries(book.schools).flatMap(([child_id,school])=>school.events.filter(e=>e.kind==='Sınav').map(e=>({...e,child_id})))} notesVersion={notesVersion}
         onNotesChanged={()=>refreshNotes(v=>v+1)} onSelect={select} onOpenRadar={()=>dialog('Fırsat radarı')} />
     : <State text="Gözlem günlüğü açılamadı." error />;
   const familySettingsView = (
@@ -904,7 +893,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <Box>
         <T kind="section">Ebeveynler</T>
         {members.map(m=><T key={m.id}>{m.label} · {m.owner?'Aile yöneticisi':'Ebeveyn'}</T>)}
-        {store.invite&&members.some(m=>m.self&&m.owner)&&<Btn label="İkinci ebeveyni davet et" on={()=>dialog('Ebeveyn daveti')}/>}
+        {store.familyCode&&members.some(m=>m.self&&m.owner)&&<Btn label="Ebeveyn davet et" on={()=>{setInviteCode('');dialog('Ebeveyn daveti')}}/>}
       </Box>
       {!!portraits.error&&<State error text={portraits.error}/>}
       {store.add && (childLimit
@@ -938,20 +927,27 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   );
   const review = (
     <>
-      <T kind="title">{manual ? 'Görev ekle' : 'Sınava hazırlık'}</T>
+      <T kind="title">{manual ? 'Takvime ekle' : 'Sınava hazırlık'}</T>
       {deferred > 0 && <T>Diğer sınavlar için kaydettikten sonra yeniden plan iste.</T>}
       {drafts.map((a, i) => {
         const patch = (p: Partial<Selection>) =>
           edit(drafts.map((x, k) => (k === i ? { ...x, ...p } : x)));
+        const automatic=hasDefaultReminder(a.category);
+        const chosenReminder=manualLead===null?undefined:eventReminderAt(a.date,a.time,manualLead);
         return (
           <Box key={i}>
             <Field
-              label="Görev"
+              label="Başlık"
               value={a.title}
               maxLength={180}
               onChangeText={(title) => patch({ title })}
             />
-            <DateField key={String(i) + a.title} initial={a.date} change={(date) => patch({ date })} />
+            <DateField key={String(i)} initial={a.date} change={(date) => patch({ date })} />
+            <TimeField value={a.time} onChange={time=>patch({time})} editable={!busy}/>
+            {manual && profiles.length>1&&<><T kind="small" bold>Kim için?</T><Line wrap>
+              {[{id:null,display_name:'Aile geneli'},...profiles].map(person=><Btn key={person.id||'family'} label={person.display_name}
+                selected={(a.child_id||null)===person.id} on={()=>patch({child_id:person.id})}/>)}
+            </Line></>}
             {manual && (
               <Line wrap>
                 {categories.map((category) => (
@@ -959,11 +955,20 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                     key={category}
                     label={category}
                     selected={a.category === category}
-                    on={() => patch({ category })}
+                    on={() => {patch({ category });if(hasDefaultReminder(category)&&manualLead===1440)setManualLead(null);}}
                   />
                 ))}
               </Line>
             )}
+            {manual&&a.date&&a.date!=='invalid'&&<>
+              <T kind="small" bold>Hatırlatma</T>
+              {automatic&&<T kind="small" color={c.muted}>Bir gün önce otomatik uyarı gönderilir.</T>}
+              <Line wrap>
+                <Btn label="Ek hatırlatma yok" selected={manualLead===null} on={()=>setManualLead(null)}/>
+                {reminderOptions.filter(o=>!automatic||o.minutes!==1440).map(o=><Btn key={o.minutes} label={o.label} selected={manualLead===o.minutes} on={()=>setManualLead(o.minutes)}/>)}
+              </Line>
+              {chosenReminder!==undefined&&<T kind="small" color={chosenReminder>Date.now()?c.muted:c.danger}>{dayLabel(reminderDayLabel(chosenReminder).slice(0,10))} · {reminderDayLabel(chosenReminder).slice(11)}{chosenReminder<=Date.now()?' · Zamanı geçmiş':''}</T>}
+            </>}
             {drafts.length > 1 && (
               <Btn label="Öneriyi çıkar" compact on={() => edit(drafts.filter((_, k) => k !== i))} />
             )}
@@ -974,7 +979,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         label="Onayla ve plana ekle"
         primary
         disabled={
-          busy || drafts.some((d) => !d.title.trim() || d.date === 'invalid' || (!manual && !d.date))
+          busy || drafts.some((d) => !d.title.trim() || d.date === 'invalid' || (!manual && !d.date)) ||
+          (manual&&manualLead!==null&&drafts.some(d=>(eventReminderAt(d.date,d.time,manualLead)??0)<=Date.now()))
         }
         on={() => run(() => save(drafts))}
       />
@@ -988,7 +994,6 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       />
     </>
   );
-  const alarmTime = focus?.due_date ? reminderAt(focus.due_date, now) : undefined;
   const edgeBack=useEdgeBack(()=>{
     if(drafts.length){edit([]);top();return;}
     const previous=tabHistory.current.pop();
@@ -1022,15 +1027,16 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
             const before=await store.list(),ids=new Set(before.map(r=>r.id));
             await store.save(items);
             const next=await store.list();show(next);
-            if(!demo)void syncUpcoming(next).catch(()=>{});
+            if(!demo)void reconcileReminders(next).catch(()=>{});
             return next.filter(r=>!ids.has(r.id)&&items.some(item=>item.title===r.sanitized_text&&item.category===r.category&&item.date===r.due_date&&(item.child_id||null)===(r.child_id||null)));
           }}
           removeSaved={async id=>{
             await store.change(id,'dismissed');
             const next=await store.list();show(next);
-            if(!demo)void syncUpcoming(next).catch(()=>{});
+            if(!demo)void reconcileReminders(next).catch(()=>{});
           }}
           save={save}
+          openManual={()=>openManual(today)}
           back={() => go(0)}
           top={top}
           demo={demo}
@@ -1074,7 +1080,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           <T kind="small">Akademik takvim, ders programı veya bir okul duyurusu ekle.</T>
           <Btn primary label="Planlama ile başla" icon="add-circle-outline" on={()=>go(2)}/>
         </Box>}
-        {undo&&tab!==2&&<Completion key={undo.id} category={undo.category} title={undo.sanitized_text}
+        {undo&&tab!==2&&<Completion key={undo.id} category={undo.category} title={planTitle(undo.sanitized_text).replace('\n',' ')}
           onUndo={()=>toggle({...undo,status:'completed'})}
           onClose={()=>{remember(undefined);say('')}}/>}
       <View
@@ -1128,24 +1134,19 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               </View>;
             })}
           </>:sheet==='Gizlilik politikası'?<Legal/>:sheet==='Destek'?<Legal support/>:sheet==='Hesabımı sil'&&owner?<DeleteAccount owner={owner}/>:sheet==='Yarışmalar'?<Competitions familyId={familyId} profiles={profiles} initial={active} demo={demo}
-            addToCalendar={async items=>{await store.save(items);const next=await store.list();show(next);if(!demo)void syncUpcoming(next).catch(()=>{});}}/>
-          :sheet==='Yaklaşan bildirimler'?<>
-
-            <T>Bugün ve yarın</T>
-            {!near.length&&<State text="Bugün veya yarın için yaklaşan kayıt yok."/>}
-            {near.map(r=><MenuRow key={r.id} icon={glyphs[r.category]||'calendar-outline'} title={r.sanitized_text}
-              value={r.due_date===today?'Bugün':r.due_date===offset(today,1)?'Yarın':'Devam ediyor'} on={()=>calendar(r.due_date!)}/>)}
-            {!demo&&Platform.OS!=='web'&&<Btn label="Bildirimlere izin ver" on={()=>run(async()=>{
-              try{if(await enablePush()){await syncUpcoming(rows);refreshNotes(v=>v+1);say('Sunucu bildirimleri açıldı.');}else if(await syncUpcoming(rows,true)){refreshNotes(v=>v+1);say('Yerel hatırlatmalar açıldı.');}else{say('Bildirim izni gerekiyor. iPhone ayarlarından açabilirsin.');}}catch(e){say(e instanceof Error?e.message:'Bildirimler açılamadı.');return;}
-
+            addToCalendar={async items=>{await store.save(items);const next=await store.list();show(next);if(!demo)void reconcileReminders(next).catch(()=>{});}}/>
+          :sheet==='Bildirimler'?<>
+            <T>Aile üyeleri takvime kayıt eklediğinde, değiştirdiğinde veya bir görevi tamamladığında bildirim alırsın.</T>
+            {!demo&&Platform.OS!=='web'&&<Btn label={pushRegistered()?'Bildirim kaydını yenile':'Bildirimlere izin ver'} on={()=>run(async()=>{
+              try{
+                if(await enablePush()){await reconcileReminders(rows);refreshNotes(v=>v+1);say('Aile bildirimleri açıldı.');}
+                else {say('Bu sürümde uzaktan bildirimler kullanılamıyor.');}
+              }catch(e){say(e instanceof Error?e.message:'Bildirimler açılamadı.');}
             })}/>}
             <Btn compact label="Hatırlatma ayarları" on={()=>dialog('Hatırlatmalar')}/>
           </>:sheet==='Ebeveyn daveti'?<>
-            <T>Davet edeceğin ebeveynin giriş yapacağı e-posta adresini yaz.</T>
-            <Field label="E-posta" value={inviteEmail} onChangeText={setInviteEmail} autoCapitalize="none" keyboardType="email-address"/>
-            <Btn label="Davet kodu oluştur" disabled={busy} on={()=>run(async()=>{if(store.invite)setInviteCode(await store.invite(inviteEmail.trim()))})}/>
-            {!!inviteCode&&inviteCode.length!==6&&<><T>Davet kodu 7 gün geçerli. Diğer ebeveyn hesabına giriş yaptıktan sonra Aileye katıl alanına bu kodu girebilir.</T><Text selectable style={{color:c.ink}}>{inviteCode}</Text></>}
-            {store.familyCode&&<Btn label="E-posta olmadan aile kodu oluştur" disabled={busy} on={()=>run(async()=>setInviteCode(await store.familyCode!()))}/>}
+            <T>Aileye katılacak kişi için tek kullanımlık bir kod oluştur.</T>
+            {store.familyCode&&<Btn label="Kod üret" disabled={busy} on={()=>run(async()=>setInviteCode(await store.familyCode!()))}/>}
             {!!inviteCode&&inviteCode.length===6&&<><T kind="small">Tek kullanımlık kod 10 dakika geçerlidir. Kodu güvendiğiniz kişiyle paylaşın.</T><Text selectable style={{color:c.ink,fontSize:30,letterSpacing:5,textAlign:'center'}}>{inviteCode}</Text>
             <Btn label="Kodu kopyala" on={()=>run(async()=>{
               await Clipboard.setStringAsync(inviteCode);
@@ -1258,26 +1259,17 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   ? 'Deneme modunda bildirim gönderilmez.'
                   : 'Her kayıt için kendi cihazında hatırlatma açabilirsin.'}
               </T>
-              <Box>
-                <T bold>Sabah özeti · 07.00</T>
-                <T>Bugünün işleri ve yarının hazırlıkları. İstanbul saatine göre önümüzdeki 14 gün için planlanır. Plan yenilendikçe güncellenir.</T>
-                {briefs(rows,now).slice(0,2).map(b=><T key={b.day}>{dayLabel(b.day)} · {b.due} iş, {b.next} hazırlık</T>)}
-                {!demo && Platform.OS!=='web' && <Btn disabled={busy} label={morning?'Sabah özetini kapat':'Sabah özetini aç'} on={()=>run(async()=>{
-                  if(await syncBrief(rows,!morning)) setMorning(!morning);
-                  else {dialog('');say('Bildirim izni gerekiyor. Cihaz ayarlarından açabilirsin.');}
-                })}/>}
-              </Box>
+              {!demo&&<Btn label="Aile bildirimleri" on={()=>dialog('Bildirimler')}/>}
               {list(
                 rows.filter((r) => alarms.includes(r.id)),
                 'Planlanmış hatırlatma yok.',
               )}
               {!!alarms.length && (
                 <Btn
-                  label="Tüm hatırlatmaları kapat"
+                  label="Ek hatırlatmaları kaldır"
                   on={() =>
                     run(async () => {
-                      if (!demo) await clearReminders();
-                      setMorning(false);
+                      if (!demo) await clearManualReminders();
                       setAlarms([]);
                     })
                   }
@@ -1289,16 +1281,22 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       )}
       {focus && (
         <Sheet scrollEnabled={canScroll} title={planTitle(focus.sanitized_text).replace('\n',' ')} close={() => {allowScroll(true);detail(undefined)}}>
-          <T>{[name(focus.child_id), focus.category, dates(focus)].filter(Boolean).join(' · ')}</T>
+          <T>{[name(focus.child_id), focus.category, dates(focus),clockTime(focus.details?.time)].filter(Boolean).join(' · ')}</T>
           {[
             focus.details?.description,
             focus.details?.duration,
-            focus.details?.time,
             focus.details?.amount,
             focus.details?.deadline,
           ].map((t, i) => (t ? <T key={i}>{t}</T> : null))}
           {focus.status === 'confirmed' && (
             <>
+              {store.setTime&&<EventTimeEditor key={focus.id+'-'+clockTime(focus.details?.time)} initial={focus.details?.time}
+                save={time=>run(async()=>{
+                  await store.setTime!(focus.id,time);
+                  detail(undefined);
+                  await load();
+                  say('Saat güncellendi.');
+                })}/>}
               {focus.child_id&&focus.due_date&&<MoveDate date={focus.due_date} scroll={allowScroll} onMove={d=>moveItem(focus,d)}/>}
               {focus.category === 'Sınav' && focus.due_date && focus.due_date > today && (
                 <Btn
@@ -1313,16 +1311,18 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               )}
               <ReminderEditor
                 key={focus.id}
-                initial={alarmTime}
-                today={today}
+                date={focus.due_date}
+                clock={focus.details?.time}
+                category={focus.category}
                 active={alarms.includes(focus.id)}
-                save={time=>run(async()=>{
+                save={(time,leadMinutes)=>run(async()=>{
                   if(!demo&&!await scheduleReminder(focus.id,time,{
                     title:focus.sanitized_text,
                     category:focus.category,
                     date:focus.due_date,
                     time:focus.details?.time,
-                    amount:focus.details?.amount
+                    amount:focus.details?.amount,
+                    leadMinutes
                   }))throw Error('Bildirim iznini ve tarihi kontrol et.');
                   setAlarms(a=>[...a.filter(id=>id!==focus.id),focus.id]);
                   detail(undefined);
@@ -1390,18 +1390,34 @@ function DateField({ initial, change }: { initial: string | null; change: (v: st
 }
 
 
-function ReminderEditor({initial,today,active,save,remove}:{initial?:number;today:string;active:boolean;save:(time:number)=>void;remove:()=>void}){
-  const [open,setOpen]=useState(false);
-  const suggested=initial?new Date(initial+10800000).toISOString():null;
-  const [date,setDate]=useState(dayLabel(suggested?.slice(0,10)||today));
-  const [time,setTime]=useState(suggested?.slice(11,16)||'07:00');
-  const stamp=Date.parse(asISO(date)+'T'+time+':00+03:00');
-  return <><Btn label={active?'Hatırlatmayı düzenle':'Hatırlat'} on={()=>setOpen(!open)}/>
-    {open&&<Box><CalendarField label="Hatırlatma tarihi" value={date} onChangeText={setDate} optional={false}/>
-      <Line><Btn label="07:00" selected={time==='07:00'} on={()=>setTime('07:00')}/><Btn label="20:00" selected={time==='20:00'} on={()=>setTime('20:00')}/></Line>
-      <Field label="Saat (SS:DD)" value={time} onChangeText={setTime} maxLength={5} placeholder="14:30"/>
-      <Btn label="Hatırlatmayı kaydet" disabled={!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!(stamp>Date.now())} on={()=>save(stamp)}/>
-      {active&&<Btn label="Hatırlatmayı kaldır" on={remove}/>}
-    </Box>}
-  </>;
+function EventTimeEditor({initial,save}:{initial?:string;save:(time:string)=>void}){
+ const [time,setTime]=useState(clockTime(initial));
+ return <><TimeField label="Etkinlik saati" value={time} onChange={setTime}/>
+   {time!==clockTime(initial)&&<Btn label="Saati kaydet" on={()=>save(time)}/>}
+ </>;
+}
+
+function ReminderEditor({date,clock,category,active,save,remove}:{
+ date:string|null;clock?:string;category:string;active:boolean;save:(time:number,leadMinutes:number)=>void;remove:()=>void;
+}){
+ const [open,setOpen]=useState(false),[minutes,setMinutes]=useState<number>(30);
+ const automatic=hasDefaultReminder(category);
+ const stamp=eventReminderAt(date,clock,minutes);
+ const defaultAt=automatic?defaultReminderAt(date,clock):undefined;
+ const duplicate=automatic&&minutes===1440;
+ const future=stamp!==undefined&&stamp>Date.now()&&!duplicate;
+ const formatted=stamp!==undefined?reminderDayLabel(stamp):'';
+ return <>
+   {defaultAt!==undefined&&defaultAt>Date.now()&&<T kind="small">Otomatik hatırlatma · {dayLabel(reminderDayLabel(defaultAt).slice(0,10))} {reminderDayLabel(defaultAt).slice(11)}</T>}
+   {!!date&&<Btn label={active?'Hatırlatmayı düzenle':'Hatırlatma ekle'} on={()=>setOpen(!open)}/>}
+   {open&&<Box>
+     <Line wrap>{reminderOptions.map(option=><Btn key={option.minutes}
+       label={option.label+(automatic&&option.minutes===1440?' (otomatik)':'')} selected={minutes===option.minutes}
+       on={()=>setMinutes(option.minutes)}/>)}</Line>
+     {duplicate?<T kind="small">Bir gün önceki uyarı otomatik olarak gönderilir.</T>:
+       stamp!==undefined?<T kind="small">{dayLabel(formatted.slice(0,10))} · {formatted.slice(11)}{!future?' · Zamanı geçmiş':''}</T>:null}
+     {!duplicate&&<Btn label="Hatırlatmayı kaydet" disabled={!future} on={()=>{if(future&&stamp!==undefined)save(stamp,minutes)}}/>}
+   </Box>}
+   {active&&<Btn label="Ek hatırlatmayı kaldır" on={remove}/>}
+ </>;
 }

@@ -1,6 +1,8 @@
 import {Wordmark} from './Wordmark';
 import { KeyboardScrollView } from "./KeyboardForm";
 import {CalendarField} from './CalendarField';
+import {TimeField} from './TimeField';
+import {clockTime,normalizeClock} from '../../../packages/contracts/notifications';
 import {AnalysisFlow,Reveal} from './AnalysisFlow';
 import {occurrences} from './recurrence';
 import { GeminiProvider, redactNotice } from '../../../packages/contracts/gemini';
@@ -68,6 +70,7 @@ type Props = {
   rows: Row[];
   demo: boolean;
   save: (items: Selection[]) => Promise<void>;
+  openManual?: () => void;
   back: () => void;
   top: () => void;
 };
@@ -93,8 +96,13 @@ function check(d: Draft, rows: Row[]) {
             ? 'Kesin eşleşme yok. Öğrenciyi ve plandaki kaydı kontrol et.'
             : undefined;
   const old = result.kind === 'update' ? result.row : undefined;
+  const rawClock=a.time||old?.details?.time;
+  const clock=clockTime(rawClock);
+  const description=rawClock&&!normalizeClock(rawClock)?[a.description,'Duyurudaki saat: '+rawClock].filter(Boolean).join(' · ').slice(0,480):a.description;
   const value: Selection = {
     ...a,
+    time:clock,
+    description,
     sourceKey: d.sourceKey,
     child_id: d.child,
     target: old?.id,
@@ -105,7 +113,7 @@ function check(d: Draft, rows: Row[]) {
   };
   return { error, value, old };
 }
-export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,autoSave, removeSaved, schoolImport, incoming, clearIncoming, owner, profiles, active, rows, demo, save, back, top }: Props) {
+export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,autoSave, removeSaved, schoolImport, incoming, clearIncoming, owner, profiles, active, rows, demo, save, openManual, back, top }: Props) {
   const [preview, setPreview] = useState<string>();
   const [cloud, setCloud] = useState(false);
   const canAsk = supportsCloud && (demo || !!owner);
@@ -400,8 +408,10 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
         <ChoiceGrid items={[
           {label:'Ders programı',icon:'book-outline',color:'#4D79C7'},{label:'Akademik takvim',icon:'calendar-outline',color:'#D58A35'},
           {label:'Yemek listesi',icon:'restaurant-outline',color:'#68856B'},{label:'Duyuru yükle',icon:'megaphone-outline',color:'#E66B62'},{label:'Sınav konuları',icon:'school-outline',color:'#8B69B3'},
+          ...(openManual?[{label:'Görev / Hatırlatma',icon:'add-circle-outline' as const,color:'#68856B'}]:[]),
         ]} value={contentType} onChange={label=>{
           if (busy) return;
+          if(label==='Görev / Hatırlatma'&&openManual){openManual();return;}
           setContentType(label);setWriting(false);setInput('');setManualDate('');
         }}/></>}
         {!!contentType&&<Box>
@@ -472,7 +482,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
       change = d.change;
     const desc = [
       !change && period(value.date, value.end),
-      a.time,
+      value.time,
       !a.description?.includes(a.duration || '') && a.duration,
       a.amount,
       a.deadline,
@@ -536,6 +546,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
             )}
           </View>
         )}
+        {!change?.cancelled&&<TimeField label="Saat" value={value.time} onChange={time=>patch(i,{a:{...a,time}})} editable={!busy}/>}
         {!!problem && <T color={c.danger}>{problem}</T>}
         {!change && (d.weekday || a.category === 'Ödeme') && (
           <View style={{gap:8}}>
@@ -598,10 +609,10 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
                   value={d.end}
                   onChangeText={(end) => patch(i, { end })}
                 />
-                {(['description', 'time', 'amount', 'duration', 'deadline'] as const).map((k, n) => (
+                {(['description', 'amount', 'duration', 'deadline'] as const).map((k, n) => (
                   <Field
                     key={k}
-                    label={['Açıklama', 'Saat', 'Tutar', 'Süre', 'Teslim zamanı'][n]}
+                    label={['Açıklama', 'Tutar', 'Süre', 'Teslim zamanı'][n]}
                     maxLength={180}
                     value={a[k] || ''}
                     onChangeText={(v) => patch(i, { a: { ...a, [k]: v || undefined } })}

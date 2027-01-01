@@ -1,12 +1,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(4);
+select plan(3);
 
 select has_column('public','family_members','relationship','family relationship exists after a clean reset');
-select ok(position('extract(hour from local_now)<>7' in pg_get_functiondef('private.dispatch_plan_push()'::regprocedure))>0,
- 'scheduled morning reminders run at 07:00 in Istanbul');
-select ok(position('if extract(hour from local_now)=20 then' in pg_get_functiondef('private.dispatch_plan_push()'::regprocedure))>0,
- 'evening digest runs at 20:00 in Istanbul');
+select ok(position('plan_reminder_targets' in pg_get_functiondef('private.dispatch_plan_push()'::regprocedure))>0 and position('evening:' in pg_get_functiondef('private.dispatch_plan_push()'::regprocedure))=0,
+ 'only targeted exam and meeting reminders are dispatched');
 
 do $test$
 declare

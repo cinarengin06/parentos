@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {meetingDays,upcomingWeek,noteAlerts,weekStart} from './home.ts';
+import {meetingDays,upcomingWeek,noteAlerts,homeWeekDay} from './home.ts';
 const today='2027-01-01';
 const item={status:'confirmed',category:'Toplantı',due_date:'2027-01-03',child_id:'a',sanitized_text:'VELİ TOPLANTISI'};
-test('seven-day pages go both ways across years',()=>{
-  assert.equal(weekStart(today,'2026-12-31'),'2026-12-25');
-  assert.equal(weekStart(today,'2027-01-07'),today);
-  assert.equal(weekStart(today,'2027-01-08'),'2027-01-08');
+test('home stays fixed on today and the next six days',()=>{
+  assert.equal(homeWeekDay(today,'2026-12-31'),today);
+  assert.equal(homeWeekDay(today,'2027-01-07'),'2027-01-07');
+  assert.equal(homeWeekDay(today,'2027-01-08'),today);
+  assert.equal(homeWeekDay('2026-12-29','2027-01-03'),'2027-01-03');
 });
 test('upcoming plans include selected date and exclude today and completed tasks',()=>{
   const rows=[9,6,3,2,5,1,7,4].map(d=>({...item,due_date:'2027-01-0'+d,status:d===4?'done':'confirmed'}));

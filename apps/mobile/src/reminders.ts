@@ -1,29 +1,17 @@
 import {clearWidget} from './widget';
-import {categories,disablePush,pushRegistered,notificationAction,ensureChannel,notificationChannel} from './push';
+import {categories,disablePush,notificationAction,ensureChannel,notificationChannel} from './push';
 import * as N from 'expo-notifications';
-import {Platform} from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { briefs } from '../../../packages/contracts/brief';
+import {clockTime,eventReminderAt,reminderOptions,hasDefaultReminder,defaultReminderAt} from '../../../packages/contracts/notifications';
+import {isTask} from '../../../packages/contracts/tasks';
+import {pushRegistered} from './push';
 import type { Row } from '../../../packages/contracts/semantic';
-const briefPrefix='parentos-brief-';
-export function briefEnabled(){return SecureStore.getItem('parentos.brief')==='yes'}
-export async function syncBrief(rows:Row[], enable=briefEnabled()){
- if(enable && !briefEnabled()){
-   await ensureChannel();
-   if(!(await N.requestPermissionsAsync()).granted)return false;
- }
- const all=await N.getAllScheduledNotificationsAsync();
- const old=all.filter(n=>n.identifier.startsWith(briefPrefix));
- await Promise.all(old.map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
- if(enable)for(const b of briefs(rows,Date.now()).slice(0,Math.max(0,60-all.length+old.length))){
-   await N.scheduleNotificationAsync({identifier:briefPrefix+b.day,content:{title:'planO · Günaydın',
-     body:[b.due && 'Bugün '+b.due+' iş var.',b.next && 'Yarın için '+b.next+' hazırlığı kontrol et.'].filter(Boolean).join(' '),sound:'default',priority:N.AndroidNotificationPriority.HIGH},
-     trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(b.time),channelId:notificationChannel}});
- }
- SecureStore.setItem('parentos.brief',enable?'yes':'no');
- return true;
-}
 const prefix='parentos-plan-';
+const snoozePrefix='planimo-snooze-';
+const oldAutomaticPrefixes=['parentos-brief-','parentos-upcoming-'];
+const defaultPrefix='plano-event-default-';
+const meetingPrefix='plano-meeting-notes-';
+const automatic=(id:string)=>oldAutomaticPrefixes.some(value=>id.startsWith(value));
 export async function scheduled(){
  const notifications=await N.getAllScheduledNotificationsAsync();
  return notifications.map(n=>n.identifier).filter(id=>id.startsWith(prefix)).map(id=>id.slice(prefix.length));
@@ -31,71 +19,100 @@ export async function scheduled(){
 export async function cancelReminder(id:string){
  await N.cancelScheduledNotificationAsync(prefix+id);
 }
+export async function clearManualReminders(){
+ const all=await N.getAllScheduledNotificationsAsync();
+ await Promise.all(all.filter(n=>n.identifier.startsWith(prefix)||n.identifier.startsWith(snoozePrefix)).map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
+}
 export async function clearReminders(localOnly=false){
  await clearWidget();
- if(localOnly)await SecureStore.deleteItemAsync('planimo.push.token');
- else await disablePush();
- await syncBrief([],false);
- const all=await N.getAllScheduledNotificationsAsync();
- await Promise.all(all.filter(n=>n.identifier.startsWith(upcomingPrefix)||n.identifier.startsWith(meetingPrefix)).map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
- await Promise.all((await scheduled()).map(cancelReminder));
+ try{
+   if(localOnly)await SecureStore.deleteItemAsync('planimo.push.token');
+   else await disablePush();
+ }finally{
+   const all=await N.getAllScheduledNotificationsAsync();
+   await Promise.all(all.filter(n=>automatic(n.identifier)||n.identifier.startsWith(defaultPrefix)||n.identifier.startsWith(meetingPrefix)||n.identifier.startsWith(prefix)||n.identifier.startsWith(snoozePrefix)).map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
+   await SecureStore.deleteItemAsync('parentos.brief');
+ }
 }
-export async function scheduleReminder(id:string,time:number,details?:{title:string;category?:string;date?:string|null;time?:string;amount?:string}){
+export async function scheduleReminder(id:string,time:number,details?:{title:string;category?:string;date?:string|null;time?:string;amount?:string;leadMinutes?:number},request=true){
  await ensureChannel();
- const permission=await N.requestPermissionsAsync();
+ const permission=await (request?N.requestPermissionsAsync():N.getPermissionsAsync());
  if(!permission.granted)return false;
  if(time<=Date.now())return false;
- await N.scheduleNotificationAsync({identifier:prefix+id,content:{title:'planO · '+(details?.category||'Hatırlatma'),body:details?[details.title,details.date?.split('-').reverse().join('.'),details.time,details.amount].filter(Boolean).join(' · '):'Aile planındaki yaklaşan işi kontrol et.',sound:'default',priority:N.AndroidNotificationPriority.HIGH,data:{item:id,...(details?.date?{day:details.date}:{})}},
+ await N.scheduleNotificationAsync({identifier:prefix+id,content:{title:'planO · '+(details?.category||'Hatırlatma'),body:details?[details.title,details.date?.split('-').reverse().join('.'),details.time,details.amount].filter(Boolean).join(' · '):'Aile planındaki yaklaşan işi kontrol et.',sound:'default',priority:N.AndroidNotificationPriority.HIGH,categoryIdentifier:isTask(details?.category||'')?'PLANIMO_ITEM':'PLANO_EVENT',data:{item:id,remindAt:time,...(details?.leadMinutes?{leadMinutes:details.leadMinutes}:{}),...(details?.date?{day:details.date}:{})}},
   trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(time),channelId:notificationChannel}});
  return true;
 }
 
-const upcomingPrefix='parentos-upcoming-';
 N.setNotificationHandler({handleNotification:async()=>({shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
-export async function syncUpcoming(rows:Row[],request=false){
- await categories();
+export async function reconcileReminders(rows:Row[]){
+ // Remove all automatic today/tomorrow notifications installed by older builds.
+ // Keep user-created alarms and meeting-note reminders.
  const pending=await N.getAllScheduledNotificationsAsync();
- await Promise.all(pending.filter(n=>n.identifier.startsWith('planimo-snooze-')&&!rows.some(r=>r.id===n.content.data?.item&&r.status==='confirmed')).map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
- const permission=request?await N.requestPermissionsAsync():await N.getPermissionsAsync();
- if(!permission.granted)return false;
- await ensureChannel();
- const all=await N.getAllScheduledNotificationsAsync();
- const old=all.filter(n=>n.identifier.startsWith(upcomingPrefix));
- await Promise.all(old.map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
- if(pushRegistered())return true;
- const now=Date.now(),today=new Date(now+10800000).toISOString().slice(0,10);
- const tomorrow=new Date(Date.parse(today+'T00:00:00Z')+86400000).toISOString().slice(0,10);
- const candidates=rows.filter(r=>r.status==='confirmed'&&r.due_date);
- let remaining=Math.max(0,60-all.length+old.length);
- const slots=[today+'T07:00',today+'T20:00',tomorrow+'T07:00',tomorrow+'T20:00'];
- for(const slot of slots){
-   const stamp=Date.parse(slot+':00+03:00');
-   if(stamp<=now||remaining<=0)continue;
-   const day=slot.slice(0,10);
-   const evening=slot.endsWith('20:00');
-   const nextDay=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-   for(const r of candidates){
-     if(remaining<=0)break;
-     const ongoing=r.due_date!<=day&&(r.end_date||r.due_date!)>=day;
-     const next=evening&&r.due_date===nextDay;
-     const followup=evening&&ongoing&&['Ödeme','Ödev','Proje','İzin ve onay'].includes(r.category);
-     if(!next&&!followup&&(evening||!ongoing))continue;
-     await N.scheduleNotificationAsync({
-       identifier:upcomingPrefix+r.id+'-'+slot,
-       content:{
-         title:'planO · '+(next?'Yarın':'Bugün'),
-         body:[r.sanitized_text,r.category,r.details?.time,r.details?.amount].filter(Boolean).join(' · '),
-         sound:'default',
-         priority:N.AndroidNotificationPriority.HIGH,
-         data:{day:r.due_date,item:r.id}
-       },
-       trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(stamp),channelId:notificationChannel}
-     });
-     remaining--;
+ const active=new Map(rows.filter(r=>r.status==='confirmed').map(r=>[r.id,r]));
+ for(const n of pending){
+   const manual=n.identifier.startsWith(prefix), snooze=n.identifier.startsWith(snoozePrefix);
+   if(automatic(n.identifier)){await N.cancelScheduledNotificationAsync(n.identifier);continue;}
+   if(!manual&&!snooze)continue;
+   const row=active.get(n.identifier.slice((manual?prefix:snoozePrefix).length));
+   if(!row){await N.cancelScheduledNotificationAsync(n.identifier);continue;}
+   const data=n.content.data;
+   if(!manual||typeof data?.leadMinutes!=='number'){
+     if(data?.day&&data.day!==row.due_date)await N.cancelScheduledNotificationAsync(n.identifier);
+     continue;
+   }
+   const lead=data.leadMinutes;
+   const stamp=eventReminderAt(row.due_date,row.details?.time,lead);
+   if(!reminderOptions.some(o=>o.minutes===lead)||stamp===undefined||stamp<=Date.now()||(hasDefaultReminder(row.category)&&lead===1440)){
+     await N.cancelScheduledNotificationAsync(n.identifier);continue;
+   }
+   if(data.remindAt!==stamp){
+     await N.cancelScheduledNotificationAsync(n.identifier);
+     await scheduleReminder(row.id,stamp,{title:row.sanitized_text,category:row.category,date:row.due_date,time:clockTime(row.details?.time),amount:row.details?.amount,leadMinutes:lead},false);
    }
  }
- return true;
+ await SecureStore.deleteItemAsync('parentos.brief');
+ if((await N.getPermissionsAsync()).granted){await categories();await ensureChannel();}
 }
+
+type SchoolEvents=Record<string,{events:{from:string;kind:string;title:string}[]}>;
+export async function syncDefaultReminders(rows:Row[],schools:SchoolEvents,current:()=>boolean){
+ const all=await N.getAllScheduledNotificationsAsync();
+ const old=all.filter(n=>n.identifier.startsWith(defaultPrefix));
+ const wanted=new Map<string,{day:string;stamp:number;title:string;kind:string;item?:string;clock:string}>();
+ const canSchedule=!pushRegistered()&&(await N.getPermissionsAsync()).granted;
+ if(canSchedule){
+   const eligible=rows.filter(r=>r.status==='confirmed'&&hasDefaultReminder(r.category)&&!!r.due_date);
+   for(const r of eligible){
+     const stamp=defaultReminderAt(r.due_date,r.details?.time);
+     if(stamp!==undefined&&stamp>Date.now())wanted.set(defaultPrefix+r.id,{day:r.due_date!,stamp,title:r.sanitized_text,kind:r.category,item:r.id,clock:clockTime(r.details?.time)});
+   }
+   for(const [child,school] of Object.entries(schools))for(const e of school.events){
+     if(!hasDefaultReminder(e.kind)||eligible.some(r=>(!r.child_id||r.child_id===child)&&r.due_date===e.from&&r.category===e.kind&&r.sanitized_text.trim().toLocaleLowerCase('tr')===e.title.trim().toLocaleLowerCase('tr')))continue;
+     const stamp=defaultReminderAt(e.from);
+     if(stamp!==undefined&&stamp>Date.now())wanted.set(defaultPrefix+child+'-'+e.from+'-'+encodeURIComponent(e.title),{day:e.from,stamp,title:e.title,kind:e.kind,clock:'00:00'});
+   }
+ }
+ const limited=new Map([...wanted].sort((a,b)=>a[1].stamp-b[1].stamp).slice(0,Math.max(0,60-all.length+old.length)));
+ if(!current())return;
+ for(const n of old){
+   const value=limited.get(n.identifier);
+   if(!value||n.content.data?.remindAt!==value.stamp)await N.cancelScheduledNotificationAsync(n.identifier);
+   else limited.delete(n.identifier);
+ }
+ if(!limited.size)return;
+ await ensureChannel();
+ for(const [identifier,value] of limited){
+   if(!current()||value.stamp<=Date.now())return;
+   await N.scheduleNotificationAsync({identifier,content:{
+     title:'planO · '+(value.kind==='Sınav'?'Yarın sınav var':'Yarın toplantı var'),
+     body:value.title+(value.clock==='00:00'?'':' · '+value.clock),
+     sound:'default',priority:N.AndroidNotificationPriority.HIGH,
+     data:{day:value.day,remindAt:value.stamp,...(value.item?{item:value.item}:{})}
+   },trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(value.stamp),channelId:notificationChannel}});
+ }
+}
+
 export function watchCalendar(open:(day:string,item?:string)=>void,openNotes?:()=>void){
  const handle=(response:N.NotificationResponse)=>{
    if(response.notification.request.content.data?.screen==='growth' && openNotes){openNotes();void N.clearLastNotificationResponseAsync();return;}
@@ -108,7 +125,6 @@ export function watchCalendar(open:(day:string,item?:string)=>void,openNotes?:()
  return ()=>sub.remove();
 }
 
-const meetingPrefix='plano-meeting-notes-';
 export async function syncMeetingNotes(alerts:{day:string;time:number}[],current:()=>boolean){
  const all=await N.getAllScheduledNotificationsAsync();
  const old=all.filter(n=>n.identifier.startsWith(meetingPrefix));
