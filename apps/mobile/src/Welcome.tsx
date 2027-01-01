@@ -1,5 +1,6 @@
+import { KeyboardScrollView } from "./KeyboardForm";
 import React,{useEffect,useRef} from 'react';
-import {Animated,Image,Pressable,ScrollView,Text,View,Platform} from 'react-native';
+import {Animated,Image,Pressable,Text,View} from 'react-native';
 
 export function Welcome({email,family,demo}:{email:()=>void;family:()=>void;demo:()=>void}){
  const progress=useRef(new Animated.Value(0)).current;
@@ -13,7 +14,7 @@ export function Welcome({email,family,demo}:{email:()=>void;family:()=>void;demo
     <Text style={{color:primary?'#FFFFFF':c.ink,fontSize:16,fontWeight:'700',textAlign:'center'}}>{label}</Text>
   </Pressable>;
  }
- return <ScrollView contentContainerStyle={{flexGrow:1,backgroundColor:c.bg,paddingHorizontal:24,paddingVertical:24,justifyContent:'center'}}>
+ return <KeyboardScrollView contentContainerStyle={{flexGrow:1,backgroundColor:c.bg,paddingHorizontal:24,paddingVertical:24,justifyContent:'center'}}>
   <Animated.View style={{maxWidth:480,width:'100%',alignSelf:'center',gap:20,opacity:progress,transform:[{translateY:progress.interpolate({inputRange:[0,1],outputRange:[12,0]})}]}}>
    <Text accessibilityRole="header" style={{fontSize:25,fontWeight:'800',color:c.green}}>Plan<Text style={{color:c.gold}}>O</Text></Text>
    <Text accessibilityRole="header" style={{color:c.ink,fontSize:27,lineHeight:33,fontWeight:'800'}}>{en?"Let’s plan your child’s school life together":"Çocuğunuzun okul hayatını birlikte planlayalım."}</Text>
@@ -25,5 +26,5 @@ export function Welcome({email,family,demo}:{email:()=>void;family:()=>void;demo
     {action(en?'Free demo':'Ücretsiz Demo',demo)}
    </View>
   </Animated.View>
- </ScrollView>;
+ </KeyboardScrollView>;
 }

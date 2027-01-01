@@ -1,3 +1,4 @@
+import { KeyboardScrollView, KeyboardTextInput } from "./KeyboardForm";
 import { OperationProgress, reportedPercent } from "./OperationProgress";
 import {names,palettes,symbols,tint} from './palettes';
 import React, { type ReactNode } from 'react';
@@ -6,9 +7,7 @@ import {
   View,
   Text,
   Pressable,
-  TextInput,
   Modal, KeyboardAvoidingView,
-  ScrollView,
   StatusBar, Platform, useColorScheme,
   type TextInputProps,
 } from 'react-native';
@@ -263,7 +262,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
       <T kind="small" bold>
         {label}
       </T>
-      <TextInput
+      <KeyboardTextInput
         {...props}
         accessibilityLabel={label}
         placeholderTextColor={c.muted}
@@ -318,7 +317,7 @@ export function Sheet({
   const edgeBack = useEdgeBack(close);
   return (
     <Modal visible animationType="slide" transparent onRequestClose={close}>
-      <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' }}>
+      <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: '#0007' }}>
         <View
           {...edgeBack}
           accessibilityViewIsModal
@@ -338,7 +337,7 @@ export function Sheet({
             </View>
             <Btn compact label="Kapat" on={close} />
           </Line>
-          <ScrollView scrollEnabled={scrollEnabled} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>{children}</ScrollView>
+          <KeyboardScrollView scrollEnabled={scrollEnabled} automaticallyAdjustKeyboardInsets={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>{children}</KeyboardScrollView>
           <DemoFooter/>
         </View>
       </KeyboardAvoidingView>

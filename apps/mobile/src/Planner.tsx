@@ -1,3 +1,4 @@
+import { KeyboardScrollView } from "./KeyboardForm";
 import {loadSharedSchool,saveSharedSchool} from './sharedSchool';
 import {MealCard} from './MealCard';
 import {mergeSchoolDocument} from './school';
@@ -19,7 +20,7 @@ import {SchoolDays,importSchoolMaterial} from './SchoolPlan';
 import {emptyBook, schoolDay, type Book} from './school';
 import { Archive, loadBook, saveBook } from './Archive';
 import React, { useEffect, useState, useRef } from 'react';
-import { Alert, Image, View, Text, ScrollView, Pressable, AppState, Platform, RefreshControl } from 'react-native';
+import { Keyboard, ScrollView, Alert, Image, View, Text, Pressable, AppState, Platform, RefreshControl } from 'react-native';
 import { Btn, T, Box, State, Sheet, Line, Field, useColors, Segmented, glyphs } from './Design';
 import { Glyph } from './Glyph';
 import { Growth, sampleJournal, type Journal } from './Growth';
@@ -129,6 +130,12 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const c = useColors(),
     scroll = useRef<ScrollView>(null),
     lock = useRef(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const [sample] = useState(() => (demo ? sampleJournal() : undefined)),
     source = journal || sample,
     profiles = source?.profiles || [];
@@ -978,7 +985,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           demo={demo}
         />
       ) : (
-        <ScrollView
+        <KeyboardScrollView
           ref={scroll}
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={busy} onRefresh={() => run(load)} />}
@@ -1008,9 +1015,9 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                     ? todayView
                     : planView
                   : null}
-        </ScrollView>
+        </KeyboardScrollView>
       )}
-      <View style={{zIndex:2}}>
+      {!keyboardVisible && <View style={{zIndex:2}}>
         {!rows.some(r=>r.details?.sourceKey)&&tab===0&&<Box>
           <T bold>İlk adımını birlikte atalım</T>
           <T kind="small">Akademik takvim, ders programı veya bir okul duyurusu ekle.</T>
@@ -1054,8 +1061,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           </Pressable>
         ))}
       </View>
-      </View>
-      <DemoFooter/>
+      </View>}
+      {!keyboardVisible && <DemoFooter/>}
       {!!sheet && (
         <Sheet title={sheet} close={() => dialog('')}>
           {sheet==='Takvimi yönet'?<>
