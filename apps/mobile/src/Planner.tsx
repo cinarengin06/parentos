@@ -187,7 +187,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const {mode,setMode,palette}=useTheme();
   const [inviteCode,setInviteCode]=useState('');
   const [canScroll,allowScroll]=useState(true);
-  const portraits=usePortraits(familyId,familySettings);
+  const portraits=usePortraits(familyId,tab===0||tab===4||sheet==='Çocuk profili');
   const childLimit=profiles.length>=3;
   const [avatarId,editAvatar]=useState('');
   const [showPrivacy,privacy]=useState(false);
@@ -259,6 +259,12 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   const hidden=book.hidden||[];
   const enabled=(index:number)=>!hidden.includes(sections[index]);
   const currentAvatar=avatar(book,avatarId);
+  const headerProfile=profiles.find(p=>p.id===active)||profiles[0];
+  const headerPortrait=headerProfile?<Pressable accessibilityRole="button" accessibilityLabel={headerProfile.display_name+' profili'}
+    onPress={()=>{editAvatar(headerProfile.id);dialog('Çocuk profili')}}
+    style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}}>
+    <Avatar {...avatar(book,headerProfile.id)} photo={portraits.photos[headerProfile.id]} size={44} circle/>
+  </Pressable>:<Glyph name="person-circle" size={44} color={c.accent}/>;
   const updateAvatar=(value:typeof currentAvatar)=>void persist({...book,avatars:{...book.avatars,[avatarId]:value}});
   const reading = useRef(false);
   useEffect(() => {
@@ -639,6 +645,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           <T bold color={c.muted}>{tr(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</T>
         </View>
         {icon('notifications-outline',()=>dialog('Bildirimler'),'Bildirimler')}
+        {headerPortrait}
       </Line>
       <Weather/>
       <View style={{gap:10,marginTop:12}}>
@@ -903,7 +910,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   );
   const profileView = (
     familySettings ? familySettingsView : <>
-      <Line><Glyph name="person-circle" size={44} color={c.accent}/>
+      <Line>{headerPortrait}
         <View style={{flex:1}}><T kind="title">Ayarlar</T><T kind="small">{demo?'Deneme modu · Bu oturum':familyName||'Aile hesabı'}</T></View>
       </Line>
       <T kind="section">Tercihler</T>
