@@ -10,13 +10,12 @@ type Item={
   sanitized_text:string; details?:{time?:string};
 };
 
-export function nextThree<T extends Item>(items:T[],today:string,day:string){
+export function upcomingWeek<T extends Item>(items:T[],today:string){
   const end=offset(today,7);
   return items.filter(r=>r.status==='confirmed' && r.due_date && r.due_date>today &&
-    r.due_date<=end && !(r.due_date<=day && (r.end_date||r.due_date)>=day))
+    r.due_date<=end)
     .sort((a,b)=>a.due_date!.localeCompare(b.due_date!) ||
-      (a.details?.time||'99').padStart(5,'0').localeCompare((b.details?.time||'99').padStart(5,'0')))
-    .slice(0,3);
+      (a.details?.time||'99').padStart(5,'0').localeCompare((b.details?.time||'99').padStart(5,'0')));
 }
 
 type School={events:{from:string;kind:string;title:string}[]};

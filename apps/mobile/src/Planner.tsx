@@ -32,7 +32,7 @@ import { sharedText } from '../../../packages/contracts/incoming';
 const receiver = Platform.OS === 'web' ? null :
   requireOptionalNativeModule<{incoming?: () => Promise<string|null>}>('NoticeReader');
 import { MonthView } from './MonthView';
-import {meetingDays,nextThree,noteAlerts,weekStart} from '../../../packages/contracts/home';
+import {meetingDays,upcomingWeek,noteAlerts,weekStart} from '../../../packages/contracts/home';
 import { syncMeetingNotes, syncUpcoming, watchCalendar, briefEnabled, syncBrief } from './reminders';
 import { briefs } from '../../../packages/contracts/brief';
 import { cancelReminder, scheduleReminder, scheduled, clearReminders } from './reminders';
@@ -390,7 +390,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     overdue = (r: Row) => !!r.due_date && (r.end_date || r.due_date) < today;
   const week = familyWeek(scoped, today),
     plan = studyWeek(scoped, today, weekly ? week.next : today);
-  const upcoming = nextThree(open,today,day);
+  const upcoming = upcomingWeek(open,today);
   function confirmRemoval(description:string,remove:()=>Promise<void>){
     Alert.alert('Takvimden silinsin mi?',description,[
       {text:'Vazgeç',style:'cancel'},
@@ -657,8 +657,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
         {heading(day===today?'Bugün neler var?':tr(day,{weekday:'long',day:'numeric',month:'long'}),'Tümü ›',()=>{go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');})}
         {daily.length ? list(daily,undefined,'daily') : <T kind="small" color={c.muted}>{day===today?'Bugün için plan yok.':'Seçili gün için plan yok.'}</T>}
       </>}
-      {heading('Yaklaşanlar','Tümü ›',()=>{go(1);view('Ajanda');setDay(today);category('');status('Bekleyen');})}
-      {upcoming.length ? list(upcoming,undefined,'next') : <T kind="small" color={c.muted}>Önümüzdeki 7 günde başka plan yok.</T>}
+      {heading('Yaklaşanlar','Tümü ›',()=>{go(1);view('Ajanda');setDay(today);category('');status('Önümüzdeki 7 gün');})}
+      {upcoming.length ? list(upcoming.slice(0,3),undefined,'next') : <T kind="small" color={c.muted}>Önümüzdeki 7 günde başka plan yok.</T>}
       {bookReady&&<MealCard book={book} students={students} date={day} today={today}/>}
       {enabled(1)&&<>
       {heading('Ders programı', 'Takvim ›', () => calendar(day))}
@@ -673,7 +673,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     </>
   );
   const start = offset(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7));
-  const visible = scoped.filter(
+  const visible = (filter==='Önümüzdeki 7 gün' ? upcoming : scoped).filter(
     (r) =>
       (!kind || kind === r.category) &&
       (filter === 'Tamamlanan' ? r.status === 'completed' : r.status === 'confirmed') &&
