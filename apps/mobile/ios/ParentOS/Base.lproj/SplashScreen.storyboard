@@ -27,7 +27,7 @@
                             <stackView opaque="NO" contentMode="scaleToFill" alignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="Planimo-Title">
                               <rect key="frame" x="126" y="495" width="141" height="62"/>
                               <subviews>
-                                <label opaque="NO" userInteractionEnabled="NO" text="Plan" translatesAutoresizingMaskIntoConstraints="NO" id="Opl-AN-001">
+                                <label opaque="NO" userInteractionEnabled="NO" text="plan" translatesAutoresizingMaskIntoConstraints="NO" id="Opl-AN-001">
                                   <rect key="frame" x="0" y="2" width="103" height="58"/>
                                   <fontDescription key="fontDescription" type="boldSystem" pointSize="48"/>
                                   <color key="textColor" red="1" green="0.9569" blue="0.902" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>

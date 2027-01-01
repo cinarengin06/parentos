@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image } from 'react-native';
+import { Alert, Image, Pressable, View } from 'react-native';
 import { File, Directory, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
@@ -90,19 +90,19 @@ export function Archive({ owner }: { owner: string }) {
   }
   return (
     <Box>
-      <T kind="section">Bu cihazdaki belgeler</T>
+      <T kind="section">Cihazda tutulan belgeler</T>
       {!files.length && <T>Henüz belge saklamadın.</T>}
       {!!error && <State text={error} error />}
       {files.map((file, i) => (
-        <Box key={file.name} tone="bg">
-          <T bold>
-            {i + 1}. {file.name.split('.')[1].toUpperCase()} ·{' '}
-            {new Date(file.modificationTime || 0).toLocaleString('tr-TR')}
-          </T>
-          <Btn label="Orijinali aç" on={() => open(file)} />
+        <View key={file.name} style={{flexDirection:'row',alignItems:'center',gap:12}}>
+          <Pressable style={{flex:1,minHeight:48,justifyContent:'center'}} accessibilityRole="button"
+            accessibilityHint="Belgeyi açar" onPress={()=>void open(file)}>
+            <T>{i+1}. {(file.name.split('.')[1]||'Belge').toUpperCase()}</T>
+            <T kind="small">{file.modificationTime ? new Date(file.modificationTime).toLocaleString('tr-TR') : ''}</T>
+          </Pressable>
           <Btn
             compact
-            label="Cihazdan sil"
+            label="Sil"
             on={() =>
               Alert.alert('Bu belge kalıcı olarak silinsin mi?', 'Plandaki kayıtlar korunur.', [
                 { text: 'Vazgeç', style: 'cancel' },
@@ -110,14 +110,13 @@ export function Archive({ owner }: { owner: string }) {
                   text: 'Sil',
                   style: 'destructive',
                   onPress: () => {
-                    file.delete();
-                    list();
+                    try { file.delete(); list(); setError(''); } catch { setError('Belge silinemedi.'); }
                   },
                 },
               ])
             }
           />
-        </Box>
+        </View>
       ))}
       {text || preview ? (
         <Sheet

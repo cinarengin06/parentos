@@ -16,7 +16,7 @@ export async function syncBrief(rows:Row[], enable=briefEnabled()){
  const old=all.filter(n=>n.identifier.startsWith(briefPrefix));
  await Promise.all(old.map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
  if(enable)for(const b of briefs(rows,Date.now()).slice(0,Math.max(0,60-all.length+old.length))){
-   await N.scheduleNotificationAsync({identifier:briefPrefix+b.day,content:{title:'PlanO · Günaydın',
+   await N.scheduleNotificationAsync({identifier:briefPrefix+b.day,content:{title:'planO · Günaydın',
      body:[b.due && 'Bugün '+b.due+' iş var.',b.next && 'Yarın için '+b.next+' hazırlığı kontrol et.'].filter(Boolean).join(' '),sound:'default',priority:N.AndroidNotificationPriority.HIGH},
      trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(b.time),channelId:notificationChannel}});
  }
@@ -37,7 +37,7 @@ export async function clearReminders(localOnly=false){
  else await disablePush();
  await syncBrief([],false);
  const all=await N.getAllScheduledNotificationsAsync();
- await Promise.all(all.filter(n=>n.identifier.startsWith(upcomingPrefix)).map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
+ await Promise.all(all.filter(n=>n.identifier.startsWith(upcomingPrefix)||n.identifier.startsWith(meetingPrefix)).map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
  await Promise.all((await scheduled()).map(cancelReminder));
 }
 export async function scheduleReminder(id:string,time:number,details?:{title:string;category?:string;date?:string|null;time?:string;amount?:string}){
@@ -45,7 +45,7 @@ export async function scheduleReminder(id:string,time:number,details?:{title:str
  const permission=await N.requestPermissionsAsync();
  if(!permission.granted)return false;
  if(time<=Date.now())return false;
- await N.scheduleNotificationAsync({identifier:prefix+id,content:{title:'PlanO · '+(details?.category||'Hatırlatma'),body:details?[details.title,details.date?.split('-').reverse().join('.'),details.time,details.amount].filter(Boolean).join(' · '):'Aile planındaki yaklaşan işi kontrol et.',sound:'default',priority:N.AndroidNotificationPriority.HIGH,data:{item:id,...(details?.date?{day:details.date}:{})}},
+ await N.scheduleNotificationAsync({identifier:prefix+id,content:{title:'planO · '+(details?.category||'Hatırlatma'),body:details?[details.title,details.date?.split('-').reverse().join('.'),details.time,details.amount].filter(Boolean).join(' · '):'Aile planındaki yaklaşan işi kontrol et.',sound:'default',priority:N.AndroidNotificationPriority.HIGH,data:{item:id,...(details?.date?{day:details.date}:{})}},
   trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(time),channelId:notificationChannel}});
  return true;
 }
@@ -83,7 +83,7 @@ export async function syncUpcoming(rows:Row[],request=false){
      await N.scheduleNotificationAsync({
        identifier:upcomingPrefix+r.id+'-'+slot,
        content:{
-         title:'PlanO · '+(next?'Yarın':'Bugün'),
+         title:'planO · '+(next?'Yarın':'Bugün'),
          body:[r.sanitized_text,r.category,r.details?.time,r.details?.amount].filter(Boolean).join(' · '),
          sound:'default',
          priority:N.AndroidNotificationPriority.HIGH,
@@ -96,8 +96,9 @@ export async function syncUpcoming(rows:Row[],request=false){
  }
  return true;
 }
-export function watchCalendar(open:(day:string,item?:string)=>void){
+export function watchCalendar(open:(day:string,item?:string)=>void,openNotes?:()=>void){
  const handle=(response:N.NotificationResponse)=>{
+   if(response.notification.request.content.data?.screen==='growth' && openNotes){openNotes();void N.clearLastNotificationResponseAsync();return;}
    void notificationAction(response).catch(()=>{});
    const d=response.notification.request.content.data?.day;
    if(typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)){open(d,typeof response.notification.request.content.data?.item==='string'?response.notification.request.content.data.item:undefined);void N.clearLastNotificationResponseAsync();}
@@ -105,4 +106,30 @@ export function watchCalendar(open:(day:string,item?:string)=>void){
  const sub=N.addNotificationResponseReceivedListener(handle);
  void N.getLastNotificationResponseAsync().then(r=>{if(r)handle(r)}).catch(()=>{});
  return ()=>sub.remove();
+}
+
+const meetingPrefix='plano-meeting-notes-';
+export async function syncMeetingNotes(alerts:{day:string;time:number}[],current:()=>boolean){
+ const all=await N.getAllScheduledNotificationsAsync();
+ const old=all.filter(n=>n.identifier.startsWith(meetingPrefix));
+ const wanted=alerts.slice(0,Math.max(0,60-all.length+old.length));
+ const ids=new Set(wanted.map(a=>meetingPrefix+a.day));
+ if(!current())return;
+ await Promise.all(old.filter(n=>!ids.has(n.identifier)).map(n=>N.cancelScheduledNotificationAsync(n.identifier)));
+ if(!wanted.length || !(await N.getPermissionsAsync()).granted)return;
+ await ensureChannel();
+ for(const {day,time} of wanted){
+   const identifier=meetingPrefix+day;
+   if(!current())return;
+   if(time<=Date.now()||old.some(n=>n.identifier===identifier))continue;
+   await N.scheduleNotificationAsync({
+     identifier,
+     content:{
+       title:'planO · Bugün veli toplantısı var',
+       body:'Gelişim bölümünde notların var. Toplantıya giderken yanına almayı unutma.',
+       sound:'default',priority:N.AndroidNotificationPriority.HIGH,data:{day,screen:'growth'}
+     },
+     trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:new Date(time),channelId:notificationChannel}
+   });
+ }
 }

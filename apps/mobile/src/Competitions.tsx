@@ -1,3 +1,4 @@
+import {Wordmark} from './Wordmark';
 import {CalendarField} from './CalendarField';
 import {ensureAiConsent} from './aiConsent';
 import React,{useEffect,useRef,useState} from 'react';
@@ -139,7 +140,7 @@ export function Competitions({familyId,profiles,initial,demo,addToCalendar}:{fam
   <Line wrap>{profiles.map(p=><Btn key={p.id} label={p.display_name} selected={p.id===t.child} disabled={t.items.some(i=>i.linked)} on={()=>patch({child:p.id})}/>)}</Line>
   <Line wrap>{[...new Set(records.map(r=>r.data.team).filter(Boolean))].map(team=><Btn key={team} label={team} selected={t.team===team} disabled={busy} on={()=>patch({team})}/>)}</Line>
   <Field editable={!busy} label="Takım adı · isteğe bağlı"  maxLength={80} value={t.team} onChangeText={team=>patch({team})}/>
-  <T kind="small">Sezon ve etkinliği gir. PlanO resmî kaynakları bulup takip etsin.</T>
+  <T kind="small">Sezon ve etkinliği gir. <Wordmark/> resmî kaynakları bulup takip etsin.</T>
   <Btn icon="search-outline" label={t.tracking?.enabled?'Kaynakları yenile':'Kaynakları bul ve takip et'} disabled={busy||!t.title.trim()||!t.season.trim()||!t.event.trim()} on={()=>void run(findAndFollow)}/>
   {(t.tracking?.sources||[]).map(source=><Btn key={source.url} compact label={source.title} icon="open-outline" on={()=>void Linking.openURL(source.url).catch(()=>fail('Kaynak açılamadı.'))}/>)}
   {t.tracking?.checkedAt&&<T kind="tiny">Son kontrol · {new Date(t.tracking.checkedAt).toLocaleString('tr-TR')}</T>}

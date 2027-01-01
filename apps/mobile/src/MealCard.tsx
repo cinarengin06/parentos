@@ -16,7 +16,7 @@ export function MealCard({book,students,date,today}:{book:Book;students:Student[
   const monday=offset(date,-((new Date(date+'T12:00:00Z').getUTCDay()+6)%7));
   const days=Array.from({length:7},(_,index)=>offset(monday,index));
   const hasMenu=(day:string)=>students.some(s=>book.schools[s.id]?.meals?.some(m=>m.date===day));
-  if(!days.some(hasMenu))return null;
+  const hasWeek = days.some(hasMenu);
   function rows(day:string){
     return students.map(student=>{
       const meals=book.schools[student.id]?.meals?.filter(meal=>meal.date===day);
@@ -25,7 +25,7 @@ export function MealCard({book,students,date,today}:{book:Book;students:Student[
         {students.length>1&&<T bold>{student.display_name}</T>}
         {meals.map(meal=><View key={meal.label} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:6,borderTopWidth:1,borderColor:c.border}}>
           <Glyph name={/kahvalt|sabah/i.test(meal.label)?'sunny-outline':/ikindi|ara öğün/i.test(meal.label)?'nutrition-outline':'restaurant-outline'} color={c.muted}/>
-          <View style={{flex:1}}><T bold>{meal.label}</T><T kind="small">{meal.dishes.join(', ')}</T></View>
+          <View style={{flex:1}}><T bold>{meal.label}</T><T kind="small">{meal.dishes.join(', ').toLocaleLowerCase('tr-TR')}</T></View>
         </View>)}
       </View>;
     });
@@ -34,7 +34,7 @@ export function MealCard({book,students,date,today}:{book:Book;students:Student[
     <Line><View style={{flex:1}}><T kind="section">{date===today?'Bugünün yemeği':formatDay(date,true)+' menüsü'}</T></View>
       <Image accessible={false} resizeMode="contain" source={require('../assets/menu-bowl.png')} style={{width:58,height:50}}/></Line>
     {hasMenu(date)?rows(date):<T kind="small">Bu gün için menü eklenmemiş.</T>}
-    <View style={{alignSelf:'flex-end'}}><Btn compact label="Haftalık menü →" on={()=>setOpen(true)}/></View>
+    {hasWeek&&<View style={{alignSelf:'flex-end'}}><Btn compact label="Haftalık menü →" on={()=>setOpen(true)}/></View>}
     {open&&<Sheet title="Haftalık menü" close={()=>setOpen(false)}>
       {days.filter(hasMenu).map(day=><Box key={day}><T bold>{formatDay(day)}</T>{rows(day)}</Box>)}
     </Sheet>}

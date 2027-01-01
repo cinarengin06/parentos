@@ -1,3 +1,4 @@
+import {Wordmark} from './Wordmark';
 import { KeyboardScrollView } from "./KeyboardForm";
 import {CalendarField} from './CalendarField';
 import {AnalysisFlow,Reveal} from './AnalysisFlow';
@@ -421,7 +422,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
           <Btn compact disabled={busy} label="Paylaşımı kaldır" on={clearIncoming} />
         </Box>}
         <T kind="small" color={c.muted}>
-          Duyuru, sınav, etkinlik ve malzeme listesi ekle. PlanO tarihleri ve hazırlıkları aile planına dönüştürür.
+          Duyuru, sınav, etkinlik ve malzeme listesi ekle. <Wordmark/> tarihleri ve hazırlıkları aile planına dönüştürür.
         </T>
         {contentType&&canReadNotice()&&<T kind="tiny" color={c.muted}>PDF, PNG veya JPEG · En fazla 6 sayfa ve 10 MB</T>}
         {status}
@@ -446,10 +447,6 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
           disabled={busy || !input.trim()}
           on={() => start()}
         />}
-        <T kind="section">Son analizlerden</T>
-        {rows.some(r=>r.details?.sourceKey) ? rows.filter(r=>r.details?.sourceKey).slice(0,4).map(r=>
-          <Box key={r.id}><T bold>{r.sanitized_text}</T><T kind="small">{r.category} · {label(r.due_date)||'Tarihsiz'}</T></Box>
-        ) : <State text="Onayladığın duyuru kayıtları burada görünecek."/>}
         {demo && (
           <Btn
             compact
@@ -657,7 +654,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
         </Line>
       </Box></Reveal>)}
       {hasSchool&&<Box><T bold>{report.meals?.length?'Menü ve okul kayıtları':'Ders programı ve akademik tarihler'}</T>
-        {report.meals?.map((meal,i)=><View key={i}><T bold>{label(meal.date)} · {meal.label}</T><T kind="small">{meal.dishes.join(', ')}</T></View>)}
+        {report.meals?.map((meal,i)=><View key={i}><T bold>{label(meal.date)} · {meal.label}</T><T kind="small">{meal.dishes.join(', ').toLocaleLowerCase('tr-TR')}</T></View>)}
         {[...(report.weekly??[]),...(report.academic??[])].map((line,i)=><T key={i}>{line.split('|').map(s=>s.trim()).filter(Boolean).join(' · ')}</T>)}
         <Line wrap>{profiles.map(p=><Btn key={p.id} label={p.display_name} selected={student===p.id} on={()=>pick(p.id)}/>)}</Line>
       </Box>}
@@ -779,7 +776,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
         {drafts.map((d, i) => !d.idea && card(d, i))}
         {!!report.suggestions.length && (
           <>
-            <T kind="section">PlanO önerileri</T>
+            <T kind="section"><Wordmark/> önerileri</T>
             <T color={c.muted}>İsteğe bağlı · Okulun talebi değil.</T>
             {drafts.map((d, i) => d.idea && card(d, i))}
           </>

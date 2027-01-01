@@ -251,19 +251,19 @@ otp_expiry = 3600
 # sender_name = "Admin"
 
 [auth.email.template.confirmation]
-subject = "PlanO | Kayıt kodunuz"
+subject = "planO | Kayıt kodunuz"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.magic_link]
-subject = "PlanO | Giriş kodunuz"
+subject = "planO | Giriş kodunuz"
 content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.recovery]
-subject = "PlanO | Şifrenizi sıfırlayın"
+subject = "planO | Şifrenizi sıfırlayın"
 content_path = "./supabase/templates/recovery.html"
 
 [auth.email.template.email_change]
-subject = "PlanO | E-posta değişikliğini doğrulayın"
+subject = "planO | E-posta değişikliğini doğrulayın"
 content_path = "./supabase/templates/email_change.html"
 
 # Uncomment to customize email template

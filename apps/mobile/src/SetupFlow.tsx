@@ -1,3 +1,4 @@
+import {Wordmark} from './Wordmark';
 import { KeyboardScrollView } from "./KeyboardForm";
 import {loadSharedSchool,saveSharedSchool} from './sharedSchool';
 import {mergeSchoolDocument} from './school';
@@ -72,7 +73,7 @@ export function SetupFlow({familyId,owner,profiles,step,advance,store}:{familyId
    </>:<>
     <Image source={require('../assets/onboarding-success.png')} accessible={false} resizeMode="contain" style={{width:'100%',height:220}}/>
     <Text accessibilityRole="header" style={{fontSize:28,fontWeight:'800',color:'#25312D',textAlign:'center'}}>{en?"All set!":"Tebrikler!"}</Text>
-    <Text style={{fontSize:16,color:'#53645D',textAlign:'center'}}>{en?"PlanO is ready for your family.":"PlanO’yu başarıyla kurdunuz."}</Text>
+    <Text style={{fontSize:16,color:'#53645D',textAlign:'center'}}><Wordmark/>{en?" is ready for your family.":"’yu başarıyla kurdunuz."}</Text>
     {action(en?'Let’s begin':'Başlayalım',()=>void next(),true)}
    </>}
    {!!error&&<Text accessibilityRole="alert" style={{color:'#A12827'}}>{error}</Text>}

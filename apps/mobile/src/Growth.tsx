@@ -95,12 +95,14 @@ export function Growth({
   plans,
   onSelect,
   onOpenRadar,
+  onNotesChanged,
 }: {
   journal: Journal;
   demo: boolean;
   initial?: string | null;
   plans: Row[];
   onSelect?: (child: string) => void;
+  onNotesChanged?: () => void;
   onOpenRadar?: () => void;
 }) {
   const c = useColors(),
@@ -191,7 +193,7 @@ export function Growth({
   if (editing && domain)
     return (
       <View style={s.stack}>
-        <Text style={s.title}>Gözlem ekle</Text>
+        <Text style={s.title}>Yeni gözlem/soru ekle</Text>
         <Text style={s.body}>
           {profile.display_name} · {profile.grade_level?profile.grade_level+'. sınıf':'Sınıf belirtilmedi'}
         </Text>
@@ -206,7 +208,7 @@ export function Growth({
             />
           ))}
         </View>
-        <Text style={s.label}>Ne gözlemledin?</Text>
+        <Text style={s.label}>Ne gözlemledin veya ne sormak istersin?</Text>
         {!note &&
           areas[domain].examples.map((text) => <Chip key={text} label={text} tap={() => write(text)} />)}
         <KeyboardTextInput
@@ -240,7 +242,7 @@ export function Growth({
         )}
         {feedback}
         <Chip
-          label="Gözlemi kaydet"
+          label="Notu kaydet"
           active
           disabled={busy || !valid}
           tap={() =>
@@ -257,8 +259,9 @@ export function Growth({
                 return;
               }
               close();
+              onNotesChanged?.();
               await load();
-              say('Gözlem kaydedildi.');
+              say('Not kaydedildi.');
             })
           }
         />
@@ -291,7 +294,7 @@ export function Growth({
           ))}
         </View>
       )}
-      <Chip label="＋ Yeni gözlem" active disabled={busy} tap={() => open('academic')} />
+
       <View style={s.reportCard}>
         <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
           <Glyph name="stats-chart-outline" color={c.accent}/>
@@ -352,6 +355,7 @@ export function Growth({
                   tap={() =>
                     run(async () => {
                       const removed = await journal.remove(item.id);
+                      onNotesChanged?.();
                       ask('');
                       await load();
                       say(removed ? 'Gözlem silindi.' : 'Gözlem bulunamadı.');
@@ -376,6 +380,8 @@ export function Growth({
       {more && (
         <Chip label="Önceki notları yükle" disabled={busy} tap={() => run(() => load(entries.length))} />
       )}
+      <Text style={s.body}>Veli toplantısına hazırlanmak için buraya günlük gibi notlar yazabilirsin. Öğretmene sormak istediklerini de ekleyebilirsin.</Text>
+      <Chip label="Yeni gözlem/soru ekle" active disabled={busy} tap={() => open('academic')} />
     </View>
   );
 }

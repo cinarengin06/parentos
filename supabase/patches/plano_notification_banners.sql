@@ -25,7 +25,7 @@ begin
    delivery:=case when extract(hour from local_now)=18 then 'followup:' else 'due:' end||r.id||':'||target||':'||coalesce(r.details->>'time','');
    if exists(select 1 from private.push_delivery where token=d.token and delivery_key=delivery)then continue;end if;
    req:=net.http_post(url:='https://exp.host/--/api/v2/push/send',headers:='{"Content-Type":"application/json"}'::jsonb,
-    body:=jsonb_build_object('to',d.token,'title','PlanO · '||r.category||' · Bugün','body',left(concat_ws(' · ',r.sanitized_text,to_char(target,'DD.MM.YYYY'),nullif(r.details->>'time',''),nullif(r.details->>'amount','')),300),
+    body:=jsonb_build_object('to',d.token,'title','planO · '||r.category||' · Bugün','body',left(concat_ws(' · ',r.sanitized_text,to_char(target,'DD.MM.YYYY'),nullif(r.details->>'time',''),nullif(r.details->>'amount','')),300),
       'sound','default','channelId','plan-o-alerts-v3','priority','high','categoryId','PLANIMO_ITEM','data',jsonb_build_object('item',r.id,'day',target)));
    insert into private.push_delivery(token,delivery_key,request_id) values(d.token,delivery,req);
   end loop;
@@ -40,7 +40,7 @@ begin
    delivery:='evening:'||tomorrow;
    if body is not null and not exists(select 1 from private.push_delivery where token=d.token and delivery_key=delivery) then
     req:=net.http_post(url:='https://exp.host/--/api/v2/push/send',headers:='{"Content-Type":"application/json"}'::jsonb,
-      body:=jsonb_build_object('to',d.token,'title','PlanO · Yarın için hazırlık','body',left(body,400),
+      body:=jsonb_build_object('to',d.token,'title','planO · Yarın için hazırlık','body',left(body,400),
        'sound','default','channelId','plan-o-alerts-v3','priority','high','data',jsonb_build_object('day',tomorrow,'items',item_ids)));
     insert into private.push_delivery(token,delivery_key,request_id) values(d.token,delivery,req);
    end if;

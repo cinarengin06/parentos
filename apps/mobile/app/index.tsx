@@ -1,3 +1,4 @@
+import {Wordmark} from '../src/Wordmark';
 import { KeyboardScrollView, KeyboardTextInput } from "../src/KeyboardForm";
 import {DemoLogin} from '../src/Design';
 import {useLaunchReady} from '../src/Brand';
@@ -137,16 +138,16 @@ function Login() {
   if (!EMAIL_LOGIN_ENABLED) return (
     <KeyboardScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
       <Action quiet label="Geri" onPress={()=>{setMethod('');setSent('');setError('')}}/>
-      <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
+      <Text style={s.brand}><Wordmark/></Text>
       <Text style={s.title}>Giriş geçici olarak kapalı</Text>
-      <Text style={s.body}>E-posta ile giriş PlanO’da şimdilik kullanılamıyor.</Text>
+      <Text style={s.body}>E-posta ile giriş <Wordmark/>’da şimdilik kullanılamıyor.</Text>
       <Action quiet disabled={busy} label="Örnek kullanım senaryoları" onPress={() => setDemo(true)} />
     </KeyboardScrollView>
   );
   if (!method) return <Welcome email={()=>chooseMethod('email')} family={()=>chooseMethod('family')} demo={()=>setDemo(true)}/>;
   if(method==='family')return <KeyboardScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
     <Action quiet label="Geri" disabled={busy} onPress={()=>chooseMethod('')}/>
-    <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
+    <Text style={s.brand}><Wordmark/></Text>
     <Text style={s.title}>Aile kodu ile giriş</Text>
     <Text style={s.body}>Ailenizin paylaştığı 6 haneli kodu girin.</Text>
     <KeyboardTextInput accessibilityLabel="Aile kodu" keyboardType="number-pad" maxLength={6}
@@ -164,8 +165,8 @@ function Login() {
   return (
     <KeyboardScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
       <Action quiet label="Geri" disabled={busy} onPress={()=>chooseMethod('')}/>
-      <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
-      <Text style={s.title}>{sent ? 'E-postanı kontrol et' : 'PlanO’ya hoş geldin'}</Text>
+      <Text style={s.brand}><Wordmark/></Text>
+      <Text style={s.title}>{sent ? 'E-postanı kontrol et' : <><Wordmark/>’ya hoş geldin</>}</Text>
       <Action label="Aile kodun var mı? Aile koduyla giriş" disabled={busy} onPress={()=>chooseMethod('family')}/>
       <Text style={s.body}>
         {sent
@@ -309,14 +310,14 @@ function Household({ owner }: { owner: string }) {
     !memberships.find(m=>m.family_id===families[0]?.id)?.relationship
   ));
   if(!families&&!failed)return null;
-  if(!families&&failed)return <View style={s.content}><Text style={s.title}>PlanO</Text><Text style={s.body}>Aile bilgilerine ulaşılamadı.</Text><Action label="Tekrar dene" onPress={reload}/></View>;
+  if(!families&&failed)return <View style={s.content}><Text style={s.title}><Wordmark/></Text><Text style={s.body}>Aile bilgilerine ulaşılamadı.</Text><Action label="Tekrar dene" onPress={reload}/></View>;
   if (families?.length) {
     const f = families[0];
     const membership=memberships.find(m=>m.family_id===f.id);
 
     if(!membership?.relationship)return (
       <KeyboardScrollView contentContainerStyle={s.content}>
-        <Text style={s.brand}>Plan<Text style={{color:'#FF963C'}}>O</Text></Text>
+        <Text style={s.brand}><Wordmark/></Text>
         <Text style={s.title}>Ailedeki rolün nedir?</Text>
         <Text style={s.body}>Aile üyelerine gönderilen bildirimlerde seni doğru tanıtalım.</Text>
         {['Babayım','Anneyim','Çocuğum'].map(role=>

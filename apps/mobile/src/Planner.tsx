@@ -21,18 +21,19 @@ import {SchoolDays,importSchoolMaterial} from './SchoolPlan';
 import {emptyBook, schoolDay, type Book} from './school';
 import { Archive, loadBook, saveBook } from './Archive';
 import React, { useEffect, useState, useRef } from 'react';
-import { Keyboard, ScrollView, Alert, Image, View, Text, Pressable, AppState, Platform, RefreshControl, Share } from 'react-native';
+import { PanResponder, Keyboard, ScrollView, Alert, Image, View, Text, Pressable, AppState, Platform, RefreshControl, Share } from 'react-native';
 import { Btn, T, Box, State, Sheet, Line, Field, useColors, Segmented, glyphs } from './Design';
 import { Glyph } from './Glyph';
 import { Growth, sampleJournal, type Journal } from './Growth';
 import { Inbox } from './Inbox';
-import { Radar } from './Radar';
+import { Radar, RadarPreview } from './Radar';
 import { requireOptionalNativeModule } from 'expo';
 import { sharedText } from '../../../packages/contracts/incoming';
 const receiver = Platform.OS === 'web' ? null :
   requireOptionalNativeModule<{incoming?: () => Promise<string|null>}>('NoticeReader');
 import { MonthView } from './MonthView';
-import { syncUpcoming, watchCalendar, briefEnabled, syncBrief } from './reminders';
+import {meetingDays,nextThree,noteAlerts,weekStart} from '../../../packages/contracts/home';
+import { syncMeetingNotes, syncUpcoming, watchCalendar, briefEnabled, syncBrief } from './reminders';
 import { briefs } from '../../../packages/contracts/brief';
 import { cancelReminder, scheduleReminder, scheduled, clearReminders } from './reminders';
 import {
@@ -160,6 +161,19 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     [collapsedDate,collapseDate] = useState(''),
     [filter, status] = useState('Bekleyen'),
     [kind, category] = useState('');
+  const pageStart=weekStart(today,day);
+  const lastToday=useRef(today);
+  useEffect(()=>{
+    const previous=lastToday.current;
+    lastToday.current=today;
+    setDay(value=>value===previous?today:value);
+  },[today]);
+  const swipeWeek=React.useMemo(()=>PanResponder.create({
+    onMoveShouldSetPanResponderCapture:(_,g)=>Math.abs(g.dx)>12 && Math.abs(g.dx)>1.6*Math.abs(g.dy),
+    onPanResponderRelease:(_,g)=>{
+      if(Math.abs(g.dx)>35)setDay(value=>offset(value,g.dx<0?7:-7));
+    },
+  }),[]);
   const [sheet, dialog] = useState(''),
     [focus, detail] = useState<Row>(),
     [weekly, report] = useState(false);
@@ -219,8 +233,24 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     if(!loaded||!bookReady)return;
     void updateWidget(rows,today,book,profiles,demo).catch(()=>{});
   },[rows,today,book,bookReady,loaded,demo,profiles]);
-  const sections=['Seçili gün','Ders programı'];
-  const hidden=Array.from(new Set((book.hidden||[]).map(label=>label==='Fırsat radarı'?'Ders programı':label)));
+  const [notesVersion,refreshNotes]=useState(0);
+  useEffect(()=>{
+    if(demo||!journal||!loaded||Platform.OS==='web')return;
+    let live=true;
+    async function reconcile(){
+      const meetings=meetingDays(rows,bookReady?book.schools:{},childIds.split(',').filter(Boolean),today);
+      const relevant=new Set([...meetings.values()].flatMap(ids=>[...ids]));
+      const withNotes=new Set<string>();
+      await Promise.all([...relevant].map(async id=>{
+        if((await journal!.list(id,0)).length)withNotes.add(id);
+      }));
+      if(live)await syncMeetingNotes(noteAlerts(meetings,withNotes,Date.now()),()=>live);
+    }
+    void reconcile().catch(()=>{if(live)say('Veli toplantısı hatırlatması güncellenemedi.');});
+    return ()=>{live=false;};
+  },[demo,journal,loaded,bookReady,rows,book.schools,childIds,today,notesVersion]);
+  const sections=['Seçili gün','Ders programı','Fırsat radarı'];
+  const hidden=book.hidden||[];
   const enabled=(index:number)=>!hidden.includes(sections[index]);
   const currentAvatar=avatar(book,avatarId);
   const updateAvatar=(value:typeof currentAvatar)=>void persist({...book,avatars:{...book.avatars,[avatarId]:value}});
@@ -274,7 +304,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   useEffect(()=>{
     if(demo)return;
     const stopPush=watchPushRegistration();
-    const stopCalendar=watchCalendar((d,item)=>{calendar(d);void run(async()=>{await load();if(item){const available=await store.list();const target=available.find(r=>r.id===item);if(target)detail(target);}});});
+    const stopCalendar=watchCalendar((d,item)=>{calendar(d);void run(async()=>{await load();if(item){const available=await store.list();const target=available.find(r=>r.id===item);if(target)detail(target);}});},()=>go(3));
     return ()=>{stopPush();stopCalendar()};
   },[demo]);
   const near=rows.filter(r=>r.status==='confirmed'&&r.due_date&&r.due_date<=offset(today,1)&&(r.end_date||r.due_date)>=today);
@@ -346,7 +376,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     void run(load);
     const t = setInterval(() => tick(Date.now()), 60000);
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') tick(Date.now());
+      if (s === 'active') {tick(Date.now());refreshNotes(v=>v+1);}
     });
     return () => {
       clearInterval(t);
@@ -360,7 +390,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     overdue = (r: Row) => !!r.due_date && (r.end_date || r.due_date) < today;
   const week = familyWeek(scoped, today),
     plan = studyWeek(scoped, today, weekly ? week.next : today);
-  const upcoming = open.filter(r=>!!r.due_date&&(r.end_date||r.due_date)>=today&&r.due_date<=offset(today,7)&&!onDay(r,day));
+  const upcoming = nextThree(open,today,day);
   function confirmRemoval(description:string,remove:()=>Promise<void>){
     Alert.alert('Takvimden silinsin mi?',description,[
       {text:'Vazgeç',style:'cancel'},
@@ -601,7 +631,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <Line>
         <View style={{flex:1}}>
           <T kind="title">{familyName&&familyName.trim()!=='Ailem'?`Merhaba ${familyName.trim().replace(/\s+ailesi?$/i,'')} ailesi`:'Merhaba'}</T>
-          <T bold color={c.muted}>{tr(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</T>
+          <T bold color={c.muted}>{tr(today,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</T>
         </View>
         <View>
           {icon('notifications-outline',()=>dialog('Yaklaşan bildirimler'),'Bildirimler · '+near.length+' yaklaşan kayıt')}
@@ -611,23 +641,34 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
       <Weather/>
       <View style={{gap:10,marginTop:12}}>
         <Line>
-          <View style={{flex:1}}><T kind="section">Önümüzdeki 7 gün</T></View>
+          <View style={{flex:1}}><T kind="section">{pageStart===today?'Önümüzdeki 7 gün':tr(pageStart,{day:'numeric',month:'short'})+' – '+tr(offset(pageStart,6),{day:'numeric',month:'short'})}</T></View>
           {profiles.length===1?<T kind="small" bold>{profiles[0].display_name}</T>:studentButton}
         </Line>
-        {strip(today)}
+        <View {...swipeWeek.panHandlers}>
+          {strip(pageStart)}
+        </View>
+        <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+          {icon('chevron-back',()=>setDay(offset(day,-7)),'Önceki 7 gün')}
+          {day!==today&&<Btn compact label="Bugün" on={()=>setDay(today)}/>}
+          {icon('chevron-forward',()=>setDay(offset(day,7)),'Sonraki 7 gün')}
+        </View>
       </View>
-      {bookReady&&<MealCard book={book} students={students} date={day} today={today}/>}
       {enabled(0)&&<>
-        {heading(day===today?'Bugünün planı':'Seçili günün planı','Tümü ›',()=>{go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');})}
+        {heading(day===today?'Bugün neler var?':tr(day,{weekday:'long',day:'numeric',month:'long'}),'Tümü ›',()=>{go(1);view('Ajanda');setDay(day);category('');status('Bekleyen');})}
         {daily.length ? list(daily,undefined,'daily') : <T kind="small" color={c.muted}>{day===today?'Bugün için plan yok.':'Seçili gün için plan yok.'}</T>}
       </>}
       {heading('Yaklaşanlar','Tümü ›',()=>{go(1);view('Ajanda');setDay(today);category('');status('Bekleyen');})}
       {upcoming.length ? list(upcoming,undefined,'next') : <T kind="small" color={c.muted}>Önümüzdeki 7 günde başka plan yok.</T>}
+      {bookReady&&<MealCard book={book} students={students} date={day} today={today}/>}
       {enabled(1)&&<>
       {heading('Ders programı', 'Takvim ›', () => calendar(day))}
       {bookReady&&hasLessons
         ? <SchoolDays lessonDate={day} book={book} students={students} start={day} count={1} lessonsOnly/>
         : <T kind="small" color={c.muted}>{bookReady?'Bu gün için ders programı yok.':'Ders programı yükleniyor…'}</T>}
+      </>}
+      {enabled(2)&&<>
+        {heading('Fırsat radarı','Tümü ›',()=>dialog('Fırsat radarı'))}
+        <Box><RadarPreview today={today} grade={students.length===1?students[0].grade_level||undefined:undefined}/></Box>
       </>}
     </>
   );
@@ -826,7 +867,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
   );
   const growthView = source
     ? <Growth key={active || 'all'} journal={source} demo={demo} initial={active} plans={rows}
-        onSelect={select} onOpenRadar={()=>dialog('Fırsat radarı')} />
+        onNotesChanged={()=>refreshNotes(v=>v+1)} onSelect={select} onOpenRadar={()=>dialog('Fırsat radarı')} />
     : <State text="Gözlem günlüğü açılamadı." error />;
   const familySettingsView = (
     <>
@@ -1089,7 +1130,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
             {near.map(r=><MenuRow key={r.id} icon={glyphs[r.category]||'calendar-outline'} title={r.sanitized_text}
               value={r.due_date===today?'Bugün':r.due_date===offset(today,1)?'Yarın':'Devam ediyor'} on={()=>calendar(r.due_date!)}/>)}
             {!demo&&Platform.OS!=='web'&&<Btn label="Bildirimlere izin ver" on={()=>run(async()=>{
-              try{if(await enablePush()){await syncUpcoming(rows);say('Sunucu bildirimleri açıldı.');}else if(await syncUpcoming(rows,true)){say('Yerel hatırlatmalar açıldı.');}else{say('Bildirim izni gerekiyor. iPhone ayarlarından açabilirsin.');}}catch(e){say(e instanceof Error?e.message:'Bildirimler açılamadı.');return;}
+              try{if(await enablePush()){await syncUpcoming(rows);refreshNotes(v=>v+1);say('Sunucu bildirimleri açıldı.');}else if(await syncUpcoming(rows,true)){refreshNotes(v=>v+1);say('Yerel hatırlatmalar açıldı.');}else{say('Bildirim izni gerekiyor. iPhone ayarlarından açabilirsin.');}}catch(e){say(e instanceof Error?e.message:'Bildirimler açılamadı.');return;}
 
             })}/>}
             <Btn compact label="Hatırlatma ayarları" on={()=>dialog('Hatırlatmalar')}/>
@@ -1105,13 +1146,13 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               say('Aile kodu kopyalandı.');
             })}/>
             <Btn label="Paylaş" on={()=>run(async()=>{
-              await Share.share({message:'PlanO aile katılım kodunuz: '+inviteCode+'. Kod tek kullanımlıktır ve 10 dakika geçerlidir.'});
+              await Share.share({message:'planO aile katılım kodunuz: '+inviteCode+'. Kod tek kullanımlıktır ve 10 dakika geçerlidir.'});
             })}/></>}
           </>:sheet==='Görünüm'?<>
             {(['Sistem','Açık','Koyu'] as const).map(m=><Btn key={m} label={m} selected={mode===m} on={()=>setMode(m)}/>)}
             <PalettePicker/>
           </>:sheet==='Ana sayfam'?<>
-            <T kind="small">Bugünün planı her zaman görünür. Diğer bölümleri seç.</T>
+            <T kind="small">Ana sayfada görmek istediğin bölümleri seç.</T>
             {sections.map((label,i)=><Btn key={label} selected={enabled(i)} label={label}
               icon={enabled(i)?'checkmark-circle':'ellipse-outline'}
               on={()=>void persist({...book,hidden:enabled(i)?[...hidden,label]:hidden.filter(v=>v!==label)})}/>)}
@@ -1124,7 +1165,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               {tint===currentAvatar.tint&&<Glyph name="checkmark" color={c.onAccent}/>}
             </Pressable>)}</Line>
           </> : sheet === 'Fırsat radarı' ? (
-            <><Btn label="Katıldığımız yarışmalar" icon="trophy-outline" on={()=>dialog('Yarışmalar')}/><Radar today={today} grade={profiles.find(p=>p.id===active)?.grade_level}
+            <><Btn label="Katıldığımız yarışmalar" icon="trophy-outline" on={()=>dialog('Yarışmalar')}/><Radar today={today} grade={students.length===1?students[0].grade_level||undefined:undefined}
               add={(title,date)=>{go(1);create(true);edit([{title,date:date||today,category:'Hatırlatma',child_id:active}]);}}/></>
           ) : sheet === 'Öğrenci seç' ? (
             <>
