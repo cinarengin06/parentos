@@ -189,7 +189,7 @@ export function Competitions({familyId,profiles,initial,demo,addToCalendar}:{fam
     if(selected.length>24)throw Error('Bir defada en fazla 24 kayıt seç.');
     const saved=await persist();if(!saved)return;
     await addToCalendar(selected.map(i=>({
-      title:(t.title+' · '+i.title).slice(0,180),date:asISO(i.date),child_id:t.child,category:i.kind==='Hazırlık'?'Malzeme':i.kind==='Yarışma'?'Etkinlik':'Hatırlatma',
+      title:(t.title+' · '+i.title).slice(0,180),date:asISO(i.date),child_id:t.child,category:i.kind==='Hazırlık'?'Malzeme':i.kind==='Yarışma'?'Etkinlik':i.kind==='Başvuru'?'Hatırlatma':'Genel bilgilendirme',
       description:[t.team,t.season,t.event,i.evidence].filter(Boolean).join(' · ').slice(0,480),sourceKey:'competition:'+current.id+':'+i.id,
     })));
     const ids=new Set(selected.map(i=>i.id));

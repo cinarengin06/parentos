@@ -1,3 +1,4 @@
+import {isTask} from '../../../packages/contracts/tasks';
 import * as N from 'expo-notifications';
 import Constants from 'expo-constants';
 import {AppState,Platform} from 'react-native';
@@ -62,9 +63,11 @@ export async function disablePush(){
 }
 export function pushRegistered(){return Constants.expoConfig?.extra?.remotePushEnabled===true&&Platform.OS!=='web'&&!!SecureStore.getItem(tokenKey)}
 export async function categories(){
+ const snooze={identifier:'SNOOZE',buttonTitle:'1 saat ertele',options:{opensAppToForeground:true}};
+ await N.setNotificationCategoryAsync('PLANO_EVENT',[snooze]);
  await N.setNotificationCategoryAsync('PLANIMO_ITEM',[
   {identifier:'DONE',buttonTitle:'Tamamla',options:{opensAppToForeground:true}},
-  {identifier:'SNOOZE',buttonTitle:'1 saat ertele',options:{opensAppToForeground:true}},
+  snooze,
  ]);
 }
 export async function notificationAction(response:N.NotificationResponse){
@@ -72,9 +75,10 @@ export async function notificationAction(response:N.NotificationResponse){
  if(typeof data.item!=='string')return;
  const {data:session}=await supabase.auth.getSession();
  if(!session.session)throw Error('İşlem için giriş yap.');
- const {data:row,error}=await supabase.from('inbox_items').select('id,status,due_date,sanitized_text').eq('id',data.item).single();
+ const {data:row,error}=await supabase.from('inbox_items').select('id,status,due_date,sanitized_text,category').eq('id',data.item).single();
  if(error||!row||row.status!=='confirmed')return;
  if(response.actionIdentifier==='DONE'){
+   if(!isTask(row.category))return;
    const result=await supabase.rpc('set_plan_state',{p_item:row.id,p_state:'completed'});if(result.error)throw result.error;
    await N.cancelScheduledNotificationAsync('planimo-snooze-'+row.id);
  }else if(response.actionIdentifier==='SNOOZE'){
@@ -84,7 +88,7 @@ export async function notificationAction(response:N.NotificationResponse){
    else if(tr.getUTCHours()<8){tr.setUTCHours(8,0,0,0);at=new Date(tr.getTime()-10800000);}
    await N.cancelScheduledNotificationAsync('planimo-snooze-'+row.id);
    await N.scheduleNotificationAsync({identifier:'planimo-snooze-'+row.id,
-     content:{title:'planO · Hatırlatma',body:row.sanitized_text,categoryIdentifier:'PLANIMO_ITEM',sound:'default',data:{item:row.id,day:row.due_date}},
+     content:{title:'planO · Hatırlatma',body:row.sanitized_text,categoryIdentifier:isTask(row.category)?'PLANIMO_ITEM':'PLANO_EVENT',sound:'default',data:{item:row.id,day:row.due_date}},
      trigger:{type:N.SchedulableTriggerInputTypes.DATE,date:at,channelId:notificationChannel}});
  }
 }

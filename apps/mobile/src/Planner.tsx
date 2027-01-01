@@ -1,3 +1,4 @@
+import {isTask,canToggle} from '../../../packages/contracts/tasks';
 import * as Clipboard from 'expo-clipboard';
 import { KeyboardScrollView } from "./KeyboardForm";
 import {loadSharedSchool,saveSharedSchool} from './sharedSchool';
@@ -412,7 +413,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     });
   }
   function toggle(r: Row) {
-    if(lock.current)return;
+    if(lock.current||!canToggle(r))return;
     detail(undefined);
     void run(async () => {
       const done=r.status==='completed';
@@ -563,7 +564,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   </T>
                 </View>
               </Pressable>
-              {icon(
+              {canToggle(r)&&icon(
                 r.status === 'completed' ? 'checkbox' : 'square-outline',
                 () => toggle(r),
                 (r.status === 'completed' ? 'Geri al · ' : 'Tamamla · ') + r.sanitized_text,
@@ -1308,7 +1309,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   detail(undefined);
                   say('Hatırlatma kaldırıldı.');
                 })}/>
-              {!!members.length && store.assign && (
+              {isTask(focus.category) && !!members.length && store.assign && (
                 <>
                   <T bold>Sorumlu</T>
                   <Line wrap>
@@ -1331,11 +1332,11 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
               )}
             </>
           )}
-          <Btn
+          {canToggle(focus)&&<Btn
             primary
             label={focus.status === 'completed' ? 'Geri al' : 'Tamamla'}
             on={() => toggle(focus)}
-          />
+          />}
           <Btn label="Takvimden sil" icon="trash-outline" iconColor={c.danger} on={()=>confirmRemoval(focus.sanitized_text,async()=>{
             await store.change(focus.id,'dismissed');
             detail(undefined);

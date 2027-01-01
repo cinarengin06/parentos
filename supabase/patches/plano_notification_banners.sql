@@ -26,7 +26,7 @@ begin
    if exists(select 1 from private.push_delivery where token=d.token and delivery_key=delivery)then continue;end if;
    req:=net.http_post(url:='https://exp.host/--/api/v2/push/send',headers:='{"Content-Type":"application/json"}'::jsonb,
     body:=jsonb_build_object('to',d.token,'title','planO · '||r.category||' · Bugün','body',left(concat_ws(' · ',r.sanitized_text,to_char(target,'DD.MM.YYYY'),nullif(r.details->>'time',''),nullif(r.details->>'amount','')),300),
-      'sound','default','channelId','plan-o-alerts-v3','priority','high','categoryId','PLANIMO_ITEM','data',jsonb_build_object('item',r.id,'day',target)));
+      'sound','default','channelId','plan-o-alerts-v3','priority','high','categoryId',case when private.plan_is_task(r.category) then 'PLANIMO_ITEM' else 'PLANO_EVENT' end,'data',jsonb_build_object('item',r.id,'day',target)));
    insert into private.push_delivery(token,delivery_key,request_id) values(d.token,delivery,req);
   end loop;
   if extract(hour from local_now)=19 then
