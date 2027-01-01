@@ -444,11 +444,11 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
         {file.current && error && <Btn label="Yeniden dene" on={() => start()} />}
         {profiles.length>1&&<><T kind="section">Kim için?</T>{students(student,pick)}</>}
         {(writing||!!input)&&<Field
-          label={isSchool?(contentType==='Ders programı'?'Ders programını yaz':'Akademik takvim metnini yaz'):'Duyuru metni'}
+          label={isSchool?(contentType==='Ders programı'?'Ders programını yaz':'Akademik takvim metnini yaz'):'Okuldan gelen metni yapıştırın veya yazın.'}
           multiline
           editable={!busy}
           value={input}
-          placeholder="Okuldan gelen mesajı buraya yapıştır…"
+          placeholder={isSchool?'Program metni':'Duyuru metni'}
           onChangeText={(t) => {
             file.current?.release?.();
             file.current = null;
@@ -457,7 +457,7 @@ export function Inbox({ saveSchoolRows,initialType,onApproved,onboarding=false,a
         />}
         {writing&&!isSchool&&<CalendarField label="Duyuru tarihi (metinde tarih yoksa)" value={manualDate} onChangeText={setManualDate} editable={!busy}/>}
         {(writing||!!input)&&<Btn
-          label={isSchool?'Takvime eklenecekleri gör':'Duyuruyu analiz et'}
+          label={isSchool?'Takvime eklenecekleri gör':'Kaydet'}
           primary={!canReadNotice() || !!input}
           disabled={busy || !input.trim()}
           on={() => start()}
