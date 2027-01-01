@@ -28,15 +28,15 @@ grant execute on function public.set_plan_time(uuid,text) to authenticated;
 -- Automatic reminders concern only exams and meetings, including imported school events.
 -- The date is Istanbul-local. An unspecified midnight means 07:00 the previous day.
 create or replace function private.plan_reminder_targets(p_day date)
-returns table(family_id uuid,child_id uuid,item_id uuid,title text,kind text,day date,clock text,delivery_key text,remind_at timestamptz)
+returns table(family_id uuid,child_id uuid,item_id uuid,title text,kind text,event_date date,clock text,delivery_key text,remind_at timestamptz)
 language sql stable set search_path='' as $$
  with inbox as (
-   select i.family_id,i.child_id,i.id item_id,i.sanitized_text title,i.category kind,i.due_date day,
+   select i.family_id,i.child_id,i.id item_id,i.sanitized_text title,i.category kind,i.due_date as event_date,
     case when coalesce(i.details->>'time','') ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then i.details->>'time' else '00:00' end clock
    from public.inbox_items i
    where i.status='confirmed' and i.category in ('Sınav','Toplantı') and i.due_date=p_day
  ), school as (
-   select distinct s.family_id,s.child_id,null::uuid item_id,btrim(e->>'title') title,e->>'kind' kind,p_day day,'00:00'::text clock
+   select distinct s.family_id,s.child_id,null::uuid item_id,btrim(e->>'title') title,e->>'kind' kind,p_day as event_date,'00:00'::text clock
    from public.family_school_plans s
    cross join lateral jsonb_array_elements(case when jsonb_typeof(s.plan->'events')='array' then s.plan->'events' else '[]'::jsonb end) e
    where e->>'kind' in ('Sınav','Toplantı') and e->>'from'=p_day::text
@@ -44,9 +44,9 @@ language sql stable set search_path='' as $$
     and not exists(select 1 from inbox i where i.family_id=s.family_id and (i.child_id=s.child_id or i.child_id is null)
       and i.kind=e->>'kind' and lower(btrim(i.title))=lower(btrim(e->>'title')))
  ), candidates as (select * from inbox union all select * from school)
- select c.family_id,c.child_id,c.item_id,c.title,c.kind,c.day,c.clock,
-  'event-24h:'||coalesce(c.item_id::text,c.child_id::text||':'||md5(c.kind||':'||lower(c.title)))||':'||c.day::text,
-  ((c.day-1)+(case when c.clock='00:00' then '07:00' else c.clock end)::time) at time zone 'Europe/Istanbul'
+ select c.family_id,c.child_id,c.item_id,c.title,c.kind,c.event_date,c.clock,
+  'event-24h:'||coalesce(c.item_id::text,c.child_id::text||':'||md5(c.kind||':'||lower(c.title)))||':'||c.event_date::text,
+  ((c.event_date-1)+(case when c.clock='00:00' then '07:00' else c.clock end)::time) at time zone 'Europe/Istanbul'
  from candidates c
 $$;
 revoke all on function private.plan_reminder_targets(date) from public,anon,authenticated;
@@ -75,7 +75,7 @@ begin
     body:=jsonb_build_object('to',r.token,'title',case r.kind when 'Sınav' then 'planO · Yarın sınav var' else 'planO · Yarın toplantı var' end,
      'body',left(r.title,180)||case when r.clock='00:00' then '' else ' · '||r.clock end,
      'sound','default','priority','high','channelId','plan-o-alerts-v3',
-     'data',jsonb_build_object('item',r.item_id,'day',r.day)));
+     'data',jsonb_build_object('item',r.item_id,'day',r.event_date)));
    update private.push_delivery set request_id=req where token=r.token and delivery_key=r.delivery_key;
   exception when others then
    raise warning 'Timed event notification deferred: %',sqlstate;
