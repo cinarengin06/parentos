@@ -221,7 +221,7 @@ export function SchoolDays({book,students,start,count,agenda=false,lessonDate=st
       <T bold>{weekdays[(new Date(date).getUTCDay()+6)%7]} · {dayLabel(date)}</T>
       {!lessonsOnly&&!!h&&<T color={c.danger} bold>{h}</T>}
       {items.map(({p,events,lessons})=><React.Fragment key={p.id}>
-        {!lessonsOnly&&events.filter(e=>!agenda||date===start||e.from===date).map((e,j)=><T key={j} color={e.kind==='Tatil'?c.danger:c.ink}>{p.display_name} · {e.kind} · {e.title}{agenda&&e.to>date?' · '+dayLabel(e.to)+' sonuna kadar':''}</T>)}
+        {!lessonsOnly&&events.filter(e=>!agenda||date===start||e.from===date).map((e,j)=><T key={j} color={e.kind==='Tatil'?c.danger:c.ink}>{students.length>1?p.display_name+' · ':''}{e.kind} · {e.title}{agenda&&e.to>date?' · '+dayLabel(e.to)+' sonuna kadar':''}</T>)}
         {!agenda&&date===lessonDate&&lessons.length>0&&<><T bold>{p.display_name} · Ders programı · Her hafta</T>
           {lessons.map(l=><T key={l.time} kind="small">{l.time}   {l.title}</T>)}</>}
       </React.Fragment>)}

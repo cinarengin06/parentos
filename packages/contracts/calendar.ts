@@ -1,3 +1,5 @@
+import {isOverdueTask} from './tasks.ts';
+
 export const dayLabel=(iso:string)=>iso.split('-').reverse().join('.');
 export function offset(day:string,n:number){
   return new Date(Date.parse(day+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
@@ -36,7 +38,7 @@ export function reminderAt(date:string,now:number){
   return [offset(date,-1)+'T20:00:00+03:00',date+'T07:00:00+03:00'].map(Date.parse).find(t=>t>now);
 }
 
-type PlanRow={status:string;due_date:string|null;category:string;sanitized_text:string};
+type PlanRow={status:string;due_date:string|null;end_date?:string|null;category:string;sanitized_text:string};
 export type WindowName='Bugün'|'7 gün'|'Takvim';
 export function inWindow(date:string|null,today:string,view:WindowName,picked:string){
   if(view==='Takvim') return !picked||picked===date;
@@ -107,7 +109,7 @@ export function familyWeek<T extends PlanRow>(rows:T[],today:string){
  }).filter(d=>d.items.length);
  return {monday,next,end,days,total:current.length,
    finished:current.filter(r=>r.status==='completed').length,
-   overdue:open.filter(r=>r.due_date&&r.due_date<today).length,
+   overdue:open.filter(r=>isOverdueTask(r,today)).length,
    undated:open.filter(r=>!r.due_date).length,
    upcoming:upcoming.length,exams:upcoming.filter(r=>r.category==='Sınav').length};
 }

@@ -1,5 +1,5 @@
 import {usePortraits} from './portraits';
-import {isTask,canToggle} from '../../../packages/contracts/tasks';
+import {isTask,canToggle,isOverdueTask,isPastEvent} from '../../../packages/contracts/tasks';
 import * as Clipboard from 'expo-clipboard';
 import { KeyboardScrollView } from "./KeyboardForm";
 import {loadSharedSchool,saveSharedSchool} from './sharedSchool';
@@ -400,7 +400,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     .filter((r) => !active || r.child_id === active)
     .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'));
   const open = scoped.filter((r) => r.status === 'confirmed'),
-    overdue = (r: Row) => !!r.due_date && (r.end_date || r.due_date) < today;
+    overdue = (r: Row) => isOverdueTask(r,today);
   const week = familyWeek(scoped, today),
     plan = studyWeek(scoped, today, weekly ? week.next : today);
   const upcoming = upcomingWeek(open,today);
@@ -547,6 +547,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   alignItems: 'center',
                   gap: 10,
                   minHeight: tab===0?48:58,
+                   opacity: isPastEvent(r,today)?0.68:1,
                 }}
               >
                 <View style={{ backgroundColor: panel==="next"?c.sand:warm ? c.lemon : i%2?c.lemon:c.sand, borderRadius: tab===0?10:13, padding: tab===0?6:9 }}>
@@ -557,15 +558,15 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <T bold={tab!==0&&!examDate}>{r.child_id&&!active?symbols[avatar(book,r.child_id).symbol]+' ':''}{title}</T>
+                  <T bold={tab!==0&&!examDate&&!isPastEvent(r,today)}>{r.child_id&&!active&&profiles.length>1?symbols[avatar(book,r.child_id).symbol]+' ':''}{title}</T>
                   {!!examDate&&<T kind="small" color={c.muted}>{examDate}</T>}
                   <T kind="small" color={overdue(r) && r.status === 'confirmed' ? c.danger : c.muted}>
                     {[
-                      overdue(r) && r.status === 'confirmed' ? 'Gecikti' : null,
+                      overdue(r) && r.status === 'confirmed' ? 'Tamamlanmadı' : null,
                       panel==='daily'?null:dates(r),
                       r.details?.time,
                       r.category,
-                      !active && name(r.child_id),
+                      !active && profiles.length>1 && name(r.child_id),
                       r.details?.amount,
                       members.find((m) => m.id === r.assignee)?.label,
                     ]
@@ -679,7 +680,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     (r) =>
       (!kind || kind === r.category) &&
       (filter === 'Tamamlanan' ? r.status === 'completed' : r.status === 'confirmed') &&
-      (filter === 'Geciken'
+      (filter === 'Tamamlanmadı'
         ? overdue(r)
         : filter === 'Tarihsiz'
           ? !r.due_date
@@ -703,8 +704,8 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
     const school=schoolDay(book,students,date);
     const events=showSchool?school.items.flatMap(({p,events})=>events
       .filter(e=>!compact||(!(e.from<=day&&day<=e.to)&&(date===start||date===e.from)))
-      .map(e=>({title:e.title,kind:e.kind,student:p.display_name,id:p.id,index:book.schools[p.id].events.indexOf(e)}))):[];
-    if(showSchool&&school.h)events.unshift({title:school.h,kind:'Tatil',student:'',id:'',index:-1});
+      .map(e=>({title:e.title,kind:e.kind,student:p.display_name,id:p.id,index:book.schools[p.id].events.indexOf(e),end:e.to}))):[];
+    if(showSchool&&school.h)events.unshift({title:school.h,kind:'Tatil',student:'',id:'',index:-1,end:date});
     if(!records.length&&!events.length)return null;
     function row(title:string,type:string,subtitle:string,record?:Row){
       const color=eventColor(type);
@@ -728,12 +729,12 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           {text:'Etkinliği sil',style:'destructive',onPress:()=>removeSchool(e.id,'events',e.index)},
           {text:'Kapat',style:'cancel'},
         ]):calendar(date)}
-        style={{paddingVertical:9,borderBottomWidth:0.5,borderColor:c.border}}>
+        style={{paddingVertical:9,borderBottomWidth:0.5,borderColor:c.border,opacity:e.end<today?0.68:1}}>
         {row(e.title,e.kind,students.length>1?e.student:'')}
       </Pressable>)}
       {records.map(r=><Pressable key={r.id} accessibilityRole="button" onPress={()=>detail(r)}
-        style={{paddingVertical:9,borderBottomWidth:0.5,borderColor:c.border}}>
-        {row(r.sanitized_text,r.category,[compact&&r.details?.time,students.length>1&&name(r.child_id),r.details?.amount,overdue(r)&&r.status==='confirmed'&&'Gecikti'].filter(Boolean).join(' · '),r)}
+        style={{paddingVertical:9,borderBottomWidth:0.5,borderColor:c.border,opacity:isPastEvent(r,today)?0.68:1}}>
+        {row(r.sanitized_text,r.category,[compact&&r.details?.time,students.length>1&&name(r.child_id),r.details?.amount,overdue(r)&&r.status==='confirmed'&&'Tamamlanmadı'].filter(Boolean).join(' · '),r)}
       </Pressable>)}
     </View>;
   }
@@ -755,7 +756,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
           {week.total} kaydın {week.finished} tanesi tamamlandı.
         </T>
         <T color={c.inverse}>
-          {week.overdue} geciken · {week.undated} tarihsiz
+          {week.overdue} tamamlanmadı · {week.undated} tarihsiz
         </T>
       </Box>
       <T kind="section">Gelecek hafta</T>
@@ -1212,7 +1213,7 @@ export function Planner({ familyId, owner, store, demo = false, journal, exit, f
             <>
               <T bold>Durum</T>
               <Line wrap>
-                {['Bekleyen', 'Yaklaşan', 'Geciken', 'Tamamlanan', 'Tarihsiz'].map((k) => (
+                {['Bekleyen', 'Yaklaşan', 'Tamamlanmadı', 'Tamamlanan', 'Tarihsiz'].map((k) => (
                   <Btn
                     key={k}
                     label={k}

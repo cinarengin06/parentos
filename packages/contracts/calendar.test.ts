@@ -54,12 +54,25 @@ test('same subject with two deadlines has distinct study steps',()=>{
 });
 
 import {familyWeek} from './calendar.ts';
+import {isPastEvent,isOverdueTask} from './tasks.ts';
 test('weekly review counts by due week, keeps undated and overdue separate',()=>{
- const r=familyWeek([task(-3),task(-2),{...task(4),status:'completed'},task(5),task(11,'İzin'),
+ const r=familyWeek([task(-3,'Ödev'),task(-2,'Ödeme'),task(-4,'Sınav'),{...task(4),status:'completed'},task(5),task(11,'İzin'),
   task(12),{...task(7),status:'completed'},{...task(2),due_date:null}],today);
  assert.deepEqual([r.monday,r.next,r.end],['2026-12-28','2027-01-04','2027-01-10']);
  assert.deepEqual([r.total,r.finished,r.overdue,r.undated,r.upcoming,r.exams],[2,1,2,1,2,1]);
  assert.deepEqual(r.days.map(d=>d.date),[r.next,r.end]);
+});
+test('past events are not overdue tasks',()=>{
+ const pastExam=task(-1,'Sınav'),pastMeeting=task(-1,'Toplantı'),pastTask=task(-1,'Ödev');
+ assert.equal(isPastEvent(pastExam,today),true);
+ assert.equal(isPastEvent(pastMeeting,today),true);
+ assert.equal(isOverdueTask(pastExam,today),false);
+ assert.equal(isOverdueTask(pastTask,today),true);
+ assert.equal(isPastEvent(pastTask,today),false);
+ assert.equal(isPastEvent(task(0),today),false);
+ assert.equal(isPastEvent({...pastExam,end_date:today},today),false);
+ assert.equal(isOverdueTask({...pastTask,end_date:today},today),false);
+ assert.equal(isPastEvent({...pastExam,due_date:null},today),false);
 });
 test('Monday exam can start preparation on Sunday and never before today',()=>{
  const sunday=offset(today,4);
