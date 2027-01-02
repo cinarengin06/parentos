@@ -101,6 +101,8 @@ function Login() {
   const [email, setEmail] = useState(''),
     [code, setCode] = useState(''),
     [sent, setSent] = useState('');
+  const [reviewPassword,setReviewPassword]=useState('');
+  const reviewLogin=!sent&&email.trim().toLowerCase()==='lunaacademy2026+plano-review@gmail.com';
   const [seconds, tick] = useState(0);
   const { busy, run, setError, feedback } = useRequest();
   useEffect(() => {
@@ -109,9 +111,14 @@ function Login() {
     return () => clearTimeout(timer);
   }, [seconds]);
   const send = () => {
-    if (!legalAccepted) return;
+    if (!legalAccepted || (reviewLogin && !reviewPassword)) return;
     void run(async () => {
       const address = email.trim();
+      if(reviewLogin){
+        const {data,error}=await supabase.auth.signInWithPassword({email:address.toLowerCase(),password:reviewPassword});
+        if(error||!data.session)throw Error('SIGN_IN_FAILED');
+        return;
+      }
       const { error } = await supabase.auth.signInWithOtp({
         email: address,
         options: { emailRedirectTo: 'parentos://auth/confirm' },
@@ -120,7 +127,7 @@ function Login() {
       setSent(address);
       setCode('');
       tick(60);
-    }, 'E-posta gönderilemedi. Adresi ve bağlantını kontrol edip biraz sonra tekrar dene.');
+    }, reviewLogin?'Giriş yapılamadı. E-posta ve parolayı kontrol edin.':'E-posta gönderilemedi. Adresi ve bağlantını kontrol edip biraz sonra tekrar dene.');
   };
   const verify = () => {
     if (!legalAccepted) return;
@@ -134,6 +141,7 @@ function Login() {
     setSent('');
     setCode('');
     setFamilyCode('');
+    setReviewPassword('');
     setError('');
   }
   const legalConsent = (
@@ -248,11 +256,17 @@ function Login() {
             style={s.input}
             editable={!busy}
             value={email}
-            onChangeText={setEmail}
+            onChangeText={v=>{setEmail(v);setReviewPassword('')}}
           />
+          {reviewLogin&&<>
+            <Text style={s.label}>Parola</Text>
+            <KeyboardTextInput accessibilityLabel="Parola" style={s.input} editable={!busy}
+              value={reviewPassword} onChangeText={setReviewPassword} secureTextEntry
+              autoCapitalize="none" autoCorrect={false} textContentType="password" autoComplete="current-password"/>
+          </>}
           {legalConsent}
           {feedback}
-          <Action label="Kod gönder" onPress={send} disabled={busy || !legalAccepted || !validEmail(email)} />
+          <Action label={reviewLogin?"Giriş yap":"Kod gönder"} onPress={send} disabled={busy || !legalAccepted || !validEmail(email) || (reviewLogin&&!reviewPassword)} />
         </>
       )}
       <Action quiet label="Gizlilik politikası" onPress={()=>void Linking.openURL('https://ntorkbwhqizxmptdknib.supabase.co/functions/v1/public-info/privacy/').catch(()=>setError('Gizlilik sayfası açılamadı. lunaacademy2026@gmail.com adresinden ulaşabilirsin.'))}/>
