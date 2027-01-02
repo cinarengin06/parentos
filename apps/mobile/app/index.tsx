@@ -1,3 +1,4 @@
+import {TermsModal} from '../src/Legal';
 import {Wordmark} from '../src/Wordmark';
 import { KeyboardScrollView, KeyboardTextInput } from "../src/KeyboardForm";
 import {DemoLogin} from '../src/Design';
@@ -94,6 +95,8 @@ function Login() {
   const [demo, setDemo] = useState(false);
   const [method,setMethod]=useState<''|'email'|'family'>('');
   const [familyCode,setFamilyCode]=useState('');
+  const [legalAccepted,setLegalAccepted]=useState(false);
+  const [termsOpen,setTermsOpen]=useState(false);
   const [store,resetStore] = useState(demoStore);
   const [email, setEmail] = useState(''),
     [code, setCode] = useState(''),
@@ -105,8 +108,9 @@ function Login() {
     const timer = setTimeout(() => tick(seconds - 1), 1000);
     return () => clearTimeout(timer);
   }, [seconds]);
-  const send = () =>
-    run(async () => {
+  const send = () => {
+    if (!legalAccepted) return;
+    void run(async () => {
       const address = email.trim();
       const { error } = await supabase.auth.signInWithOtp({
         email: address,
@@ -117,11 +121,14 @@ function Login() {
       setCode('');
       tick(60);
     }, 'E-posta gönderilemedi. Adresi ve bağlantını kontrol edip biraz sonra tekrar dene.');
-  const verify = () =>
-    run(async () => {
+  };
+  const verify = () => {
+    if (!legalAccepted) return;
+    void run(async () => {
       const { error, data } = await supabase.auth.verifyOtp({ email: sent, token: code, type: 'email' });
       if (error || !data.session) throw error;
     }, 'Kod doğrulanamadı. Bağlantını kontrol et ve en son gelen kodu kullan.');
+  };
   function chooseMethod(next: 'email' | 'family' | '') {
     setMethod(next);
     setSent('');
@@ -129,6 +136,26 @@ function Login() {
     setFamilyCode('');
     setError('');
   }
+  const legalConsent = (
+    <>
+      <View style={{flexDirection:'row',alignItems:'center',gap:5}}>
+        <Pressable accessibilityRole="checkbox"
+          accessibilityLabel="Kullanım Koşullarını kabul ediyorum, Gizlilik Politikasını okudum"
+          accessibilityState={{checked:legalAccepted,disabled:busy}}
+          disabled={busy} onPress={()=>setLegalAccepted(v=>!v)}
+          style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}>
+          <View style={{width:20,height:20,borderWidth:1.5,borderColor:c.accent,borderRadius:5,
+            backgroundColor:legalAccepted?c.accent:'transparent',alignItems:'center',justifyContent:'center'}}>
+            {legalAccepted&&<Text style={{color:c.onAccent,fontSize:15,fontWeight:'600'}}>✓</Text>}
+          </View>
+        </Pressable>
+        <Text style={[s.body,{flex:1,fontSize:13,lineHeight:20}]}>
+          <Text accessibilityRole="link" style={{color:c.ink,textDecorationLine:'underline'}} onPress={()=>setTermsOpen(true)}>Kullanım Koşulları</Text>’nı kabul ediyorum, <Text accessibilityRole="link" style={{color:c.ink,textDecorationLine:'underline'}} onPress={()=>void Linking.openURL('https://ntorkbwhqizxmptdknib.supabase.co/functions/v1/public-info/privacy/').catch(()=>setError('Gizlilik sayfası açılamadı.'))}>Gizlilik Politikası</Text>’nı okudum.
+        </Text>
+      </View>
+      <TermsModal open={termsOpen} close={()=>setTermsOpen(false)}/>
+    </>
+  );
   function startLogin(){
     chooseMethod('');
     setDemo(false);
@@ -153,13 +180,14 @@ function Login() {
     <KeyboardTextInput accessibilityLabel="Aile kodu" keyboardType="number-pad" maxLength={6}
       placeholder="000000" placeholderTextColor={c.muted} autoComplete="off"
       value={familyCode} onChangeText={v=>setFamilyCode(v.replace(/\D/g,'').slice(0,6))} editable={!busy} style={s.input}/>
+    {legalConsent}
     {feedback}
-    <Action label="Aileye katıl" disabled={busy||familyCode.length!==6} onPress={()=>run(async()=>{
+    <Action label="Aileye katıl" disabled={busy||!legalAccepted||familyCode.length!==6} onPress={()=>{if(!legalAccepted)return;void run(async()=>{
       const {data,error}=await supabase.functions.invoke('family-login',{body:{pin:familyCode}});
       if(error||!data?.access_token||!data?.refresh_token)throw error||Error('INVALID_CODE');
       const session=await supabase.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
       if(session.error)throw session.error;
-    },'Kod kullanılamadı. Kodu ve geçerlilik süresini kontrol edin.')}/>
+    },'Kod kullanılamadı. Kodu ve geçerlilik süresini kontrol edin.')}}/>
     <Action quiet label="E-posta ile giriş yap" disabled={busy} onPress={()=>chooseMethod('email')}/>
   </KeyboardScrollView>;
   return (
@@ -188,11 +216,11 @@ function Login() {
             onChangeText={(v) => setCode(v.replace(/\D/g, ''))}
           />
           {feedback}
-          <Action label="Giriş yap" disabled={busy || !validToken(code)} onPress={verify} />
+          <Action label="Giriş yap" disabled={busy || !legalAccepted || !validToken(code)} onPress={verify} />
           <Action
             quiet
             label={seconds ? 'Yeniden göndermek için ' + seconds + ' sn bekle' : 'Tekrar gönder'}
-            disabled={busy || seconds > 0}
+            disabled={busy || !legalAccepted || seconds > 0}
             onPress={send}
           />
           <Action
@@ -222,8 +250,9 @@ function Login() {
             value={email}
             onChangeText={setEmail}
           />
+          {legalConsent}
           {feedback}
-          <Action label="Kod gönder" onPress={send} disabled={busy || !validEmail(email)} />
+          <Action label="Kod gönder" onPress={send} disabled={busy || !legalAccepted || !validEmail(email)} />
         </>
       )}
       <Action quiet label="Gizlilik politikası" onPress={()=>void Linking.openURL('https://ntorkbwhqizxmptdknib.supabase.co/functions/v1/public-info/privacy/').catch(()=>setError('Gizlilik sayfası açılamadı. lunaacademy2026@gmail.com adresinden ulaşabilirsin.'))}/>
